@@ -27,9 +27,10 @@ Scope {
     }
     onOpenChanged: {
         if (open) { closeTimer.stop(); Settings.wpPickerOpen = false; Settings.homeOpen = false; Settings.leftOpen = false; query = ""; alive = true }
-        else closeTimer.restart()   // espera a saida terminar (acoplado: a moldura recolher; flutuante: o esmaecer)
+        else if (Settings.launcherDocked) closeTimer.restart()   // acoplado: espera a moldura recolher
+        else alive = false                                        // flutuante: quem anima a saida e o Hyprland
     }
-    Timer { id: closeTimer; interval: Settings.launcherDocked ? Motion.durationOf("launcher", true) + 80 : 120; onTriggered: root.alive = false }
+    Timer { id: closeTimer; interval: Motion.durationOf("launcher", true) + 80; onTriggered: root.alive = false }
 
     // ---- tamanho do conteudo (compartilhado: a moldura acoplada cresce ate ele) ----
     property string expandId: ""          // app com as acoes do .desktop abertas (seta para a direita / clique direito)
@@ -380,25 +381,18 @@ Scope {
 
         PanelWindow {
             id: win
-            // sempre mapeada: mapear uma janela trava a interface por 40-60 ms (medido: diag bench). Parada ela fica com 1x1 px
-            // num canto (sem custo de blur) e cresce para a tela ao abrir; redimensionar nao trava.
-            // encolher tambem custa ~25 ms: so depois de um tempo parada, quando nada mais esta animando
-            readonly property bool want: root.alive
-            property bool big: false
-            onWantChanged: if (want) { shrinkT.stop(); big = true } else shrinkT.restart()
-            Timer { id: shrinkT; interval: 1500; onTriggered: win.big = false }
-            mask: root.open ? null : noInput
+            // acoplado: fica sempre mapeada (so some o conteudo); flutuante: mapeia ao abrir, para o Hyprland animar a entrada
+            // (mapear custa ~60 ms de travada, mas o usuario prefere a animacao do Hyprland: nao trocar por uma propria)
+            visible: docked || root.alive
+            mask: root.alive ? null : noInput
             Region { id: noInput }
             Component.onCompleted: contentItem.visible = Qt.binding(() => root.alive)
-            anchors { left: true; top: true; right: big; bottom: big }
-            implicitWidth: 1; implicitHeight: 1
+            anchors { left: true; right: true; top: true; bottom: true }
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-            // flutuante: entrada curta propria (fp); acoplado: quem anima e a moldura
-            property real fp: root.open ? 1 : 0
-            Behavior on fp { NumberAnimation { duration: root.open ? 140 : 90; easing.type: Easing.OutCubic } }
+            WlrLayershell.keyboardFocus: root.alive ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            // flutuante: o Hyprland anima a janela; acoplado: sem animacao do Hyprland (quem anima e a moldura)
             WlrLayershell.namespace: docked ? "mine-launcher-docked" : "mine-launcher"
 
             // ---- geometria ----
@@ -458,8 +452,6 @@ Scope {
                         x: win.box.x; y: win.box.y
                         width: win.box.width; height: win.box.height
                         radius: win.docked ? 0 : Settings.launcherRadius
-                        opacity: win.docked ? 1 : win.fp
-                        scale: win.docked ? 1 : 0.97 + 0.03 * win.fp
                         color: win.docked ? "transparent" : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, Settings.glass ? Math.min(1, Settings.glassOpacityEff / 100 + 0.08) : 1)
                         border.width: win.docked ? 0 : 1; border.color: Theme.border
                                                 clip: true
