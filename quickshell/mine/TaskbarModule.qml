@@ -37,7 +37,9 @@ Item {
         })
     }
     readonly property var wins: Hyprland.toplevels.values.filter(t => t.lastIpcObject && t.lastIpcObject.class && !ignored(t.lastIpcObject.class))
-    function entryOf(cls) { return DesktopEntries.heuristicLookup(cls) }
+    // os .desktop sao lidos depois do shell subir (no boot, ainda mais): o dock refaz a busca quando a lista chega
+    readonly property int entriesN: DesktopEntries.applications.values.length
+    function entryOf(cls) { entriesN; return DesktopEntries.heuristicLookup(cls) }
     function keyOf(cls) { const e = entryOf(cls); return e ? e.id : cls.toLowerCase() }
     function pinnedList() { return Settings.list(Settings.dockPinned) }
     readonly property var apps: {
@@ -141,7 +143,7 @@ Item {
                 id: app
                 required property var modelData
                 required property int index
-                readonly property var e: DesktopEntries.byId(modelData.id) ?? root.entryOf(modelData.cls ?? modelData.id)
+                readonly property var e: (root.entriesN, DesktopEntries.byId(modelData.id) ?? root.entryOf(modelData.cls ?? modelData.id))
                 readonly property bool focused: modelData.wins.some(t => t.activated)
                 readonly property bool sepBefore: !!root.opts.separator && index === root.pinnedCount && index > 0
                 readonly property real gapBefore: sepBefore ? 12 : 0

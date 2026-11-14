@@ -475,7 +475,7 @@ Scope {
                     width: 32; height: 32
                     Image {
                         anchors.centerIn: parent; width: 26; height: 26
-                        readonly property var e: modelData.cls !== "" ? DesktopEntries.heuristicLookup(modelData.cls) : null
+                        readonly property var e: modelData.cls !== "" ? (Icons.entriesN, DesktopEntries.heuristicLookup(modelData.cls)) : null
                         source: Icons.path(e && e.icon ? e.icon : modelData.cls, "application-x-executable")
                         sourceSize: Qt.size(64, 64); smooth: true; fillMode: Image.PreserveAspectFit
                     }

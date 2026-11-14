@@ -32,7 +32,10 @@ Singleton {
         return fallback ? res(fallback) : ""
     }
     // icone de um app pela classe da janela (ou id do .desktop)
+    // os .desktop chegam depois do shell (no boot, mais ainda): quem chama app() em um binding refaz a conta quando a lista chega
+    readonly property int entriesN: DesktopEntries.applications.values.length
     function app(cls) {
+        entriesN
         const e = cls ? DesktopEntries.heuristicLookup(cls) : null
         return path(e && e.icon ? e.icon : cls, "application-x-executable")
     }

@@ -223,7 +223,7 @@ Item {
                 width: cell.shape; height: cell.shape
                 visible: cell.sty === "icons"
                 readonly property string cls: cell.st.cls
-                readonly property var entry: cls !== "" ? DesktopEntries.heuristicLookup(cls) : null
+                readonly property var entry: cls !== "" ? (Icons.entriesN, DesktopEntries.heuristicLookup(cls)) : null
                 readonly property string iconUrl: cls === "" ? "" : Icons.path(entry && entry.icon ? entry.icon : cls, "")
                 opacity: cell.active ? 1 : 0.55
                 Behavior on opacity { MotionAnim { use: "workspaces" } }
@@ -291,7 +291,7 @@ Item {
             // icone do app maior do workspace, no canto (opcao appIcons)
             Image {
                 readonly property string cls: cell.st.cls
-                readonly property var entry: cls !== "" ? DesktopEntries.heuristicLookup(cls) : null
+                readonly property var entry: cls !== "" ? (Icons.entriesN, DesktopEntries.heuristicLookup(cls)) : null
                 visible: !!root.opts.appIcons && cell.sty !== "icons" && source != ""
                 source: cls === "" ? "" : Icons.path(entry && entry.icon ? entry.icon : cls, "")
                 width: cell.s * (root.showNum || BarState.superDown ? 0.4 : 0.55); height: width

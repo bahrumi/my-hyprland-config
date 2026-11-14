@@ -205,7 +205,7 @@ Item {
             readonly property string cls: cur && cur.lastIpcObject ? (cur.lastIpcObject.class ?? "") : ""
             readonly property string title: cur ? (cur.title ?? "") : ""
             readonly property bool desktop: !cur
-            readonly property var entry: cls !== "" ? DesktopEntries.heuristicLookup(cls) : null
+            readonly property var entry: cls !== "" ? (Icons.entriesN, DesktopEntries.heuristicLookup(cls)) : null
             readonly property string iconUrl: desktop ? Icons.path("user-desktop", "") : (cls === "" ? "" : Icons.path(entry && entry.icon ? entry.icon : cls, "application-x-executable"))
             readonly property bool showClass: root.opts.showClass !== false
             readonly property string line1: desktop ? "Área de trabalho" : (entry && entry.name ? entry.name : cls)
