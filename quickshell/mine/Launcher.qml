@@ -27,10 +27,9 @@ Scope {
     }
     onOpenChanged: {
         if (open) { closeTimer.stop(); Settings.wpPickerOpen = false; Settings.homeOpen = false; Settings.leftOpen = false; query = ""; alive = true }
-        else if (Settings.launcherDocked) closeTimer.restart()   // acoplado: espera a moldura recolher
-        else alive = false                                        // flutuante: quem anima a saida e o Hyprland
+        else closeTimer.restart()   // espera a saida terminar (acoplado: a moldura recolher; flutuante: o esmaecer)
     }
-    Timer { id: closeTimer; interval: Motion.durationOf("launcher", true) + 80; onTriggered: root.alive = false }
+    Timer { id: closeTimer; interval: Settings.launcherDocked ? Motion.durationOf("launcher", true) + 80 : 120; onTriggered: root.alive = false }
 
     // ---- tamanho do conteudo (compartilhado: a moldura acoplada cresce ate ele) ----
     property string expandId: ""          // app com as acoes do .desktop abertas (seta para a direita / clique direito)
@@ -55,25 +54,33 @@ Scope {
 
     // ---- busca ----
     function rank(e, q) {
-        const n = (e.name ?? "").toLowerCase()
+        const n = norm(e.name ?? "")   // sem acento: "configuracoes" acha "Configurações"
+        q = norm(q)
         let s = 0
         if (n === q) s = 1000
         else if (n.startsWith(q)) s = 800 - n.length
         else if (n.includes(" " + q)) s = 600 - n.length
         else if (n.includes(q)) s = 500 - n.indexOf(q)
-        else if (Settings.launcherFuzzy) {
-            let i = 0, gaps = 0, last = -1
-            for (const ch of q) {   // subsequencia (ex.: "ffx" -> Firefox)
-                const j = n.indexOf(ch, i)
-                if (j < 0) { i = -1; break }
-                if (last >= 0) gaps += j - last - 1
-                last = j; i = j + 1
-            }
-            if (i >= 0) s = 300 - gaps
-        }
+        else if (q.length >= 2 && n.split(/[\s\-_.]+/).map(w => w.charAt(0)).join("").startsWith(q)) s = 450   // iniciais: "vsc" -> Visual Studio Code
         if (s === 0) {
-            const extra = ((e.genericName ?? "") + " " + (e.comment ?? "") + " " + (e.keywords ?? []).join(" ")).toLowerCase()
+            const extra = norm((e.genericName ?? "") + " " + (e.comment ?? "") + " " + (e.keywords ?? []).join(" "))
             if (extra.includes(q)) s = 150
+        }
+        if (s === 0 && Settings.launcherFuzzy && q.length >= 2) {
+            // subsequencia (ex.: "ffx" -> Firefox): comeca no inicio de uma palavra e com poucas letras puladas,
+            // senao qualquer nome comprido casava com qualquer coisa ("fire" achava "conFIguRacoEs")
+            let i = n.search(new RegExp("(^|[\\s\\-_.])" + q.charAt(0).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+            if (i >= 0) {
+                if (n.charAt(i) !== q.charAt(0)) i++
+                let gaps = 0, last = -1
+                for (const ch of q) {
+                    const j = n.indexOf(ch, i)
+                    if (j < 0) { i = -1; break }
+                    if (last >= 0) gaps += j - last - 1
+                    last = j; i = j + 1
+                }
+                if (i >= 0 && gaps <= q.length * 2) s = 120 - gaps
+            }
         }
         return s
     }
@@ -116,7 +123,7 @@ Scope {
         return scored.map(x => { const da = x.e.actions ? Array.from(x.e.actions) : []
             if (x.term) return { name: "Terminal", desc: Terminal.termName, icon: x.e.icon || Terminal.termIcon, fav: x.fav, appId: x.e.id, dact: null,
                      act: () => root.launch(x.e, true), alt: () => root.toggleFav(x.e.id), altHint: x.fav ? "tirar dos favoritos" : "favoritar" }
-            return { name: x.e.name, desc: x.e.comment || x.e.genericName || "", icon: x.e.icon, fav: x.fav, appId: x.e.id, dact: da.length ? da : null,
+            return { name: x.e.name, desc: (x.e.comment || x.e.genericName || "").replace(/&(?=\S)/g, ""), icon: x.e.icon, fav: x.fav, appId: x.e.id, dact: da.length ? da : null,
                      act: () => root.launch(x.e), alt: da.length ? () => { root.expandId = root.expandId === x.e.id ? "" : x.e.id } : () => root.toggleFav(x.e.id),
                      altHint: da.length ? "ações do app (seta direita)" : (x.fav ? "tirar dos favoritos" : "favoritar") } })
     }
@@ -373,17 +380,25 @@ Scope {
 
         PanelWindow {
             id: win
-            // acoplado: fica sempre mapeada (so some o conteudo); flutuante: mapeia ao abrir, para o Hyprland animar a entrada
-            visible: docked || root.alive
-            mask: root.alive ? null : noInput
+            // sempre mapeada: mapear uma janela trava a interface por 40-60 ms (medido: diag bench). Parada ela fica com 1x1 px
+            // num canto (sem custo de blur) e cresce para a tela ao abrir; redimensionar nao trava.
+            // encolher tambem custa ~25 ms: so depois de um tempo parada, quando nada mais esta animando
+            readonly property bool want: root.alive
+            property bool big: false
+            onWantChanged: if (want) { shrinkT.stop(); big = true } else shrinkT.restart()
+            Timer { id: shrinkT; interval: 1500; onTriggered: win.big = false }
+            mask: root.open ? null : noInput
             Region { id: noInput }
             Component.onCompleted: contentItem.visible = Qt.binding(() => root.alive)
-            anchors { left: true; right: true; top: true; bottom: true }
+            anchors { left: true; top: true; right: big; bottom: big }
+            implicitWidth: 1; implicitHeight: 1
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: root.alive ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-            // flutuante: o Hyprland anima a janela; acoplado: sem animacao do Hyprland (quem anima e a moldura)
+            WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            // flutuante: entrada curta propria (fp); acoplado: quem anima e a moldura
+            property real fp: root.open ? 1 : 0
+            Behavior on fp { NumberAnimation { duration: root.open ? 140 : 90; easing.type: Easing.OutCubic } }
             WlrLayershell.namespace: docked ? "mine-launcher-docked" : "mine-launcher"
 
             // ---- geometria ----
@@ -391,7 +406,9 @@ Scope {
             readonly property string side: Settings.launcherSide
             readonly property bool vert: side === "left" || side === "right"
             readonly property real e: Settings.edge
-            readonly property real cw: Math.min(Settings.launcherWidth, width - 100)   // largura do conteudo
+            readonly property real sw: screen ? screen.width : width    // tamanho final ja no primeiro quadro (a janela ainda esta crescendo)
+            readonly property real sh: screen ? screen.height : height
+            readonly property real cw: Math.min(Settings.launcherWidth, sw - 100)   // largura do conteudo
             readonly property real ch: root.contentH                                    // altura do conteudo
             // progresso da moldura (so no modo acoplado; flutuante fica sempre aberto)
             readonly property real pp: docked ? BarState.launcherProg : 1
@@ -404,7 +421,7 @@ Scope {
                 : side === "left" ? Qt.rect(pk.rect.x + e + 8, pk.rect.y, cw, pk.rect.h)
                 : Qt.rect(pk.rect.x + 12, pk.rect.y, cw, pk.rect.h))
             // flutuante: centro ou topo
-            readonly property rect fbox: Qt.rect((width - cw) / 2, Settings.launcherPos === "top" ? 110 : (height - ch) / 2 - 60, cw, ch)
+            readonly property rect fbox: Qt.rect((sw - cw) / 2, Settings.launcherPos === "top" ? 110 : (sh - ch) / 2 - 60, cw, ch)
             readonly property rect box: docked ? dbox : fbox
 
             // acoplado: parte visivel do painel (cresce da borda) recorta o conteudo, que sobe junto
@@ -441,6 +458,8 @@ Scope {
                         x: win.box.x; y: win.box.y
                         width: win.box.width; height: win.box.height
                         radius: win.docked ? 0 : Settings.launcherRadius
+                        opacity: win.docked ? 1 : win.fp
+                        scale: win.docked ? 1 : 0.97 + 0.03 * win.fp
                         color: win.docked ? "transparent" : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, Settings.glass ? Math.min(1, Settings.glassOpacityEff / 100 + 0.08) : 1)
                         border.width: win.docked ? 0 : 1; border.color: Theme.border
                                                 clip: true

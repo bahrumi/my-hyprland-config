@@ -25,19 +25,30 @@ Scope {
     function moveWin(addr, ws) { hypr('hl.dsp.window.move({ workspace = ' + ws + ', follow = false, window = "address:' + addr + '" })'); Qt.callLater(Hyprland.refreshToplevels) }
 
     LazyLoader {
-        active: root.open && Settings.overviewOn
+        active: Settings.overviewOn
 
         PanelWindow {
             id: win
-            anchors { left: true; right: true; top: true; bottom: true }
+            // sempre mapeada (mapear trava a interface por 40-60 ms): fechada, so o conteudo some e o mouse passa direto;
+            // as miniaturas ao vivo das janelas so existem enquanto esta aberta
+            // parada fica com 1x1 px num canto e cresce ao abrir; encolher custa ~25 ms, entao so depois de um tempo parada
+            readonly property bool want: root.open
+            property bool big: false
+            onWantChanged: if (want) { shrinkT.stop(); big = true } else shrinkT.restart()
+            Timer { id: shrinkT; interval: 1500; onTriggered: win.big = false }
+            anchors { left: true; top: true; right: big; bottom: big }
+            implicitWidth: 1; implicitHeight: 1
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
+            mask: root.open ? null : noInput
+            Region { id: noInput }
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             WlrLayershell.namespace: "mine-overview"
             property real k: 0
-            Component.onCompleted: k = 1
-            Behavior on k { MotionAnim { use: "home" } }
+            Component.onCompleted: contentItem.visible = Qt.binding(() => root.open)
+            Connections { target: root; function onOpenChanged() { kB.enabled = root.open; win.k = root.open ? 1 : 0; if (!root.open) { win.tipWr = null; win.dragAddr = ""; win.dropWs = -1 } } }
+            Behavior on k { id: kB; MotionAnim { use: "home" } }
 
             readonly property var mon: Hyprland.focusedMonitor
             readonly property real mw: mon && mon.width ? mon.width : width
@@ -45,7 +56,7 @@ Scope {
             readonly property int cols: Settings.overviewCols
             readonly property int rows: Settings.overviewRows
             readonly property real gap: 16
-            readonly property real fitW: Math.min((width * 0.9 - (cols - 1) * gap) / cols, ((height * 0.82 - (rows - 1) * gap) / rows) * mw / mh)
+            readonly property real fitW: Math.min(((screen ? screen.width : width) * 0.9 - (cols - 1) * gap) / cols, (((screen ? screen.height : height) * 0.82 - (rows - 1) * gap) / rows) * mw / mh)
             readonly property real cardW: Settings.overviewScale > 0 ? Math.min(fitW, mw * Settings.overviewScale / 100) : fitW
             function wsAt(r, c) { return base + (Settings.overviewBtt ? rows - 1 - r : r) * cols + (Settings.overviewRtl ? cols - 1 - c : c) + 1 }
             readonly property real cardH: cardW * mh / mw
@@ -57,7 +68,7 @@ Scope {
             property int dropWs: -1
             property var tipWr: null     // janela sob o mouse (dica com titulo e classe)
 
-            Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.45 * Math.min(1, win.k)) }
+            Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.6 * Math.min(1, win.k)) }
             MouseArea { anchors.fill: parent; onClicked: root.open = false }
             Item {
                 focus: true
@@ -101,7 +112,7 @@ Scope {
                         UiText { anchors { left: parent.left; top: parent.top; margins: 8 } text: ws.wsId; color: ws.cur ? Theme.accent : Qt.rgba(1, 1, 1, 0.7); font.pixelSize: 13; font.weight: Font.Bold; z: 5 }
                         MouseArea { anchors.fill: parent; onClicked: root.goWs(ws.wsId) }
                         Repeater {
-                            model: ws.mine
+                            model: root.open ? ws.mine : []
                             delegate: Rectangle {
                                 id: wr
                                 required property var modelData

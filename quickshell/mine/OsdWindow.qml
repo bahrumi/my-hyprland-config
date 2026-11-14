@@ -16,11 +16,19 @@ Scope {
     Timer { id: closeT; interval: Motion.durationOf("osd", true) + 80; onTriggered: root.alive = false }
 
     LazyLoader {
-        active: root.alive
+        active: true
 
         PanelWindow {
             id: win
-            anchors { left: true; right: true; top: true; bottom: true }
+            // sempre mapeada (mapear trava a interface por 40-60 ms): parada fica com 1x1 px num canto, cresce ao abrir
+            // encolher tambem custa ~25 ms: so depois de um tempo parada, quando nada mais esta animando
+            readonly property bool want: root.alive
+            property bool big: false
+            onWantChanged: if (want) { shrinkT.stop(); big = true } else shrinkT.restart()
+            Timer { id: shrinkT; interval: 1500; onTriggered: win.big = false }
+            anchors { left: true; top: true; right: big; bottom: big }
+            implicitWidth: 1; implicitHeight: 1
+            Component.onCompleted: contentItem.visible = Qt.binding(() => win.want)
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             mask: Region {}

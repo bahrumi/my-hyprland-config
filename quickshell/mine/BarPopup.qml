@@ -37,17 +37,25 @@ Scope {
     readonly property int todoPending: Settings.list(Settings.homeTodo).filter(i => !i.done).length
 
     LazyLoader {
-        active: !!root.shown
+        active: true
 
         PanelWindow {
             id: win
-            anchors { left: true; right: true; top: true; bottom: true }
+            // sempre mapeada (mapear trava a interface por 40-60 ms): parada fica com 1x1 px num canto, cresce ao abrir
+            // encolher tambem custa ~25 ms: so depois de um tempo parada, quando nada mais esta animando
+            readonly property bool want: !!root.shown
+            property bool big: false
+            onWantChanged: if (want) { shrinkT.stop(); big = true } else shrinkT.restart()
+            Timer { id: shrinkT; interval: 1500; onTriggered: win.big = false }
+            anchors { left: true; top: true; right: big; bottom: big }
+            implicitWidth: 1; implicitHeight: 1
+            Component.onCompleted: contentItem.visible = Qt.binding(() => win.want)
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "mine-popup"
             // dicas de texto nao pegam o mouse (nao atrapalham o clique no botao); os cartoes de detalhes pegam
-            mask: win.kind === "tip" ? tipMask : cardMask
+            mask: !win.want || win.kind === "tip" ? tipMask : cardMask   // fechada (ainda em tela cheia por um instante): nao segura o mouse
             Region { id: cardMask; item: card }
             Region { id: tipMask }
 
@@ -86,6 +94,7 @@ Scope {
                 transformOrigin: win.side === "bottom" ? Item.Bottom : win.side === "top" ? Item.Top : win.side === "left" ? Item.Left : Item.Right
                 HoverHandler { onHoveredChanged: BarState.popHover = hovered }
                 Loader {
+                    asynchronous: win.kind !== "tip"   // cartoes pesados (calendario, clima) montam sem travar a entrada
                     anchors { fill: parent; leftMargin: win.kind === "tip" ? 14 : 16; rightMargin: win.kind === "tip" ? 14 : 16; topMargin: win.kind === "tip" ? 9 : 16; bottomMargin: win.kind === "tip" ? 9 : 16 }
                     sourceComponent: ({ tip: tipC, resources: resC, calendar: calC, weather: weatherC, system: sysC, media: mediaC, volume: volC, privacy: privC, updates: updC, windows: winsC, battery: batC, bt: btC, net: netC, ai: aiC, profile: profC, tray: trayC, appmenu: menuC, traymenu: trayMenuC, wsicons: wsIconsC, modstyle: modStyleC })[win.kind] ?? null
                 }

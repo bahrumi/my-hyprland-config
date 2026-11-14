@@ -14,6 +14,7 @@ Singleton {
     readonly property string script: Qt.resolvedUrl("scripts/sysinfo.py").toString().replace("file://", "")
 
     property var d: ({})
+    property var cost: []          // diagnostico: ms gastos nos bindings a cada amostra (ultimas 10)
     property var info: ({})        // estatico: cpuModel, cores, distro, kernel, wm, host
     property var disks: []
     property var hist: ({ cpu: [], mem: [], gpu: [], rx: [], tx: [] })
@@ -34,12 +35,14 @@ Singleton {
             onRead: line => {
                 let j
                 try { j = JSON.parse(line) } catch (e) { return }
+                const t0 = Date.now()
                 if (j.static) root.info = j.static
                 if (j.disks) root.disks = j.disks
                 root.d = j
                 const h = root.hist, push = (k, v) => { const a = h[k].concat([v]); if (a.length > 60) a.shift(); return a }
                 root.hist = { cpu: push("cpu", (j.cpu ?? 0) / 100), mem: push("mem", j.memTotal ? j.memUsed / j.memTotal : 0), gpu: push("gpu", j.gpu ? (j.gpu.usage ?? 0) / 100 : 0),
                               rx: push("rx", j.rx ?? 0), tx: push("tx", j.tx ?? 0) }
+                root.cost = root.cost.concat([Date.now() - t0]).slice(-10)
             }
         }
     }

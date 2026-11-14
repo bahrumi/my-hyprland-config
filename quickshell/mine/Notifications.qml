@@ -76,19 +76,26 @@ Scope {
     Timer { id: closeT; interval: 600; onTriggered: root.alive = false }
 
     LazyLoader {
-        active: root.alive && Settings.notifOn
+        active: Settings.notifOn
 
         PanelWindow {
             id: win
-            anchors { left: true; right: true; top: true; bottom: true }
+            // sempre mapeada (mapear trava a interface por 40-60 ms)
+            // parada fica com 1x1 px num canto e cresce ao abrir; encolher custa ~25 ms, entao so depois de um tempo parada
+            readonly property bool want: root.alive && !Settings.islandNotifs   // com a ilha dinamica os cartoes seguem vivos, so nao aparecem
+            property bool big: false
+            onWantChanged: if (want) { shrinkT.stop(); big = true } else shrinkT.restart()
+            Timer { id: shrinkT; interval: 1500; onTriggered: win.big = false }
+            anchors { left: true; top: true; right: big; bottom: big }
+            implicitWidth: 1; implicitHeight: 1
+            Component.onCompleted: contentItem.visible = Qt.binding(() => win.want)
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             WlrLayershell.namespace: "mine-notifications"
             // so o bloco recebe o mouse; o resto da tela fica livre
-            mask: Region { item: hit }
-            visible: !Settings.islandNotifs   // a ilha dinamica mostra no lugar (os cartoes seguem vivos por baixo, so para expirar)
+            mask: Region { item: root.alive ? hit : null }
 
             readonly property string side: Settings.notifSide
             readonly property real e: Settings.edge

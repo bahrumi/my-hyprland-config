@@ -107,6 +107,18 @@ ShellRoot {
         }
     }
 
+    // diagnostico de fluidez: qs -c mine ipc call diag bench 4000 (mede os quadros por 4 s) ; depois diag report
+    IpcHandler {
+        target: "diag"
+        function bench(ms: int): string { benchFA.times = []; benchT.interval = Math.max(200, ms); benchT.restart(); benchFA.running = true; return "ok" }
+        function report(): string {
+            const t = benchFA.times.map(x => Math.round(x * 1000)), s = t.slice().sort((a, b) => a - b)
+            return JSON.stringify({ n: t.length, max: s[s.length - 1] ?? 0, p95: s[Math.floor(s.length * 0.95)] ?? 0, over20: t.filter(x => x > 20).length,
+                slow: t.map((x, i) => x > 20 ? i + ":" + x : "").filter(x => x !== "").slice(0, 30).join(" "), sys: SysInfo.cost })
+        }
+    }
+    Timer { id: benchT; onTriggered: benchFA.running = false }
+
     WallpaperWindow {}
     WallpaperPicker { geo: shell.geo }
     SettingsWindow { id: settingsWin; geo: shell.geo }
@@ -142,6 +154,7 @@ ShellRoot {
 
         readonly property var geo: Geometry.compute(width, height, BarState.p)
 
+        FrameAnimation { id: benchFA; property var times: []; running: false; onTriggered: times.push(frameTime) }
         PaletteExtractor {}   // gera a paleta do tema a partir do wallpaper (so age com o tema ligado)
 
         // sombra das barras soltas (opcao "shadow"): fica por baixo do desenho da moldura
