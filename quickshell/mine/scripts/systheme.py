@@ -176,9 +176,18 @@ def xcursor_png(path, dest):
 def cursors():
     os.makedirs(CACHE, exist_ok=True)
     res = []
+    # temas que apontam para os mesmos arquivos de cursor (ex.: uma copia na pasta do usuario) aparecem uma vez so;
+    # a do usuario vence a do sistema
+    own = {}
+    for n in all_names():
+        cd = next((os.path.join(d, "cursors") for d in theme_dirs(n) if os.path.isdir(os.path.join(d, "cursors"))), "")
+        if cd and n != "default" and cd.startswith(HOME):
+            own[os.path.realpath(cd)] = n
     for n in all_names():
         cdir = next((os.path.join(d, "cursors") for d in theme_dirs(n) if os.path.isdir(os.path.join(d, "cursors"))), "")
         if not cdir or n == "default":
+            continue
+        if own.get(os.path.realpath(cdir), n) != n:
             continue
         info = {}
         for d in theme_dirs(n):
