@@ -44,6 +44,8 @@ Scope {
         active: true
 
         PanelWindow {
+
+            screen: Quickshell.screens[0]   // tela principal: a moldura que abre este painel fica nela (sem isso nasceria na tela em foco)
             id: win
             // sempre mapeada (esconder com visible recriava a janela a cada abertura e travava 1-2 quadros); fechada: nada desenhado
             Component.onCompleted: contentItem.visible = Qt.binding(() => root.alive || root.warm)   // 'warm': carrega as miniaturas ao iniciar

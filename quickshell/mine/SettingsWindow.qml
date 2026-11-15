@@ -747,6 +747,8 @@ Scope {
         active: root.alive && !root.windowed
 
         PanelWindow {
+
+            screen: Quickshell.screens[0]   // tela principal: a moldura que abre este painel fica nela (sem isso nasceria na tela em foco)
             id: win
             // tela inteira e transparente (so a janela de verdade recebe o mouse): assim ela pode deslizar sem o compositor redimensionar nada
             anchors { left: true; right: true; top: true; bottom: true }

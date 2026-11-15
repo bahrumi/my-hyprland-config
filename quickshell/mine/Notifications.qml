@@ -79,6 +79,8 @@ Scope {
         active: Settings.notifOn
 
         PanelWindow {
+
+            screen: Quickshell.screens[0]   // tela principal: a moldura que abre este painel fica nela (sem isso nasceria na tela em foco)
             id: win
             // sempre mapeada (mapear trava a interface por 40-60 ms)
             // parada fica com 1x1 px num canto e cresce ao abrir; encolher custa ~25 ms, entao so depois de um tempo parada

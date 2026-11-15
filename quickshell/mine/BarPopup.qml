@@ -40,6 +40,8 @@ Scope {
         active: true
 
         PanelWindow {
+
+            screen: Quickshell.screens[0]   // tela principal: a moldura que abre este painel fica nela (sem isso nasceria na tela em foco)
             id: win
             // sempre mapeada (mapear trava a interface por 40-60 ms): parada fica com 1x1 px num canto, cresce ao abrir
             // encolher tambem custa ~25 ms: so depois de um tempo parada, quando nada mais esta animando

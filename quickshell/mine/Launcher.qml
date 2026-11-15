@@ -380,6 +380,8 @@ Scope {
         active: root.ready
 
         PanelWindow {
+
+            screen: Quickshell.screens[0]   // tela principal: a moldura que abre este painel fica nela (sem isso nasceria na tela em foco)
             id: win
             // acoplado: fica sempre mapeada (so some o conteudo); flutuante: mapeia ao abrir, para o Hyprland animar a entrada
             // (mapear custa ~60 ms de travada, mas o usuario prefere a animacao do Hyprland: nao trocar por uma propria)

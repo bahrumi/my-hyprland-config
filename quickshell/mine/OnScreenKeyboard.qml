@@ -29,6 +29,8 @@ Scope {
         active: root.alive
 
         PanelWindow {
+
+            screen: Quickshell.screens[0]   // tela principal: a moldura que abre este painel fica nela (sem isso nasceria na tela em foco)
             id: win
             anchors { left: true; right: true; bottom: true }
             implicitHeight: bg.height + 24

@@ -28,6 +28,8 @@ Scope {
         active: Settings.overviewOn
 
         PanelWindow {
+
+            screen: Quickshell.screens[0]   // tela principal: a moldura que abre este painel fica nela (sem isso nasceria na tela em foco)
             id: win
             // sempre mapeada (mapear trava a interface por 40-60 ms): fechada, so o conteudo some e o mouse passa direto;
             // as miniaturas ao vivo das janelas so existem enquanto esta aberta

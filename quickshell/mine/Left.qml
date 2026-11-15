@@ -46,6 +46,8 @@ Scope {
         active: true
 
         PanelWindow {
+
+            screen: Quickshell.screens[0]   // tela principal: a moldura que abre este painel fica nela (sem isso nasceria na tela em foco)
             id: win
             mask: root.alive ? null : noInput
             Region { id: noInput }
