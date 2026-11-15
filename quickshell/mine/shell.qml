@@ -289,6 +289,12 @@ ShellRoot {
         mask: Region {}
     }
 
+    // telas extras (ex.: a tela de uma mesa digitalizadora): a mesma moldura e as mesmas barras, sem os paineis
+    Variants {
+        model: Quickshell.screens.filter(sc => sc.name !== Quickshell.screens[0].name)
+        delegate: ScreenChrome { required property var modelData; screenObj: modelData }
+    }
+
     Reserve { side: "top" }
     Reserve { side: "bottom" }
     Reserve { side: "left" }

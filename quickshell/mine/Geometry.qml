@@ -27,13 +27,15 @@ Singleton {
         return x.toFixed(2) + " " + y.toFixed(2)
     }
 
-    function compute(W: real, H: real, prog: var): var {
+    // plain: tela extra (so as barras do usuario, sem notificacoes, indicador nem paineis, que existem so na tela principal)
+    function compute(W: real, H: real, prog: var, plain: var): var {
+        const plainScr = plain === true
         const bars = (Settings.bars || []).slice()
         const nUser = bars.length   // as primeiras sao as do usuario (prioridade = ordem); depois vem notificacoes e paineis
         // notificacoes: um bloco so (todos os cartoes) que cresce da moldura, como uma barra extra
         const npr = BarState.notifProg
         let nIdx = -1
-        if (Settings.notifOn && Settings.notifDocked && npr > 0.002 && BarState.notifLen > 1) {
+        if (!plainScr && Settings.notifOn && Settings.notifDocked && npr > 0.002 && BarState.notifLen > 1) {
             const ns = Settings.notifSide, nv = ns === "left" || ns === "right"
             const PLn = nv ? H : W, fN = Settings.notifFillet
             const avail = PLn - 2 * (Settings.edge + (Settings.outline ? Settings.cornerEff : 0) + fN)
@@ -51,7 +53,7 @@ Singleton {
         // indicador de volume acoplado: outro bloco pequeno que sai da moldura (no meio do lado escolhido)
         const opr = BarState.osdProg
         let oIdx = -1
-        if (Settings.osdOn && Settings.osdDocked && opr > 0.002) {
+        if (!plainScr && Settings.osdOn && Settings.osdDocked && opr > 0.002) {
             const os = Settings.osdSide, ov = os === "left" || os === "right"
             oIdx = bars.length
             bars.push({ side: os, width: BarState.osdLen(ov), offset: 0, height: Settings.edge + 10 + BarState.osdDepth + 10,
@@ -62,7 +64,7 @@ Singleton {
         // painel acoplado (seletor de wallpaper ou launcher): entra como uma "barra" extra, para a moldura crescer ate ele (mesmo desenho das barras)
         // o launcher tem prioridade quando aberto; os dois nunca ficam abertos juntos (um fecha o outro)
         let panel = null
-        const lp = BarState.launcherProg, wp = BarState.pickerProg, hp = BarState.homeProg, lfp = BarState.leftProg
+        const lp = plainScr ? 0 : BarState.launcherProg, wp = plainScr ? 0 : BarState.pickerProg, hp = plainScr ? 0 : BarState.homeProg, lfp = plainScr ? 0 : BarState.leftProg
         if (Settings.leftDocked && lfp > 0.002) {
             panel = { kind: "left", prog: lfp, opening: Settings.leftOpen, bar: { side: "left", width: Math.min(BarState.leftH, H - 140), offset: 0,
                       height: Settings.edge + 8 + BarState.leftW + 12, full: false, autoHide: true, reserve: "overlay", picker: true,

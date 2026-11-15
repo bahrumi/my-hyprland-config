@@ -10,6 +10,7 @@ PanelWindow {
     id: win
     required property int modelData
     required property var geo
+    property var sink: null   // tela extra (ScreenChrome): guarda o progresso e a largura do dock dela, sem mexer nos da barra da tela principal
 
     readonly property var info: geo.bars[modelData]
     readonly property var bar: Settings.bars[modelData]
@@ -44,8 +45,8 @@ PanelWindow {
             easing.type: Easing.OutQuad
         }
     }
-    onProgChanged: BarState.set(modelData, prog)
-    Component.onCompleted: BarState.set(modelData, prog)
+    onProgChanged: if (sink) sink.setP(modelData, prog); else BarState.set(modelData, prog)
+    Component.onCompleted: if (sink) sink.setP(modelData, prog); else BarState.set(modelData, prog)
 
     onHotChanged: {
         if (hot) {
@@ -137,8 +138,8 @@ PanelWindow {
             property real fitAnim: fitNeed
             Behavior on fitAnim { enabled: clipper.fitAnim > 1; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
             readonly property real fitOut: win.bar && win.bar.fit ? fitAnim : 0
-            onFitOutChanged: BarState.setFit(win.modelData, fitOut)
-            Component.onCompleted: BarState.setFit(win.modelData, fitOut)
+            onFitOutChanged: if (!win.sink) BarState.setFit(win.modelData, fitOut)
+            Component.onCompleted: if (!win.sink) BarState.setFit(win.modelData, fitOut)
 
             // ---- secoes: cada uma e posicionada ao longo da barra (inicio / centro / fim + deslocamento + largura) ----
             Repeater {
