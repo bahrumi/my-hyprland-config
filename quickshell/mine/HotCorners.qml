@@ -30,6 +30,7 @@ Singleton {
         model: Settings.hotCornerHideFs && Settings.fsActive ? [] : root.corners.filter(c => !!(Settings.hotCorners || {})[c])
         delegate: PanelWindow {
             id: cw
+            screen: Quickshell.screens[0]   // cantos da tela principal
             required property string modelData
             readonly property string act: (Settings.hotCorners || {})[modelData] ?? ""
             anchors { top: modelData[0] === "t"; bottom: modelData[0] === "b"; left: modelData[1] === "l"; right: modelData[1] === "r" }
