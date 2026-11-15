@@ -23,7 +23,13 @@ Item {
     readonly property bool showNum: opts.showNumbers === "always" || (opts.showNumbers !== "never" && BarState.superDown)
     readonly property var glyphList: (opts.glyphs ?? "home web music pencil image bell monitor wave chip cloud").trim().split(/\s+/).filter(x => x.length > 0)
     // workspace especial aberto (scratchpad): vira uma pilula com o nome
-    readonly property var mon: Hyprland.focusedMonitor
+    // com mais de uma tela, cada barra mostra so os workspaces da propria tela: grupos de 10 (tela principal 1-10, a segunda 11-20),
+    // o mesmo agrupamento do Super+numero; o ativo e o que aquela tela esta mostrando (nao o da tela em foco)
+    readonly property string scrName: QsWindow.window && QsWindow.window.screen ? QsWindow.window.screen.name : ""
+    readonly property bool multi: Quickshell.screens.length > 1
+    readonly property var mon: Hyprland.monitors.values.find(m => m.name === scrName) ?? Hyprland.focusedMonitor
+    readonly property int curWs: mon && mon.activeWorkspace ? mon.activeWorkspace.id : (Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1)
+    readonly property int grp: Math.floor((Math.max(1, curWs) - 1) / 10) * 10
     readonly property string special: { const o = mon ? mon.lastIpcObject : null; const n = o && o.specialWorkspace ? (o.specialWorkspace.name ?? "") : ""; return n.replace(/^special:/, "") }
 
     readonly property string style: opts.style ?? "numbers"
@@ -47,7 +53,7 @@ Item {
             acc += e.angleDelta.y
             if (Math.abs(acc) < 100) return
             // passa pelos workspaces que o modulo mostra (com wrap: do ultimo volta ao primeiro; sem, para nas pontas)
-            const cur = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
+            const cur = root.curWs
             const i = root.ids.indexOf(cur), n = root.ids.length
             if (n > 0) {
                 const j = (i < 0 ? 0 : i) + (acc < 0 ? 1 : -1)
@@ -61,13 +67,13 @@ Item {
     // estado de cada workspace mostrado: [{id, active, occupied, cls}]  (cls = classe do app principal)
     readonly property var entries: {
         const byId = {}
-        for (const w of Hyprland.workspaces.values) if (w.id > 0) byId[w.id] = w
-        const focused = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1
+        for (const w of Hyprland.workspaces.values) if (w.id > 0 && (!root.multi || Math.floor((w.id - 1) / 10) * 10 === root.grp)) byId[w.id] = w
+        const focused = root.curWs
         let ids = Object.keys(byId).map(Number)
         const n = opts.paged ? (opts.count > 0 ? opts.count : 10) : (opts.count ?? 0)
         if (n > 0) {
             ids = []
-            const g0 = opts.paged ? Math.floor((Math.max(1, focused) - 1) / n) * n : 0
+            const g0 = opts.paged ? Math.floor((Math.max(1, focused) - 1) / n) * n : (root.multi ? root.grp : 0)
             for (let i = 1; i <= n; i++) ids.push(g0 + i)
         }
         if (focused > 0 && !opts.paged && ids.indexOf(focused) < 0) ids.push(focused)
@@ -92,7 +98,7 @@ Item {
     Component.onCompleted: syncIds()
 
     readonly property real step: size + gap
-    readonly property int actIdx: { const f = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1; return Math.max(0, ids.indexOf(f)) }
+    readonly property int actIdx: Math.max(0, ids.indexOf(root.curWs))
     // estilo bridge: ocupados viram pilulas que se juntam; o ativo e uma pilula que estica ate o novo workspace (dois indices, um rapido e um lento)
     property real i1: actIdx
     property real i2: actIdx
@@ -172,7 +178,7 @@ Item {
             Behavior on implicitHeight { MotionAnim { use: "workspaces" } }
 
             readonly property string label: {
-                const i = modelData
+                const i = root.multi ? (modelData - 1) % 10 + 1 : modelData   // 11-20 aparecem como 1-10
                 if (sty === "roman") return root.roman[i - 1] ?? String(i)
                 if (sty === "kanji") return root.kanji[i - 1] ?? String(i)
                 if (sty === "custom") return root.symbols[i - 1] ?? String(i)

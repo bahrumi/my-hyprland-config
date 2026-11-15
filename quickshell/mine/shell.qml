@@ -19,6 +19,9 @@ ShellRoot {
     // aborta no Qt (QWindow::unsetCursor) e pode deixar o shell parado. Para aplicar mudancas: mine-shell restart
     settings.watchFiles: false
 
+    // a moldura e as barras ficam sempre na tela principal (a primeira); sem isso o Hyprland escolhe a tela em foco na hora de criar a janela
+    // e, com o foco na tela do Wacom, a moldura nascia la e a principal ficava sem barra
+    readonly property var mainScreen: Quickshell.screens[0]
     readonly property color baseColor: Settings.barColor
     readonly property color fillColor: Qt.rgba(baseColor.r, baseColor.g, baseColor.b, Settings.glass ? Settings.glassOpacityEff / 100 : 1)
 
@@ -146,6 +149,7 @@ ShellRoot {
 
     PanelWindow {
         id: frame
+        screen: shell.mainScreen
         anchors { left: true; right: true; top: true; bottom: true }
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
@@ -242,6 +246,7 @@ ShellRoot {
     // faixa fina em todo o comprimento de cada lado que tem barra escondida: encostar nela revela a barra (opcao "Revelar encostando em qualquer ponto da borda")
     component EdgeReveal: PanelWindow {
         id: er
+        screen: shell.mainScreen
         required property string side
         readonly property bool vert: side === "left" || side === "right"
         visible: Settings.barEdgeReveal && BarState.barsOpen && Settings.bars.some(b => b.side === side && b.autoHide)
@@ -266,12 +271,14 @@ ShellRoot {
     Variants {
         model: Settings.bars.map((b, i) => i)
         delegate: BarWindow {
+            screen: shell.mainScreen
             geo: shell.geo
         }
     }
 
     // ---- reservas de espaco: janelinhas transparentes que so empurram as janelas dos apps ----
     component Reserve: PanelWindow {
+        screen: shell.mainScreen
         required property string side
         readonly property int zone: Math.round(shell.geo.zone[side] ?? 0)
         visible: zone > 0
