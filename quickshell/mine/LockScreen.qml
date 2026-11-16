@@ -42,9 +42,13 @@ Scope {
         }
     }
 
+    // /etc/pam.d/mine-lock (opcional, criado pelo usuario): o mesmo "login" + pam_gnome_keyring, que destrava o chaveiro
+    // ja aberto com a mesma senha. So e usado se existir (um servico PAM inexistente travaria o desbloqueio)
+    FileView { id: pamFile; path: "/etc/pam.d/mine-lock"; blockLoading: true; printErrors: false }
+    readonly property bool pamKeyring: pamFile.loaded
     PamContext {
         id: pam
-        config: "login"
+        config: root.pamKeyring ? "mine-lock" : "login"
         onPamMessage: { if (responseRequired) respond(root.pw) }
         onCompleted: result => {
             root.checking = false
@@ -60,7 +64,7 @@ Scope {
                 root.targetAction = ""
                 if (root.inhibitAfter && !root.preview) Idle.paused = true
                 root.inhibitAfter = false
-                if (Settings.lockKeyring && !root.preview) { keyring.secret = root.pw; keyring.running = true }
+                if (Settings.lockKeyring && !root.preview && !root.pamKeyring) { keyring.secret = root.pw; keyring.running = true }
                 root.leaving = true
                 unlockTimer.restart()
             } else {
@@ -90,12 +94,19 @@ Scope {
         function focus(): void { root.focusTick++ }
     }
     // bloquear ao entrar: so na primeira vez que o shell sobe nesta sessao (a marca em $XDG_RUNTIME_DIR some ao sair/desligar;
-    // reiniciar o shell nao bloqueia de novo)
-    Process {
-        running: Settings.lockOnLogin
-        command: ["sh", "-c", "m=\"${XDG_RUNTIME_DIR:-/tmp}/mine-login-locked\"; [ -e \"$m\" ] && exit 1; : > \"$m\""]
-        onExited: code => { if (code === 0) Power.lock() }
+    // reiniciar o shell nao bloqueia de novo). A marca e lida na hora (sem esperar um processo): o bloqueio entra junto com o
+    // resto do shell, sem deixar a area de trabalho aparecer antes
+    FileView { id: loginMark; path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/mine-login-locked"; blockLoading: true; printErrors: false }
+    property bool firstStart: false
+    property bool loginLocked: false
+    function lockAtLogin() { if (firstStart && Settings.lockOnLogin && !loginLocked) { loginLocked = true; Power.lock() } }
+    Component.onCompleted: {
+        firstStart = !loginMark.loaded
+        if (firstStart) loginMark.setText("1")   // marca a sessao (mesmo com a opcao desligada: ligar depois nao bloqueia na hora)
+        lockAtLogin()
     }
+    Connections { target: Settings; function onLockOnLoginChanged() { root.lockAtLogin() } }   // settings.json carrega um instante depois
+    Timer { interval: 4000; running: root.firstStart; onTriggered: root.firstStart = false }   // depois do inicio, ligar a opcao nao bloqueia
     // apaga a senha digitada depois de 10 s sem tecla
     Timer { interval: 10000; running: root.pw !== "" && !root.checking && !root.leaving; onTriggered: root.pw = "" }
     // loginctl lock-session, fechar a tampa e suspender por fora do shell tambem bloqueiam
