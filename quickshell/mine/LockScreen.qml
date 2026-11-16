@@ -89,6 +89,13 @@ Scope {
         function activate(): void { Power.lock() }
         function focus(): void { root.focusTick++ }
     }
+    // bloquear ao entrar: so na primeira vez que o shell sobe nesta sessao (a marca em $XDG_RUNTIME_DIR some ao sair/desligar;
+    // reiniciar o shell nao bloqueia de novo)
+    Process {
+        running: Settings.lockOnLogin
+        command: ["sh", "-c", "m=\"${XDG_RUNTIME_DIR:-/tmp}/mine-login-locked\"; [ -e \"$m\" ] && exit 1; : > \"$m\""]
+        onExited: code => { if (code === 0) Power.lock() }
+    }
     // apaga a senha digitada depois de 10 s sem tecla
     Timer { interval: 10000; running: root.pw !== "" && !root.checking && !root.leaving; onTriggered: root.pw = "" }
     // loginctl lock-session, fechar a tampa e suspender por fora do shell tambem bloqueiam

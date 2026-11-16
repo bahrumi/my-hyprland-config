@@ -46,8 +46,9 @@ SetPage {
         }
         SetExpander {
             icon: "shield"; label: "Senha e segurança"; description: "Caracteres, chaveiro e botões de energia"
-            summary: [Settings.lockChars === "shapes" ? "Formas" : "Bolinhas", Settings.lockKeyring ? "chaveiro" : "", Settings.lockRequirePw ? "senha para desligar" : ""].filter(s => s).join(" · ")
+            summary: [Settings.lockChars === "shapes" ? "Formas" : "Bolinhas", Settings.lockOnLogin ? "senha ao ligar" : "", Settings.lockKeyring ? "chaveiro" : "", Settings.lockRequirePw ? "senha para desligar" : ""].filter(s => s).join(" · ")
             SetChoice { sub: true; label: "Ao digitar a senha"; options: [["dots", "Bolinhas"], ["shapes", "Formas"]]; value: Settings.lockChars; onPicked: v => Settings.lockChars = v }
+            SetRow { sub: true; label: "Pedir a senha ao ligar"; description: "Bloqueia a tela quando a sessão começa (útil com login automático)"; checked: Settings.lockOnLogin; onToggled: on => Settings.lockOnLogin = on }
             SetRow { sub: true; label: "Destravar o chaveiro junto"; description: "Usa a mesma senha para abrir o gnome-keyring, se estiver trancado"; checked: Settings.lockKeyring; onToggled: on => Settings.lockKeyring = on }
             SetRow { sub: true; label: "Botões de energia no bloqueio"; description: "Desligado: é preciso desbloquear antes de desligar"; checked: Settings.lockPower; onToggled: on => Settings.lockPower = on }
             SetRow { sub: true; label: "Pedir a senha para desligar"; description: "Desligar e reiniciar só depois da senha certa"; checked: Settings.lockRequirePw; onToggled: on => Settings.lockRequirePw = on }
