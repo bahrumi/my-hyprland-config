@@ -46,9 +46,6 @@ Item {
     readonly property bool calmLook: tileCount === 0 && o("look") === "auto"
     readonly property bool showRing: tileCount === 0 && !compactLook && !calmLook
     function kindAt(i) { return all ? kinds[i] : kinds.find(k => k[0] === o("mode")) ?? kinds[0] }
-    function innerRole(def) { return comp.innerRole && comp.innerRole !== "auto" ? comp.innerRole : def }
-    function innerAlpha(def) { return comp.innerAlpha > 0 ? comp.innerAlpha : def }
-    function innerRad(def) { return comp.innerRadius > 0 ? comp.innerRadius : def }
     readonly property bool vert: o("flip") || (rows > cols)
     readonly property var kinds: [["pomodoro", ":p", "flower", "Foco", "tertiary"], ["stopwatch", ":s", "sunny", "Cronômetro", "secondary"], ["countdown", ":c", "bun", "Regressivo", "primary"]]
     function subMe(k) { return { id: wid + k[1], type: "timer", opts: Object.assign({}, opts, { mode: k[0] }) } }
@@ -75,12 +72,12 @@ Item {
         readonly property bool pomo: k[0] === "pomodoro"
         readonly property bool compact: height < 100
         // look de cartao: papel da cor do cartao (end4 = uma cor por tipo; cards = o tom escolhido) e progresso 0..1
-        readonly property string role: !w.cardsLook ? "" : w.innerRole(w.lk === "end4" ? k[4] + "Container" : "")
+        readonly property string role: !w.cardsLook ? "" : U.innerRole(w.comp, w.lk === "end4" ? k[4] + "Container" : "")
         readonly property color base: role === "none" ? "transparent" : role !== "" ? Theme.role(role) : w.cont
         readonly property color ink: role === "none" ? w.fg : role !== "" ? Theme.role(U.inkRole(role)) : w.contInk
         readonly property real tfrac: ttot > 0 ? Math.min(1, tel / ttot) : (tel / 60000) % 1
-        radius: w.cardsLook ? w.innerRad(23) : 22
-        color: w.cardsLook ? Qt.rgba(base.r, base.g, base.b, w.innerAlpha(1)) : Qt.rgba(w.fg.r, w.fg.g, w.fg.b, tm.containsMouse ? 0.12 : 0.07)
+        radius: w.cardsLook ? U.innerRadius(w.comp, 23) : 22
+        color: w.cardsLook ? Qt.rgba(base.r, base.g, base.b, U.innerAlpha(w.comp, 1)) : Qt.rgba(w.fg.r, w.fg.g, w.fg.b, tm.containsMouse ? 0.12 : 0.07)
         Behavior on color { ColorAnimation { duration: 150 } }
         MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             onClicked: ts.running ? Timers.pause(sid) : Timers.start(sid) }
@@ -255,7 +252,7 @@ Item {
         id: compactC
         DwParts.Panel {
             id: pn
-            role: w.innerRole("primaryContainer"); alpha: w.innerAlpha(1); radius: w.innerRad(23)
+            role: U.innerRole(w.comp, "primaryContainer"); alpha: U.innerAlpha(w.comp, 1); radius: U.innerRadius(w.comp, 23)
             readonly property bool wide: width > height * 1.4
             readonly property color pc: w.phaseCol
             readonly property real bs: Math.max(30, Math.min(48, (wide ? height : height * 0.3) - 14))

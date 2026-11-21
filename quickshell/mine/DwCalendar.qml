@@ -5,6 +5,7 @@
 // (as do end4). Cada uma e um Component num Loader: so a ativa existe.
 import Quickshell
 import QtQuick
+import "dwparts.js" as U
 
 Item {
     id: w
@@ -46,10 +47,7 @@ Item {
     readonly property real pad: lk === "plain" || lk === "calm" ? -1 : lk === "tearoff" ? 0 : lk === "pill" ? 14 : 16
     readonly property real cardR: comp.radius !== undefined ? comp.radius : 20
     readonly property color acc: comp.accent !== undefined ? comp.accent : ac
-    readonly property color accInk: (0.299 * acc.r + 0.587 * acc.g + 0.114 * acc.b) > 0.56 ? "#15131a" : "#f6f3fa"
-    function innerRole(def) { return comp.innerRole && comp.innerRole !== "auto" ? comp.innerRole : def }
-    function innerAlpha(def) { return comp.innerAlpha > 0 ? comp.innerAlpha : def }
-    function innerRad(def) { return comp.innerRadius > 0 ? comp.innerRadius : def }
+    readonly property color accInk: U.inkOn(acc)
     readonly property string badgeShape: comp.badgeShape && comp.badgeShape !== "auto" ? comp.badgeShape : "gem"
 
     // mes em caixa: titulo com setas (botoes redondos), dias da semana e a grade dentro de uma caixa interna
@@ -95,7 +93,7 @@ Item {
             id: gp
             y: wr.y + wr.height + 2 * mv.u
             width: parent.width; height: parent.height - y
-            role: w.innerRole("bg"); alpha: w.innerAlpha(0.2); radius: w.innerRad(22) * mv.u
+            role: U.innerRole(w.comp, "bg"); alpha: U.innerAlpha(w.comp, 0.2); radius: U.innerRadius(w.comp, 22) * mv.u
             Grid {
                 id: g
                 anchors { fill: parent; margins: 4 * mv.u }

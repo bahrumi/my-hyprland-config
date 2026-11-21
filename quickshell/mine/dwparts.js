@@ -6,3 +6,13 @@ function inkRole(r) {
     return ({ primary: "onPrimary", secondary: "onSecondary", tertiary: "onTertiary", primaryContainer: "onPrimaryContainer",
               secondaryContainer: "onSecondaryContainer", tertiaryContainer: "onTertiaryContainer", error: "onError" })[r] || "text"
 }
+
+function innerRole(comp, fallback) {
+    return comp.innerRole && comp.innerRole !== "auto" ? comp.innerRole : fallback
+}
+function innerAlpha(comp, fallback) {
+    return comp.innerAlpha > 0 ? comp.innerAlpha : fallback
+}
+function innerRadius(comp, fallback) {
+    return comp.innerRadius > 0 ? comp.innerRadius : fallback
+}

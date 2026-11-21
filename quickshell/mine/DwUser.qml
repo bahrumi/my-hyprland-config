@@ -5,6 +5,7 @@
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "dwparts.js" as U
 import QtQuick.Effects
 
 Item {
@@ -75,9 +76,6 @@ Item {
     readonly property real pad: lk === "column" || lk === "calm" ? -1 : 0       // o DeskView usa como margem do conteudo (-1 = a padrao)
     readonly property real cardR: comp.radius !== undefined ? comp.radius : 20
     readonly property color cardCol: comp.cardBase !== undefined ? comp.cardBase : Theme.bg
-    function innerRole(def) { return comp.innerRole && comp.innerRole !== "auto" ? comp.innerRole : def }
-    function innerAlpha(def) { return comp.innerAlpha > 0 ? comp.innerAlpha : def }
-    function innerRad(def) { return comp.innerRadius > 0 ? comp.innerRadius : def }
     readonly property string hostLine: { const t = Profile.user + "@" + host; return t.length > 22 ? Profile.name : t }
     // frase: do tempo, esperta (avisos nao lidos primeiro), minha ou nenhuma
     readonly property int unread: NotifHistory.unread
@@ -162,7 +160,7 @@ Item {
                 x: 18 * bx.u; y: bx.boxY
                 width: Math.min(240 * bx.u, bx.width - 36 * bx.u)
                 height: pc.implicitHeight + 32 * bx.u
-                role: w.innerRole("primaryContainer"); alpha: w.innerAlpha(1); radius: w.innerRad(23) * bx.u
+                role: U.innerRole(w.comp, "primaryContainer"); alpha: U.innerAlpha(w.comp, 1); radius: U.innerRadius(w.comp, 23) * bx.u
                 Column {
                     id: pc
                     x: 16 * bx.u; y: 16 * bx.u

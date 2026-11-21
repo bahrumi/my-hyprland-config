@@ -68,35 +68,16 @@ Scope {
         return (d > 0 ? d + " d " : "") + (h > 0 ? h + " h " : "") + m + " min"
     }
 
-    // ---- sistema (scripts/sysinfo.py: uma linha JSON por segundo, so com o painel aberto) ----
-    readonly property string sysScript: Qt.resolvedUrl("scripts/sysinfo.py").toString().replace("file://", "")
-    property var sys: ({})
-    property var st: ({})
-    property var disks: []
-    property var cpuH: []
-    property var memH: []
-    property var gpuH: []
-    property var rxH: []
-    property var txH: []
-    function push(a, v) { const r = a.slice(-39); r.push(v || 0); return r }
-    Process {
-        running: root.alive
-        command: ["python3", root.sysScript]
-        stdout: SplitParser {
-            onRead: line => {
-                let d
-                try { d = JSON.parse(line) } catch (e) { return }
-                root.sys = d
-                if (d.static) root.st = d.static
-                if (d.disks) root.disks = d.disks
-                root.cpuH = root.push(root.cpuH, d.cpu)
-                root.memH = root.push(root.memH, d.memTotal ? d.memUsed / d.memTotal * 100 : 0)
-                root.gpuH = root.push(root.gpuH, d.gpu ? d.gpu.usage : 0)
-                root.rxH = root.push(root.rxH, d.rx)
-                root.txH = root.push(root.txH, d.tx)
-            }
-        }
+    // As abas Inicio e Sistema compartilham a amostra dos widgets da area de trabalho.
+    readonly property string activeTab: tabs.some(item => item.id === tab) ? tab : "home"
+    readonly property bool needsStats: alive && (activeTab === "home" || activeTab === "system")
+    readonly property var sys: needsStats ? SysInfo.d : ({})
+    readonly property var st: needsStats ? SysInfo.info : ({})
+    onNeedsStatsChanged: {
+        if (needsStats) SysInfo.use()
+        else SysInfo.release()
     }
+    Component.onDestruction: if (needsStats) SysInfo.release()
 
     // ---- perfil de energia e enderecos IP ----
     property string profile: "balanced"
@@ -125,9 +106,16 @@ Scope {
         pGw.running = false; pGw.running = true
         if (Date.now() - pubAt > 600000 && !pPub.running) pPub.running = true
     }
-    function refresh() { pProf.running = false; pProf.running = true; pIp.running = false; pIp.running = true }
-    Timer { interval: 5000; repeat: true; running: root.alive; onTriggered: root.refresh() }
-    onAliveChanged: if (alive) refresh()
+    Timer {
+        interval: 5000; repeat: true; triggeredOnStart: true
+        running: root.alive && root.activeTab === "home"
+        onTriggered: if (!pProf.running) pProf.running = true
+    }
+    Timer {
+        interval: 5000; repeat: true; triggeredOnStart: true
+        running: root.alive && root.activeTab === "net"
+        onTriggered: if (!pIp.running) pIp.running = true
+    }
 
     Process { id: pAct }
     function run(cmd) { pAct.command = cmd; pAct.running = false; pAct.running = true }
@@ -329,7 +317,7 @@ Scope {
                         Loader {
                             id: pageL
                             anchors { left: rail.right; leftMargin: 12; right: parent.right; rightMargin: 12; top: header.bottom; topMargin: 10; bottom: parent.bottom; bottomMargin: 12 }
-                            sourceComponent: ({ home: pHome, media: pMedia, notifs: pNotifs, agenda: pAgenda, audio: pAudio, system: pSystem, net: pNet, vpn: pVpn, bt: pBt })[root.tab] ?? pHome
+                            sourceComponent: ({ home: pHome, media: pMedia, notifs: pNotifs, agenda: pAgenda, audio: pAudio, system: pSystem, net: pNet, vpn: pVpn, bt: pBt })[root.activeTab]
                             opacity: 0
                             onLoaded: fadeIn.restart()
                             Connections { target: root; function onScrollReqChanged() { if (pageL.item && pageL.item.contentY !== undefined) pageL.item.contentY = root.scrollReq } }

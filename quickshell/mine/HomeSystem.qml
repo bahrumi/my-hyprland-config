@@ -5,6 +5,7 @@ Item {
     id: pg
     property var home
     readonly property var s: home.sys
+    readonly property var history: home.needsStats ? SysInfo.hist : ({ cpu: [], mem: [], gpu: [], rx: [], tx: [] })
     readonly property var g: s.gpu ?? null
 
     component Stat: HomeCard {
@@ -13,7 +14,7 @@ Item {
         property string detail
         property var values: []
         property var values2: []
-        property real max: 100
+        property real max: 1
         property color color2: Theme.muted
         UiText { anchors { right: parent.right; top: parent.top; topMargin: -34 } text: sc.value; color: Theme.text; font.pixelSize: 18; font.weight: Font.Bold; font.features: { "tnum": 1 } }
         MiniGraph {
@@ -32,21 +33,21 @@ Item {
             width: grid.cw; height: 128
             title: "CPU"; icon: "chip"
             value: Math.round(pg.s.cpu ?? 0) + "%"
-            values: pg.home.cpuH
+            values: pg.history.cpu.slice(-40)
             detail: (pg.s.cpuTemp ? pg.s.cpuTemp + " °C · " : "") + (pg.home.st.cores ?? "?") + " núcleos · carga " + (pg.s.load ? pg.s.load[0] : "–")
         }
         Stat {
             width: grid.cw; height: 128
             title: "Memória"; icon: "memory"
             value: pg.s.memTotal ? Math.round(pg.s.memUsed / pg.s.memTotal * 100) + "%" : "–"
-            values: pg.home.memH
+            values: pg.history.mem.slice(-40)
             detail: pg.home.bytes(pg.s.memUsed) + " de " + pg.home.bytes(pg.s.memTotal)
         }
         Stat {
             width: grid.cw; height: 128
             title: "GPU"; icon: "gpu"
             value: pg.g ? pg.g.usage + "%" : "–"
-            values: pg.home.gpuH
+            values: pg.history.gpu.slice(-40)
             detail: pg.g ? pg.g.temp + " °C · " + pg.home.bytes(pg.g.memUsed) + " de " + pg.home.bytes(pg.g.memTotal) : "Sem dados da GPU"
         }
         Stat {
@@ -54,7 +55,7 @@ Item {
             title: "Rede"; icon: "lan"
             value: ""
             max: 0
-            values: pg.home.rxH; values2: pg.home.txH
+            values: pg.history.rx.slice(-40); values2: pg.history.tx.slice(-40)
             color2: Theme.muted
             detail: "↓ " + pg.home.rate(pg.s.rx) + "   ↑ " + pg.home.rate(pg.s.tx)
         }
@@ -97,7 +98,7 @@ Item {
                 width: parent.width
                 spacing: 9
                 Repeater {
-                    model: pg.home.disks
+                    model: SysInfo.disks
                     delegate: Column {
                         required property var modelData
                         width: parent.width

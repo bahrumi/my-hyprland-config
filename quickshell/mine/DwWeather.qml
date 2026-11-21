@@ -4,6 +4,7 @@
 // grande + selo). Cada uma e um Component num Loader: so a ativa existe.
 import Quickshell
 import QtQuick
+import "dwparts.js" as U
 
 Item {
     id: w
@@ -49,9 +50,6 @@ Item {
     readonly property string lk: { const l = o("look"); return narrow || l === "classic" ? "plain" : l === "auto" ? "calm" : l }
     readonly property string mode: cols === 1 && rows === 1 ? "1x1" : rows === 1 ? (cols >= 3 ? "1x3" : "1x2") : (cols >= 3 || rows >= 3) ? "2x3" : "2x2"
     readonly property real pad: lk === "plain" || lk === "calm" ? -1 : (lk === "end4" && mode === "1x2") ? 10 : 14
-    function innerRole(def) { return comp.innerRole && comp.innerRole !== "auto" ? comp.innerRole : def }
-    function innerAlpha(def) { return comp.innerAlpha > 0 ? comp.innerAlpha : def }
-    function innerRad(def) { return comp.innerRadius > 0 ? comp.innerRadius : def }
     readonly property color acc: comp.accent !== undefined ? comp.accent : ac
     readonly property string badgeShape: comp.badgeShape && comp.badgeShape !== "auto" ? comp.badgeShape : "cookie12"
     readonly property string nowIcon: Weather.icon(n.code, n.day)
@@ -65,8 +63,8 @@ Item {
         property real sev: 0
         property real u: 1
         property bool compact: false
-        role: w.innerRole("surfaceVariant"); alpha: w.innerAlpha(1)
-        radius: Math.min(height / 2, w.innerRad(23) * u)
+        role: U.innerRole(w.comp, "surfaceVariant"); alpha: U.innerAlpha(w.comp, 1)
+        radius: Math.min(height / 2, U.innerRadius(w.comp, 23) * u)
         readonly property color vcol: w.sevColor(ink, sev)
         Row {
             visible: et.compact

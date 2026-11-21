@@ -96,13 +96,19 @@ Scope {
     // bloquear ao entrar: so na primeira vez que o shell sobe nesta sessao (a marca em $XDG_RUNTIME_DIR some ao sair/desligar;
     // reiniciar o shell nao bloqueia de novo). A marca e lida na hora (sem esperar um processo): o bloqueio entra junto com o
     // resto do shell, sem deixar a area de trabalho aparecer antes
-    FileView { id: loginMark; path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/mine-login-locked"; blockLoading: true; printErrors: false }
+    FileView {
+        id: loginMark
+        readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || ""
+        path: runtimeDir ? runtimeDir + "/mine-login-locked" : ""
+        blockLoading: true
+        printErrors: false
+    }
     property bool firstStart: false
     property bool loginLocked: false
     function lockAtLogin() { if (firstStart && Settings.lockOnLogin && !loginLocked) { loginLocked = true; Power.lock() } }
     Component.onCompleted: {
-        firstStart = !loginMark.loaded
-        if (firstStart) loginMark.setText("1")   // marca a sessao (mesmo com a opcao desligada: ligar depois nao bloqueia na hora)
+        firstStart = !loginMark.path || loginMark.text() !== "1"   // text() aguarda a leitura com blockLoading
+        if (firstStart && loginMark.path) loginMark.setText("1")   // marca a sessao (mesmo com a opcao desligada: ligar depois nao bloqueia na hora)
         lockAtLogin()
     }
     Connections { target: Settings; function onLockOnLoginChanged() { root.lockAtLogin() } }   // settings.json carrega um instante depois

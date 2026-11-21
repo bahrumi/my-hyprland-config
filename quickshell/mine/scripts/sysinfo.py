@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Informacoes do sistema para o painel Inicio: imprime uma linha JSON por segundo (o Quickshell le pelo stdout).
-# Roda so enquanto o painel esta aberto. Sem dependencias alem do Python; a GPU NVIDIA vem do nvidia-smi.
+# Coletor compartilhado pelo SysInfo.qml: uma linha JSON por segundo enquanto houver consumidores.
+# Sem dependencias alem do Python; a GPU NVIDIA vem do nvidia-smi.
 import json, os, platform, shutil, subprocess, sys, time
 
 def read(p, d=""):
@@ -11,7 +11,8 @@ def read(p, d=""):
         return d
 
 def cpu_times():
-    v = [int(x) for x in read("/proc/stat").split("\n")[0].split()[1:]]
+    with open("/proc/stat") as stats:
+        v = [int(x) for x in stats.readline().split()[1:]]
     idle = v[3] + (v[4] if len(v) > 4 else 0)
     return idle, sum(v)
 
@@ -22,15 +23,15 @@ def meminfo():
         m[k] = int(rest.split()[0]) * 1024 if rest.strip() else 0
     return m
 
-def cpu_temp():
+def cpu_sensor():
     base = "/sys/class/hwmon"
     try:
         for h in sorted(os.listdir(base)):
             name = read(f"{base}/{h}/name").strip()
             if name in ("coretemp", "k10temp", "zenpower", "cpu_thermal"):
-                t = read(f"{base}/{h}/temp1_input").strip()
-                if t:
-                    return round(int(t) / 1000)
+                path = f"{base}/{h}/temp1_input"
+                if os.path.isfile(path):
+                    return path
     except OSError:
         pass
     return None
@@ -70,7 +71,6 @@ GPU = bool(shutil.which("nvidia-smi"))
 # o que custa CPU e pode causar engasgos de quadro na NVIDIA. Uma thread le a ultima linha.
 _gpu_last = None
 def _gpu_reader():
-    global _gpu_last
     import threading
     def run():
         global _gpu_last
@@ -92,8 +92,6 @@ def _gpu_reader():
     threading.Thread(target=run, daemon=True).start()
 if GPU:
     _gpu_reader()
-def gpu():
-    return _gpu_last
 
 def static():
     model = ""
@@ -112,7 +110,8 @@ def main():
     idle0, tot0 = cpu_times()
     rx0, tx0 = net_bytes()
     t0 = time.monotonic()
-    g, tick = None, 0
+    sensor = None
+    tick = 0
     while True:
         time.sleep(1)
         idle1, tot1 = cpu_times()
@@ -121,19 +120,26 @@ def main():
         dt = max(0.001, t1 - t0)
         cpu = 0 if tot1 == tot0 else round(100 * (1 - (idle1 - idle0) / (tot1 - tot0)), 1)
         m = meminfo()
-        if tick % 2 == 0:
-            g = gpu()
+        if sensor is None and tick % 10 == 0:
+            sensor = cpu_sensor()
+        temp = None
+        if sensor:
+            try:
+                temp = round(int(read(sensor)) / 1000)
+            except ValueError:
+                sensor = None
         out = {
-            "cpu": cpu, "cpuTemp": cpu_temp(),
+            "cpu": cpu, "cpuTemp": temp,
             "memUsed": m.get("MemTotal", 0) - m.get("MemAvailable", 0), "memTotal": m.get("MemTotal", 0),
             "swapUsed": m.get("SwapTotal", 0) - m.get("SwapFree", 0), "swapTotal": m.get("SwapTotal", 0),
             "rx": max(0, (rx1 - rx0) / dt), "tx": max(0, (tx1 - tx0) / dt),
             "load": [round(x, 2) for x in os.getloadavg()],
             "uptime": float(read("/proc/uptime", "0").split()[0]),
-            "gpu": g,
+            "gpu": _gpu_last,
         }
         if tick % 10 == 0:
             out["disks"] = disks()
+        if tick == 0:
             out["static"] = st
         print(json.dumps(out), flush=True)
         idle0, tot0, rx0, tx0, t0 = idle1, tot1, rx1, tx1, t1

@@ -24,15 +24,18 @@ Singleton {
     }
     Process {
         id: cava
+        property string previousFrame: ""
         running: root.available && root.users > 0
         command: ["cava", "-p", root.conf]
         stdout: SplitParser {
             onRead: line => {
+                if (line === cava.previousFrame) return
+                cava.previousFrame = line
                 const v = line.split(";").filter(x => x !== "").map(x => Math.min(1, parseInt(x) / 1000))
                 root.values = v
                 root.level = v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0
             }
         }
-        onRunningChanged: if (!running) { root.values = []; root.level = 0 }
+        onRunningChanged: if (!running) { previousFrame = ""; root.values = []; root.level = 0 }
     }
 }
