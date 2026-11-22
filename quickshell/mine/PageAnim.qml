@@ -317,13 +317,13 @@ SetPage {
         ["slidefade 20%", "Deslizar + fade", "arrow_right"], ["slidefadevert 20%", "Vertical + fade", "arrowDown"], ["fade", "Fade", "opacity"], ["none", "Nenhuma", "close"]]
     readonly property string ws: (Settings.animCfg ?? {}).ws ?? ""
     // wallpapers de verdade nas miniaturas: o atual e o proximo da lista
-    readonly property string thA: Wallpaper.current !== "" ? Wallpaper.stillUrl(Wallpaper.current) : ""
+    readonly property string thA: Wallpaper.current !== "" ? Wallpaper.thumbUrl(Wallpaper.current) : ""
     readonly property string thB: {
         const fl = Wallpaper.files
         if (!fl || fl.length < 2) return thA
         let i = 0
         for (let k = 0; k < fl.length; k++) if (fl[k].path === Wallpaper.current) { i = k; break }
-        return Wallpaper.stillUrl(fl[(i + 1) % fl.length].path)
+        return Wallpaper.thumbUrl(fl[(i + 1) % fl.length].path)
     }
     SetSection {
         title: "Troca de workspace"; icon: "swap_horizontal"; subtitle: "Como a tela muda ao ir para outro workspace. Passe o mouse para ver"

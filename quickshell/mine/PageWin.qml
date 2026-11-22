@@ -143,6 +143,7 @@ SetPage {
         SetRow { enabled: Settings.blurManaged; icon: "blur"; label: "Desfoque ligado"; description: "Desfoca o que fica atrás de janelas e painéis translúcidos"; checked: Settings.blurEnabled; onToggled: on => Settings.blurEnabled = on }
         SetSlider { enabled: Settings.blurManaged; icon: "resize"; label: "Tamanho"; from: 1; to: 20; def: 3; value: Settings.blurSize; onMoved: v => Settings.blurSize = Math.round(v) }
         SetSlider { enabled: Settings.blurManaged; icon: "layers"; label: "Passes"; description: "Mais passes dão um desfoque mais suave, mas gastam mais da placa de vídeo"; from: 1; to: 8; def: 4; value: Settings.blurPasses; onMoved: v => Settings.blurPasses = Math.round(v) }
+        SetRow { enabled: Settings.blurManaged; icon: "wallpaper"; label: "Vidro leve na moldura"; description: "A moldura e os painéis desfocam só o wallpaper, já pronto, em vez de tudo o que está atrás: gasta bem menos da placa de vídeo. Sobre janelas, o vidro mostra o wallpaper"; checked: Settings.frameXray; onToggled: on => Settings.frameXray = on }
         SetExpander {
             enabled: Settings.blurManaged
             icon: "tune"; label: "Avançado"; description: "Ruído, contraste, brilho e vibração de cor do desfoque"

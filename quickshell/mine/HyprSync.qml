@@ -26,6 +26,9 @@ Singleton {
     function ruleLine(): string {
         const tail = ", blur = " + Settings.shellBlur + ", ignore_alpha = " + root.frameIgnore.toFixed(2) + " })"
         return ["mine-frame", "mine-settings", "mine-launcher", "mine-launcher-docked", "mine-polkit", "mine-photo", "mine-switcher"].map(n => 'hl.layer_rule({ match = { namespace = "' + n + '" }' + tail).join("\n")
+            // moldura (com os paineis dentro) em "xray": desfoca o wallpaper ja em cache em vez de refazer o desfoque da tela inteira a
+            // cada coisa que se mexe atras dela (medido: GPU parada de 78 % a 315 MHz para 5 %); sobre janelas mostra o wallpaper
+            + (Settings.frameXray ? '\nhl.layer_rule({ match = { namespace = "mine-frame" }, xray = true })' : '')
             + '\nhl.layer_rule({ match = { namespace = "mine-launcher-docked" }, no_anim = true })'
             + '\nhl.layer_rule({ match = { namespace = "mine-notifications" }, no_anim = true })'
             + '\nhl.layer_rule({ match = { namespace = "mine-settings" }, no_anim = true })'
@@ -108,7 +111,7 @@ Singleton {
     // limite de alfa do blur da moldura: logo abaixo da opacidade do vidro. Com 0.49 os pixels da borda (antialias, 50-85 %)
     // eram desfocados mas deixavam passar mais do fundo clareado pelo blur que o miolo: um fio claro pontilhado na borda
     readonly property real frameIgnore: Settings.glass ? Math.max(Settings.shellIgnoreAlpha / 100, Settings.glassOpacityEff / 100 - 0.06) : Settings.shellIgnoreAlpha / 100
-    readonly property string ruleSig: Settings.shellBlur + "/" + frameIgnore.toFixed(2) + "/" + Settings.blurManaged + "/" + floatRules() + "/" + Settings.desktopBlur + "/" + HyprConf.floatLua()   // desligar o controle tambem recarrega (volta aos valores do HyprMod)
+    readonly property string ruleSig: Settings.frameXray + "/" + Settings.shellBlur + "/" + frameIgnore.toFixed(2) + "/" + Settings.blurManaged + "/" + floatRules() + "/" + Settings.desktopBlur + "/" + HyprConf.floatLua()   // desligar o controle tambem recarrega (volta aos valores do HyprMod)
     readonly property string blurSig: Settings.blurManaged + "/" + blurTable()
     property string lastRule: ""
     property bool ready: false

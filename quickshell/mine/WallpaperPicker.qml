@@ -56,6 +56,11 @@ Scope {
             Region { id: fullHit; item: win }
             Component.onCompleted: FrameHost.add(win)
             Component.onDestruction: FrameHost.remove(win)
+            // portao: o painel so comeca a andar um quadro depois de ficar visivel (o primeiro quadro com o conteudo a mostra e o mais
+            // caro e, dentro da moldura, caia no meio do movimento: um quadro perdido no comeco da abertura)
+            property int warmTicks: 0
+            onVisibleChanged: { if (visible) { warmTicks = 2; FrameClock.kick() } else BarState.pickerGate = false }
+            Connections { target: FrameClock; enabled: win.warmTicks > 0; function onTick() { if (--win.warmTicks <= 0) BarState.pickerGate = true; else FrameClock.kick() } }
             readonly property real fw: screen ? screen.width : width
             readonly property real fh: screen ? screen.height : height
 
@@ -338,7 +343,7 @@ Scope {
                             Image {
                                 id: thumb
                                 anchors.fill: parent
-                                source: card.isDir ? "" : (card.isWh ? card.modelData.thumb : Wallpaper.stillUrl(card.modelData.path))
+                                source: card.isDir ? "" : (card.isWh ? card.modelData.thumb : Wallpaper.thumbUrl(card.modelData.path))
                                 sourceSize: Qt.size(480, 270)
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
@@ -447,7 +452,7 @@ Scope {
                             RoundImage {
                                 visible: !gcell.isDir
                                 anchors.fill: parent; radius: Settings.wpCardRadius
-                                source: gcell.isDir ? "" : (gcell.isWh ? gcell.modelData.thumb : Wallpaper.stillUrl(gcell.modelData.path))
+                                source: gcell.isDir ? "" : (gcell.isWh ? gcell.modelData.thumb : Wallpaper.thumbUrl(gcell.modelData.path))
                                 sourceSize: Qt.size(320, 180)
                                 opacity: gcell.cur ? 1 : (gm.containsMouse ? 0.95 : 0.72)
                             }

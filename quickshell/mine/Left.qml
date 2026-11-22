@@ -57,6 +57,11 @@ Scope {
             Region { id: fullHit; item: win }
             Component.onCompleted: FrameHost.add(win)
             Component.onDestruction: FrameHost.remove(win)
+            // portao: o painel so comeca a andar um quadro depois de ficar visivel (o primeiro quadro com o conteudo a mostra e o mais
+            // caro e, dentro da moldura, caia no meio do movimento: um quadro perdido no comeco da abertura)
+            property int warmTicks: 0
+            onVisibleChanged: { if (visible) { warmTicks = 2; FrameClock.kick() } else BarState.leftGate = false }
+            Connections { target: FrameClock; enabled: win.warmTicks > 0; function onTick() { if (--win.warmTicks <= 0) BarState.leftGate = true; else FrameClock.kick() } }
             Connections { target: root; function onOpenChanged() { if (root.open) Qt.callLater(() => { if (root.open) panel.forceActiveFocus() }) } }
 
             // ---- geometria (mesmo esquema do Inicio; lado fixo: esquerda) ----

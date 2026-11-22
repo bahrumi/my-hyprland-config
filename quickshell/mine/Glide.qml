@@ -26,8 +26,9 @@ QtObject {
         enabled: g.running
         function onTick() {
             const u = (FrameClock.now - g.t0) / g.curve.duration, k = g.curve.sample(Math.max(0, u))
-            // a mola segue a propria cauda ate faltar 0,04 % (a curva acabava com 0,2 % faltando e o painel "encaixava" ~2 px no fim)
-            if (u >= 1 && (Math.abs(1 - k) < 0.0004 || u > 2.5)) { g.value = g.to; g.running = false; return }
+            // a mola segue a propria cauda ate faltar 0,08 % (menos de meio pixel; a curva acabava com 0,2 % faltando e o painel
+            // "encaixava" ~2 px no fim; com 0,04 % o fechamento ganhava ~6 quadros mexendo menos de 1 px)
+            if (u >= 1 && (Math.abs(1 - k) < 0.0008 || u > 2.5)) { g.value = g.to; g.running = false; return }
             g.value = g.from + (g.to - g.from) * k
             FrameClock.kick()
         }

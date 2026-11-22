@@ -46,6 +46,32 @@ Singleton {
         return ""
     }
     function stillUrl(p) { const s = stillOf(p); return s ? "file://" + s : "" }
+    // ---- miniaturas (cobrem 480x270, jpg) em ~/.cache/quickshell-mine/thumbs: o seletor e as previas carregam o arquivo pequeno
+    // (~1 ms) em vez de decodificar o original (4K: dezenas de ms cada; ao navegar os cartoes apareciam atrasados) ----
+    readonly property string thumbDir: home + "/.cache/quickshell-mine/thumbs"
+    function thumbPath(p) { return thumbDir + "/" + hash(p) + ".jpg" }
+    property var thumbs: ({})        // arquivo -> true quando a miniatura existe e esta em dia
+    function thumbUrl(p) { return p && thumbs[p] ? "file://" + thumbPath(p) : stillUrl(p) }
+    function planThumbs() {
+        if (thumbProc.running) { thumbProc.again = true; return }
+        const todo = files.filter(f => f.path && !f.dir && !isVideo(f.path) && !thumbs[f.path]).map(f => f.path)
+        if (!todo.length) return
+        const args = []
+        for (const p of todo) args.push(thumbPath(p), p)
+        thumbProc.command = ["python3", "-I", Qt.resolvedUrl("scripts/thumbs.py").toString().replace("file://", "")].concat(args)
+        thumbProc.running = true
+    }
+    Process {
+        id: thumbProc
+        property bool again: false
+        property var got: ({})
+        stdout: SplitParser { onRead: line => { if (line.startsWith("ok\t")) thumbProc.got[line.slice(3)] = true } }
+        onExited: {
+            if (Object.keys(got).length) root.thumbs = Object.assign({}, root.thumbs, got)
+            got = ({})
+            if (again) { again = false; Qt.callLater(root.planThumbs) }
+        }
+    }
     function enqueue(p) { if (frameQueue.indexOf(p) < 0 && !frames[p]) { frameQueue = frameQueue.concat([p]); nextFrame() } }
     readonly property string still: stillOf(current)
     // transicao em andamento (WallpaperWindow da primeira tela informa): o fundo fosco dos widgets mistura as duas imagens no mesmo ritmo
@@ -107,7 +133,7 @@ Singleton {
         }
     }
     onCurrentChanged: planNext()
-    onFilesChanged: planNext()
+    onFilesChanged: { planNext(); planThumbs() }
 
     function set(path: string): void { if (path) Settings.wallpaper = path }
     function indexOfCurrent(): int {

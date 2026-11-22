@@ -61,11 +61,11 @@ Singleton {
 
     // progresso do seletor de wallpaper (0..1), animado com a mesma curva/duracao das barras
     // paineis acoplados (seletor de wallpaper, launcher e Inicio) nao dividem a moldura: um espera o outro terminar de recolher (sem corte seco)
-    // o painel so comeca a animar depois do primeiro quadro com a janela ja do tamanho da tela (a janela fechada e 1x1): o quadro do
-    // redimensionamento atrasava ~25 ms bem no comeco, onde o movimento e mais rapido, e virava tranco. A janela abre o portao
-    property bool pickerGate: true   // o seletor vive na janela da moldura (sempre do tamanho da tela): sem portao
-    property bool homeGate: true   // o Inicio vive na janela da moldura (sempre do tamanho da tela): sem portao
-    property bool leftGate: true
+    // o painel so comeca a andar um quadro depois de ficar visivel na janela da moldura (o primeiro quadro com o conteudo a mostra
+    // e o mais caro e caia no comeco do movimento, onde ele e mais rapido). O proprio painel abre o portao
+    property bool pickerGate: false
+    property bool homeGate: false
+    property bool leftGate: false
     readonly property bool pickerDockedAll: Settings.wpPickerDocked
     readonly property bool launcherDockedAll: Settings.launcherDocked
     readonly property bool homeDockedAll: Settings.homeDocked

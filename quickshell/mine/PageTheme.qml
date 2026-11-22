@@ -51,7 +51,7 @@ SetPage {
         RoundImage {
             anchors.fill: parent
             radius: SetK.boxRadius + 3
-            source: Wallpaper.current !== "" ? Wallpaper.stillUrl(Wallpaper.current) : ""
+            source: Wallpaper.current !== "" ? Wallpaper.thumbUrl(Wallpaper.current) : ""
             sourceSize: Qt.size(640, 360)
         }
         // painel (cartao do Inicio)
