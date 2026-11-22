@@ -71,6 +71,19 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 
 ## Registro (mais recente primeiro)
 
+### 2026-11-22 (noite 2), Claude Code (Opus) — commit 471a7e9
+- **Queixa do usuário:** o shell parecia mais lento, com os cards do seletor aparecendo atrasados.
+- **Medido (nvidia-smi a 50 ms; A/B com gravação da versão anterior):**
+  - a GPU parada ficava em 315 MHz com 78% de uso, por causa do desfoque do Hyprland atrás da moldura em tela cheia;
+  - ao abrir um painel, ela levava 250 ms para subir de clock;
+  - os cards decodificavam o original 4K.
+- **Correções:**
+  - `xray` na `mine-frame` (`Settings.frameXray`, opção em Janelas › Desfoque): a GPU parada caiu para 5–8%;
+  - miniaturas em cache (`scripts/thumbs.py`, `Wallpaper.thumbUrl`);
+  - portão de 1 quadro nos painéis;
+  - cauda da mola até 0,08%.
+- **Ainda:** de 1 a 3 quadros perdidos na abertura enquanto a GPU sobe de clock (o ramp do NVIDIA). Com a GPU acordada, nenhum.
+
 ### 2026-11-22 (noite), Claude Code (Opus) — commit "Painéis dentro da moldura, relógio de quadro…"
 - **Causa real do tremor, medida com wf-recorder a 60 qps e `scripts/anim-track.py`:**
   - vidro e conteúdo em janelas diferentes ficavam um quadro fora de compasso;
