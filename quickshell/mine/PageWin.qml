@@ -97,12 +97,12 @@ SetPage {
         subtitle: page.nChanged > 0 ? (page.nChanged === 1 ? "1 ajuste seu por cima" : page.nChanged + " ajustes seus por cima") + " dos arquivos do Hyprland" : "Valem na hora; \"Restaurar\" volta ao que está nos arquivos do Hyprland"
         SetHypr { keys: ["general:gaps_in", "general:gaps_out", "mine:single_gaps_out", "general:border_size", "decoration:rounding", "decoration:active_opacity"] }
         SetExpander {
-            icon: "tune"; label: "Mais ajustes"; description: "Forma do canto, opacidade das outras janelas e espaço entre workspaces"
+            icon: "tune"; label: "Avançado"; description: "Forma dos cantos, opacidade das outras janelas e espaço entre workspaces"
             SetHypr { sub: true; keys: ["decoration:rounding_power", "decoration:inactive_opacity", "general:gaps_workspaces"] }
         }
         SetRow {
             visible: page.nChanged > 0
-            icon: "restore"; label: "Restaurar tudo"; description: "Volta todas as opções do Hyprland (e o monitor) ao que está nos seus arquivos"
+            icon: "restore"; label: "Restaurar tudo"; description: "Desfaz o que você mudou aqui e no monitor; volta ao que está nos seus arquivos do Hyprland"
             UiButton { text: "Restaurar"; kind: "ghost"; onClicked: { HyprConf.resetAll(); refreshT.restart() } }
         }
     }
@@ -118,7 +118,7 @@ SetPage {
             visible: page.shOn
             icon: "palette"; label: "Cor da sombra"
             style: "tiles"; columns: 4; thumbHeight: 40
-            options: [["", "A da minha config", "cog"], ["dark", "Sombra preta", "night"], ["theme", "Brilho do tema", "palette"], ["custom", "Escolher", "eyedropper"]]
+            options: [["", "A do meu Hyprland", "cog"], ["dark", "Sombra preta", "night"], ["theme", "Brilho do tema", "palette"], ["custom", "Outra cor", "eyedropper"]]
             value: Settings.winShadowMode
             onPicked: v => Settings.winShadowMode = v
         }
@@ -126,9 +126,9 @@ SetPage {
         SetColor { visible: page.shOn && Settings.winShadowMode === "custom"; sub: true; label: "Minha cor"; mode: "hex"; value: Settings.winShadowColor; onPicked: v => Settings.winShadowColor = v.toString() }
         SetExpander {
             visible: page.shOn && Settings.winShadowMode !== ""
-            icon: "opacity"; label: "Intensidade e posição"; description: "Transparência, deslocamento e só na janela em foco"
+            icon: "tune"; label: "Avançado"; description: "Intensidade, deslocamento e sombra só na janela em foco"
             SetSlider { sub: true; label: "Intensidade"; from: 0; to: 100; unit: " %"; value: Settings.winShadowAlpha; onMoved: v => Settings.winShadowAlpha = Math.round(v) }
-            SetSlider { sub: true; label: "Deslocamento para baixo"; from: 0; to: 20; unit: " px"; value: Settings.winShadowOffset; onMoved: v => Settings.winShadowOffset = Math.round(v) }
+            SetSlider { sub: true; label: "Deslocamento para baixo"; description: "Afasta a sombra da janela, para baixo"; from: 0; to: 20; unit: " px"; value: Settings.winShadowOffset; onMoved: v => Settings.winShadowOffset = Math.round(v) }
             SetRow { sub: true; label: "Só na janela em foco"; description: "As outras ficam sem sombra"; checked: Settings.winShadowFocusOnly; onToggled: on => Settings.winShadowFocusOnly = on }
         }
     }
@@ -137,15 +137,15 @@ SetPage {
     SetSection {
         property string tabKey: "blur"
         visible: page.tab === "blur"
-        title: "Blur do Hyprland"; icon: "blur"
+        title: "Desfoque das janelas"; icon: "blur"
         subtitle: "Vale para todas as janelas, inclusive a moldura (o Hyprland só aceita um valor global)"
-        SetRow { icon: "cog"; label: "Controlar o blur por aqui"; description: "Desligado, vale o que estiver na sua configuração do Hyprland"; checked: Settings.blurManaged; onToggled: on => Settings.blurManaged = on }
-        SetRow { enabled: Settings.blurManaged; icon: "blur"; label: "Blur ligado"; checked: Settings.blurEnabled; onToggled: on => Settings.blurEnabled = on }
+        SetRow { icon: "cog"; label: "Controlar o desfoque por aqui"; description: "Desligado, vale o que estiver nos seus arquivos do Hyprland"; checked: Settings.blurManaged; onToggled: on => Settings.blurManaged = on }
+        SetRow { enabled: Settings.blurManaged; icon: "blur"; label: "Desfoque ligado"; description: "Desfoca o que fica atrás de janelas e painéis translúcidos"; checked: Settings.blurEnabled; onToggled: on => Settings.blurEnabled = on }
         SetSlider { enabled: Settings.blurManaged; icon: "resize"; label: "Tamanho"; from: 1; to: 20; def: 3; value: Settings.blurSize; onMoved: v => Settings.blurSize = Math.round(v) }
-        SetSlider { enabled: Settings.blurManaged; icon: "layers"; label: "Passes (qualidade)"; from: 1; to: 8; def: 4; value: Settings.blurPasses; onMoved: v => Settings.blurPasses = Math.round(v) }
+        SetSlider { enabled: Settings.blurManaged; icon: "layers"; label: "Passes"; description: "Mais passes dão um desfoque mais suave, mas gastam mais da placa de vídeo"; from: 1; to: 8; def: 4; value: Settings.blurPasses; onMoved: v => Settings.blurPasses = Math.round(v) }
         SetExpander {
             enabled: Settings.blurManaged
-            icon: "tune"; label: "Ajuste fino"; description: "Ruído, contraste, brilho e vibração de cor"
+            icon: "tune"; label: "Avançado"; description: "Ruído, contraste, brilho e vibração de cor do desfoque"
             SetSlider { sub: true; label: "Ruído"; from: 0; to: 100; unit: " ‰"; value: Settings.blurNoise; onMoved: v => Settings.blurNoise = Math.round(v) }
             SetSlider { sub: true; label: "Contraste"; from: 0; to: 200; unit: " %"; value: Settings.blurContrast; onMoved: v => Settings.blurContrast = Math.round(v) }
             SetSlider { sub: true; label: "Brilho"; from: 0; to: 200; unit: " %"; value: Settings.blurBrightness; onMoved: v => Settings.blurBrightness = Math.round(v) }
@@ -155,13 +155,13 @@ SetPage {
     SetSection {
         property string tabKey: "blur"
         visible: page.tab === "blur"
-        title: "Blur da moldura"; icon: "grain"
-        subtitle: "Só da moldura e das barras; a força segue o blur acima"
-        SetRow { icon: "blur"; label: "Desfocar o fundo da moldura"; checked: Settings.shellBlur; onToggled: on => Settings.shellBlur = on }
+        title: "Desfoque da moldura"; icon: "grain"
+        subtitle: "Só da moldura e das barras; a força segue o desfoque das janelas"
+        SetRow { icon: "blur"; label: "Desfocar o fundo da moldura"; description: "Borra o que fica atrás da moldura e das barras"; checked: Settings.shellBlur; onToggled: on => Settings.shellBlur = on }
         SetExpander {
-            icon: "tune"; label: "Ajustes"; description: "Limite de transparência e grão próprio (a transparência fica em Tema e cores)"
-            SetSlider { sub: true; label: "Limite de transparência"; from: 0; to: 90; unit: " %"; value: Settings.shellIgnoreAlpha; onMoved: v => Settings.shellIgnoreAlpha = Math.round(v) }
-            SetSlider { sub: true; label: "Grão próprio"; from: 0; to: 20; unit: " %"; value: Settings.shellGrain; onMoved: v => Settings.shellGrain = Math.round(v) }
+            icon: "tune"; label: "Avançado"; description: "Limite de transparência e grão do desfoque da moldura"
+            SetSlider { sub: true; label: "Limite de transparência"; description: "Abaixo dessa opacidade, a moldura não é desfocada"; from: 0; to: 90; unit: " %"; value: Settings.shellIgnoreAlpha; onMoved: v => Settings.shellIgnoreAlpha = Math.round(v) }
+            SetSlider { sub: true; label: "Grão"; description: "Textura fina sobre o desfoque da moldura"; from: 0; to: 20; unit: " %"; value: Settings.shellGrain; onMoved: v => Settings.shellGrain = Math.round(v) }
         }
     }
 
@@ -179,15 +179,9 @@ SetPage {
         subtitle: "Como as janelas se organizam sozinhas"
         SetHypr { keys: ["mine:float_all", "general:layout"] }
         SetExpander {
-            icon: "view_grid"; label: "Espiral (dwindle)"
+            icon: "tune"; label: "Avançado"; description: "Ajustes da espiral, do mestre, dos grupos e dos workspaces"
             SetHypr { sub: true; keys: ["dwindle:preserve_split", "dwindle:smart_split", "dwindle:force_split", "dwindle:default_split_ratio"] }
-        }
-        SetExpander {
-            icon: "view_column"; label: "Mestre (master)"
             SetHypr { sub: true; keys: ["master:orientation", "master:mfact", "master:new_status"] }
-        }
-        SetExpander {
-            icon: "layers"; label: "Grupos e workspaces"
             SetHypr { sub: true; keys: ["group:auto_group", "binds:workspace_back_and_forth", "binds:allow_workspace_cycles"] }
         }
     }
@@ -213,7 +207,7 @@ SetPage {
             SetSlider { sub: true; label: "Intensidade"; from: 0; to: 100; unit: " %"; value: Settings.desktopShadowStrength; onMoved: v => Settings.desktopShadowStrength = Math.round(v) }
             SetSlider { sub: true; label: "Tamanho"; from: 0; to: 100; unit: " %"; value: Settings.desktopShadowSize; onMoved: v => Settings.desktopShadowSize = Math.round(v) }
             SetSlider { sub: true; label: "Deslocamento para baixo"; from: 0; to: 10; unit: " px"; value: Settings.desktopShadowOffset; onMoved: v => Settings.desktopShadowOffset = Math.round(v) }
-            SetRow { sub: true; label: "Também nos cartões e vidro"; checked: Settings.desktopShadowCards; onToggled: on => Settings.desktopShadowCards = on }
+            SetRow { sub: true; label: "Também nos cartões e no vidro"; checked: Settings.desktopShadowCards; onToggled: on => Settings.desktopShadowCards = on }
         }
     }
 
@@ -223,7 +217,7 @@ SetPage {
         visible: page.tab === "behave"
         title: "Monitor"; icon: "monitor"
         subtitle: "Resolução, taxa de atualização, escala e posição das telas"
-        SetRow { icon: "monitor"; label: "Resolução, escala e posição"; description: "Mudou para a página Monitores"; link: true; onClicked: Settings.settingsPage = "display" }
+        SetRow { icon: "monitor"; label: "Resolução, escala e posição"; description: "Ficam na página Monitores"; link: true; onClicked: Settings.settingsPage = "display" }
     }
 
     // ---- atalhos (a lista e o editor moraram aqui; agora ficam na pagina Atalhos de teclado) ----
@@ -232,7 +226,7 @@ SetPage {
         visible: page.tab === "behave"
         title: "Atalhos"; icon: "keyboard"
         subtitle: "Ver, mudar e conferir os atalhos do shell e os seus"
-        SetRow { icon: "keyboard"; label: "Atalhos de teclado"; description: "Mudou para a página Atalhos de teclado"; link: true; onClicked: Settings.settingsPage = "keys" }
+        SetRow { icon: "keyboard"; label: "Atalhos de teclado"; description: "Ver e mudar os atalhos do shell e os seus"; link: true; onClicked: Settings.settingsPage = "keys" }
     }
 
     // ---- ajustes do Hyprland (o que sobra) ----
@@ -242,7 +236,7 @@ SetPage {
         title: "Sistema"; icon: "cog"
         subtitle: "Cursor, telas, jogos e pequenos comportamentos do Hyprland"
         SetExpander {
-            icon: "tune"; label: "Comportamento do Hyprland"
+            icon: "tune"; label: "Avançado"; description: "Cursor, telas, jogos e pequenos comportamentos"
             SetHypr { id: sysH; sub: true; group: "system" }
         }
         SetRow {

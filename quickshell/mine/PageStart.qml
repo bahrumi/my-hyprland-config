@@ -175,7 +175,7 @@ SetPage {
         icon: "layers"
         SetRow {
             visible: !!Looks.undoData
-            icon: "restore"; label: "Aplicado: " + Looks.undoName; description: "Não gostou? Volte ao de antes"
+            icon: "restore"; label: "Visual aplicado: " + Looks.undoName; description: "Não gostou? Volte ao visual de antes"
             UiButton { text: "Desfazer"; kind: "accent"; onClicked: { Looks.undo(); page.say("Voltou ao visual de antes") } }
         }
         SetBlock {
@@ -232,21 +232,23 @@ SetPage {
         }
         SetChoice {
             icon: "frame"; label: "Estilo das peças"
-            description: Settings.composition === "mixed" ? "Hoje está misto; escolher ajusta tudo" : ""
+            description: Settings.composition === "mixed" ? "Hoje está misto; escolher ajusta tudo" : "Integrado: barras e painéis saem da moldura. Solto: peças separadas"
             options: [["integrated", "Integrado", "frame"], ["independent", "Solto", "layers"]]
             value: Settings.composition
             onPicked: v => Settings.applyComposition(v)
         }
         SetChoice {
             icon: "squareRounded"; label: "Fundo dos módulos"
+            description: "Uma pílula atrás de cada módulo das barras"
             readonly property bool pills: !Settings.bars.some(b => Settings.sectionsOf(b).some(sc => Array.from(sc.modules ?? []).some(m => m.pill === false)))
             options: [["yes", "Com fundo", "squareRounded"], ["no", "Sem fundo", "squareOutline"]]
             value: pills ? "yes" : "no"
             onPicked: v => Settings.mutate(bs => { for (const b of bs) for (const sc of (b.sections ?? [])) for (const m of (sc.modules ?? [])) m.pill = (v === "yes") })
         }
         SetChoice {
-            icon: "rounded"; label: "Cantos da tela"
-            options: [["no", "Não", "squareOutline"], ["yes", "Sim", "rounded"], ["auto", "Sem tela cheia", "fullscreen"]]
+            icon: "rounded"; label: "Cantos arredondados da tela"
+            description: "Auto: ficam retos enquanto uma janela está em tela cheia"
+            options: [["no", "Retos", "squareOutline"], ["yes", "Redondos", "rounded"], ["auto", "Auto", "fullscreen"]]
             value: Settings.cornerMode
             onPicked: v => Settings.cornerMode = v
         }

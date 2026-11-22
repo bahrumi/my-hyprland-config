@@ -92,7 +92,7 @@ SetPage {
                 }
                 SetChoice {
                     visible: Terminal.lookOk; enabled: Terminal.hasImage && page.img !== ""
-                    icon: "fullscreen"; label: "Como a imagem preenche"
+                    icon: "fullscreen"; label: "Ajuste da imagem"
                     options: [["fill", "Preencher"], ["fit", "Ajustar"], ["center", "Centralizar"], ["tile", "Repetir"]]
                     value: Terminal.look("layout")
                     canReset: Terminal.isSet("layout"); onReset: Terminal.setLook("layout", undefined)
@@ -110,11 +110,6 @@ SetPage {
                     from: 0; to: 80; unit: " %"; def: 100 - (Terminal.base.opacity ?? 100); value: 100 - (Terminal.look("opacity") ?? 100)
                     onMoved: v => Terminal.setLook("opacity", 100 - v)
                 }
-                SetSlider {
-                    visible: Terminal.lookOk
-                    icon: "frame"; label: "Margem interna"; from: 0; to: 60; unit: " px"; def: Terminal.base.pad ?? 0; value: Terminal.look("pad") ?? 0
-                    onMoved: v => Terminal.setLook("pad", v)
-                }
                 SetBlock {
                     visible: Terminal.lookOk
                     OptionsForm {
@@ -129,20 +124,29 @@ SetPage {
                     icon: "textSize"; label: "Tamanho da fonte"; from: 6; to: 32; unit: " pt"; def: Terminal.base.fontSize ?? 12; value: Terminal.look("fontSize") ?? 12
                     onMoved: v => Terminal.setLook("fontSize", v)
                 }
-                SetChoice {
+                SetExpander {
                     visible: Terminal.lookOk
-                    icon: "cursorMove"; label: "Cursor"
-                    options: [["beam", "Barra"], ["block", "Bloco"], ["underline", "Sublinhado"]]
-                    value: Terminal.look("cursor")
-                    canReset: Terminal.isSet("cursor"); onReset: Terminal.setLook("cursor", undefined)
-                    onPicked: v => Terminal.setLook("cursor", v)
-                }
-                SetRow {
-                    visible: Terminal.lookOk
-                    icon: "pulse"; label: "Piscar cursor"
-                    checked: Terminal.look("blink") === true
-                    canReset: Terminal.isSet("blink"); onReset: Terminal.setLook("blink", undefined)
-                    onToggled: on => Terminal.setLook("blink", on)
+                    icon: "tune"; label: "Avançado"; description: "Margem interna e cursor"
+                    SetSlider {
+                        visible: Terminal.lookOk
+                        sub: true; label: "Margem interna"; description: "Espaço entre o texto e a borda da janela"; from: 0; to: 60; unit: " px"; def: Terminal.base.pad ?? 0; value: Terminal.look("pad") ?? 0
+                        onMoved: v => Terminal.setLook("pad", v)
+                    }
+                    SetChoice {
+                        visible: Terminal.lookOk
+                        sub: true; label: "Formato do cursor"
+                        options: [["beam", "Barra"], ["block", "Bloco"], ["underline", "Sublinhado"]]
+                        value: Terminal.look("cursor")
+                        canReset: Terminal.isSet("cursor"); onReset: Terminal.setLook("cursor", undefined)
+                        onPicked: v => Terminal.setLook("cursor", v)
+                    }
+                    SetRow {
+                        visible: Terminal.lookOk
+                        sub: true; label: "Cursor piscando"
+                        checked: Terminal.look("blink") === true
+                        canReset: Terminal.isSet("blink"); onReset: Terminal.setLook("blink", undefined)
+                        onToggled: on => Terminal.setLook("blink", on)
+                    }
                 }
             }
 
@@ -172,13 +176,13 @@ SetPage {
                 }
                 SetChoice {
                     visible: Terminal.starship && TermPrompt.on
-                    icon: "folder"; label: "Pasta"; description: "O caminho curto mostra até 3 níveis"
+                    icon: "folder"; label: "Pasta no prompt"; description: "O caminho curto mostra até 3 níveis"
                     options: [["name", "Só o nome"], ["short", "Caminho curto"], ["full", "Caminho completo"]]
                     value: TermPrompt.get("dirStyle"); onPicked: v => TermPrompt.set("dirStyle", v)
                 }
                 SetChoice {
                     visible: Terminal.starship && TermPrompt.on
-                    icon: "chevRight"; label: "Símbolo"
+                    icon: "chevRight"; label: "Símbolo do prompt"
                     options: [["❯", "❯"], ["$", "$"], ["›", "›"], ["λ", "λ"], ["➜", "➜"]]
                     value: TermPrompt.get("sym"); onPicked: v => TermPrompt.set("sym", v)
                 }

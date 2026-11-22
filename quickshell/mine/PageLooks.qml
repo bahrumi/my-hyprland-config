@@ -33,7 +33,7 @@ SetPage {
         visible: !!Looks.undoData
         title: ""
         SetRow {
-            icon: "history"; label: "Aplicado: " + Looks.undoName; description: "Não gostou?"
+            icon: "history"; label: "Visual aplicado: " + Looks.undoName; description: "Não gostou? Volte ao visual de antes"
             UiButton { icon: "restore"; text: "Desfazer"; kind: "accent"; onClicked: { Looks.undo(); page.say("Voltou ao visual de antes") } }
         }
     }
@@ -151,13 +151,13 @@ SetPage {
         title: "Salvar o visual de agora"; icon: "plus"
         subtitle: "Coisas pessoais nunca entram: clima, apps fixados, tarefas, notas e inatividade"
         SetRow {
-            icon: "layers"; label: "Nome do novo visual"; description: page.pick.length + " de " + Looks.groups.length + " grupos entram" + (page.pick.length === 0 ? "; escolha ao menos um para salvar" : "")
+            icon: "layers"; label: "Nome do novo visual"; description: page.pick.length + " de " + Looks.groups.length + " grupos de ajustes serão guardados" + (page.pick.length === 0 ? "; escolha ao menos um para salvar" : "")
             UiField { id: nameF; width: 180; placeholderText: "Ex.: Noite, Foco…"; onAccepted: saveB.clicked() }
             UiButton { id: saveB; icon: "plus"; text: "Salvar visual"; kind: "accent"; enabled: page.pick.length > 0
                 onClicked: { const n = Looks.save(nameF.text, page.pick, descF.text); nameF.text = ""; descF.text = ""; page.say("Salvo como “" + n + "”") } }
         }
         SetExpander {
-            icon: "tune"; label: "O que entra e descrição"; description: "Escolha os grupos que o visual guarda"
+            icon: "tune"; label: "Avançado"; description: "Escolher os grupos que o visual guarda e dar uma descrição"
             SetRow {
                 sub: true; label: "Descrição"
                 UiField { id: descF; width: 240; placeholderText: "Opcional"; onAccepted: saveB.clicked() }

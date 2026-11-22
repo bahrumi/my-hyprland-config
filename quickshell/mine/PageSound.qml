@@ -81,7 +81,7 @@ SetPage {
     SetSection {
         title: "Saída"; icon: "speaker"
         subtitle: page.sink ? page.nodeName(page.sink) : "Nenhuma saída de som encontrada"
-        SetRow { visible: page.sinks.length === 0; icon: "info"; label: "Sem saída de som"; description: "O PipeWire não listou nenhuma; confira se o serviço (pipewire e wireplumber) está rodando" }
+        SetRow { visible: page.sinks.length === 0; icon: "info"; label: "Sem saída de som"; description: "Nenhuma saída foi encontrada; confira se o PipeWire (pipewire e wireplumber) está rodando" }
         SetBlock {
             visible: page.sinks.length > 0
             Flow {
@@ -189,13 +189,13 @@ SetPage {
     // ---- limite e sons do shell (vieram de Energia e sessao; mesmas chaves) ----
     SetSection {
         title: "Volume e sons"; icon: "volume"
-        SetRow { icon: "shield"; label: "Limitar o volume"; description: "Nunca passa do teto e um salto grande de uma vez é contido"; checked: Settings.volGuard; onToggled: on => Settings.volGuard = on }
-        SetSlider { visible: Settings.volGuard; sub: true; label: "Teto"; from: 30; to: 150; unit: " %"; value: Settings.volMax; onMoved: v => Settings.volMax = Math.round(v) }
-        SetSlider { visible: Settings.volGuard; sub: true; label: "Maior aumento de uma vez"; from: 0; to: 50; unit: " %"; zeroLabel: "Sem limite"; value: Settings.volJump; onMoved: v => Settings.volJump = Math.round(v) }
+        SetRow { icon: "shield"; label: "Limitar o volume"; description: "Impede volume acima do teto e aumentos bruscos de uma vez"; checked: Settings.volGuard; onToggled: on => Settings.volGuard = on }
+        SetSlider { visible: Settings.volGuard; sub: true; label: "Volume máximo"; from: 30; to: 150; unit: " %"; value: Settings.volMax; onMoved: v => Settings.volMax = Math.round(v) }
+        SetSlider { visible: Settings.volGuard; sub: true; label: "Maior salto de volume"; description: "Aumentos maiores que isso são cortados"; from: 0; to: 50; unit: " %"; zeroLabel: "Sem limite"; value: Settings.volJump; onMoved: v => Settings.volJump = Math.round(v) }
         SetRow { icon: "speaker"; label: "Sons do shell"; description: "Notificação nova, captura de tela e erro"; checked: Settings.sounds; onToggled: on => Settings.sounds = on }
         SetSlider { visible: Settings.sounds; sub: true; label: "Volume dos sons"; from: 10; to: 100; unit: " %"; value: Settings.soundVolume; onMoved: v => Settings.soundVolume = Math.round(v) }
-        SetRow { visible: Settings.sounds; sub: true; label: "Clique ao mudar o volume"; checked: Settings.soundVolChange; onToggled: on => Settings.soundVolChange = on }
-        SetRow { icon: "volume"; label: "Indicador de volume nas barras"; description: "Aparência do módulo de volume"; link: true; onClicked: { Settings.settingsReveal = "Indicador de volume"; Settings.settingsPage = "bars" } }
+        SetRow { visible: Settings.sounds; sub: true; label: "Som ao mudar o volume"; description: "Um clique curto a cada ajuste"; checked: Settings.soundVolChange; onToggled: on => Settings.soundVolChange = on }
+        SetRow { icon: "volume"; label: "Volume nas barras"; description: "Como o módulo de volume aparece nas barras"; link: true; onClicked: { Settings.settingsReveal = "Indicador de volume"; Settings.settingsPage = "bars" } }
     }
 
     // ---- equalizador (veio de Paineis) ----

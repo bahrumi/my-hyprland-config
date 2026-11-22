@@ -156,7 +156,7 @@ SetPage {
             delegate: SetRow {
                 id: pr
                 required property var modelData
-                icon: "monitor"; label: "Em relação a " + modelData.name
+                icon: "monitor"; label: "Posição em relação a " + modelData.name; description: "Coloque esta tela ao lado dela"
                 function put(x, y) { Displays.apply(page.sel.name, { x: Math.round(x), y: Math.round(y) }) }
                 UiButton { text: "Esquerda"; kind: "ghost"; onClicked: pr.put(pr.modelData.x - page.sel.lw, pr.modelData.y) }
                 UiButton { text: "Direita"; kind: "ghost"; onClicked: pr.put(pr.modelData.x + pr.modelData.lw, pr.modelData.y) }
@@ -164,11 +164,14 @@ SetPage {
                 UiButton { text: "Abaixo"; kind: "ghost"; onClicked: pr.put(pr.modelData.x, pr.modelData.y + pr.modelData.lh) }
             }
         }
-        SetRow {
-            icon: "cursorMove"; label: "Posição exata"; description: "Em pixels, a partir do canto da primeira tela"
-            UiField { id: px; width: 70; horizontalAlignment: Text.AlignHCenter; placeholderText: "x"; text: page.sel ? String(page.sel.x) : ""; validator: IntValidator {} }
-            UiField { id: py; width: 70; horizontalAlignment: Text.AlignHCenter; placeholderText: "y"; text: page.sel ? String(page.sel.y) : ""; validator: IntValidator {} }
-            UiButton { text: "Aplicar posição"; kind: "accent"; onClicked: Displays.apply(page.sel.name, { x: parseInt(px.text) || 0, y: parseInt(py.text) || 0 }) }
+        SetExpander {
+            icon: "tune"; label: "Avançado"; description: "Posição exata da tela, em pixels"
+            SetRow {
+                sub: true; label: "Posição exata"; description: "Em pixels, a partir do canto da primeira tela"
+                UiField { id: px; width: 70; horizontalAlignment: Text.AlignHCenter; placeholderText: "x"; text: page.sel ? String(page.sel.x) : ""; validator: IntValidator {} }
+                UiField { id: py; width: 70; horizontalAlignment: Text.AlignHCenter; placeholderText: "y"; text: page.sel ? String(page.sel.y) : ""; validator: IntValidator {} }
+                UiButton { text: "Aplicar posição"; kind: "accent"; onClicked: Displays.apply(page.sel.name, { x: parseInt(px.text) || 0, y: parseInt(py.text) || 0 }) }
+            }
         }
     }
 
@@ -211,7 +214,7 @@ SetPage {
             onToggled: on => { if (NightLight.active !== on) NightLight.toggle() }
         }
         SetRow {
-            icon: "tune"; label: "Temperatura e horário"; description: "Ficam em Painéis, Luz noturna"; link: true
+            icon: "tune"; label: "Temperatura e horário"; description: "Ficam em Painéis, na seção Luz noturna"; link: true
             onClicked: { Settings.settingsSub = "more"; Settings.settingsReveal = "Luz noturna"; Settings.settingsPage = "panels" }
         }
     }
@@ -221,7 +224,7 @@ SetPage {
         title: "Taxa variável"; icon: "monitor"
         subtitle: "VRR / FreeSync: a tela segue a taxa do jogo (precisa de monitor compatível)"
         SetChoice {
-            icon: "monitor"; label: "VRR"
+            icon: "monitor"; label: "Quando usar"
             options: [[0, "Desligada"], [1, "Sempre"], [2, "Só em tela cheia"]]
             value: HyprConf.value("misc:vrr") ?? 0
             onPicked: v => { if (SysAct.real("vrr " + v)) HyprConf.set("misc:vrr", v) }

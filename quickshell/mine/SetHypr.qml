@@ -46,7 +46,7 @@ Column {
             readonly property bool pct: !!o.pct
             icon: h.sub ? "" : (h.iconOf[o.key] ?? "tune")
             sub: h.sub; divider: parent.index > 0
-            label: o.label
+            label: o.label; description: o.desc ?? ""
             from: pct ? o.from * 100 : o.from; to: pct ? o.to * 100 : o.to
             step: pct ? 1 : (o.step ?? 1)
             unit: pct ? " %" : (o.suffix ?? "")
@@ -60,7 +60,7 @@ Column {
             readonly property var o: parent.o
             icon: h.sub ? "" : (h.iconOf[o.key] ?? "tune")
             sub: h.sub; divider: parent.index > 0
-            label: o.label
+            label: o.label; description: o.desc ?? ""
             checked: !!HyprConf.value(o.key)
             onToggled: on => HyprConf.set(o.key, on)
         }
@@ -71,7 +71,7 @@ Column {
             readonly property var o: parent.o
             icon: h.sub ? "" : (h.iconOf[o.key] ?? "tune")
             sub: h.sub; divider: parent.index > 0
-            label: o.label
+            label: o.label; description: o.desc ?? ""
             options: o.options
             value: HyprConf.value(o.key)
             onPicked: v => HyprConf.set(o.key, v)
@@ -83,7 +83,7 @@ Column {
             readonly property var o: parent.o
             icon: h.sub ? "" : (h.iconOf[o.key] ?? "tune")
             sub: h.sub; divider: parent.index > 0
-            label: o.label
+            label: o.label; description: o.desc ?? ""
             UiField { width: 180; text: String(HyprConf.value(o.key) ?? ""); onEditingFinished: HyprConf.set(o.key, text.trim()) }
         }
     }

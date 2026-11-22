@@ -171,14 +171,14 @@ SetPage {
         title: "Cores"
         icon: "palette"
         SetRow {
-            icon: "palette"; label: "Tema de cores"; description: "Paleta do wallpaper ou de um esquema"
+            icon: "palette"; label: "Tema de cores"; description: "Gera as cores da interface; desligado, valem as cores fixas"
             checked: Settings.themeOn; onToggled: on => Settings.themeOn = on
         }
         SetChoice {
             enabled: Settings.themeOn
-            icon: "image"; label: "Origem"
-            description: Settings.themeSource === "preset" && Settings.themeMode !== "dark" ? "Esquemas prontos têm o próprio modo" : (Settings.themeMode === "auto" ? "Claro das 7 h às 18 h" : "")
-            options: [["wallpaper", "Wallpaper", "image"], ["preset", "Esquemas", "palette"]]
+            icon: "image"; label: "As cores vêm de"
+            description: Settings.themeSource === "preset" && Settings.themeMode !== "dark" ? "Cada esquema pronto tem o seu modo, claro ou escuro" : (Settings.themeMode === "auto" ? "No modo Automático o tema fica claro das 7 h às 18 h" : "")
+            options: [["wallpaper", "Do wallpaper", "image"], ["preset", "Esquema pronto", "palette"]]
             value: Settings.themeSource
             onPicked: v => Settings.themeSource = v
         }
@@ -207,30 +207,6 @@ SetPage {
                 onPicked: v => Settings.themeVariant = v
             }
         }
-        SetRow {
-            visible: Settings.themeSource === "wallpaper"
-            enabled: Settings.themeOn
-            icon: "eyedropper"; label: "Cor de origem"
-            description: Settings.themeSeed !== "" ? "Fixa em " + Settings.themeSeed : "Automática, do wallpaper"
-            canReset: Settings.themeSeed !== ""
-            onReset: Settings.themeSeed = ""
-            // cores que existem no wallpaper: clique para usar uma como origem
-            Row {
-                spacing: 4
-                anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                Repeater {
-                    model: ThemeColors.wall.slice(0, 5)
-                    delegate: Rectangle {
-                        required property string modelData
-                        width: 22; height: 22; radius: 11; color: modelData
-                        border.width: Settings.themeSeed === modelData.toLowerCase() ? 2 : 1
-                        border.color: Settings.themeSeed === modelData.toLowerCase() ? Theme.accent : Qt.rgba(1, 1, 1, 0.18)
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Settings.themeSeed = modelData.toLowerCase() }
-                    }
-                }
-            }
-            UiButton { icon: "eyedropper"; text: picker.running ? "Esc cancela" : "Da tela"; enabled: !picker.running; onClicked: picker.running = true }
-        }
         SetChoice {
             visible: Settings.themeSource === "preset"
             enabled: Settings.themeOn
@@ -258,13 +234,13 @@ SetPage {
             }
         }
         Repeater {
-            model: Settings.themeSource === "preset" ? [["Destaque", "themePresetPrimary", "star"], ["Secundária", "themePresetSecondary", "starOutline"]] : []
+            model: Settings.themeSource === "preset" ? [["Cor de destaque", "themePresetPrimary", "star"], ["Cor secundária", "themePresetSecondary", "starOutline"]] : []
             delegate: SetRow {
                 id: acRow
                 required property var modelData
                 enabled: Settings.themeOn
                 icon: modelData[2]; label: modelData[0]
-                description: (Settings[modelData[1]] || "") === "" ? "Do esquema" : Settings[modelData[1]]
+                description: (Settings[modelData[1]] || "") === "" ? "A do esquema" : Settings[modelData[1]]
                 Row {
                     spacing: 4
                     anchors.verticalCenter: parent ? parent.verticalCenter : undefined
@@ -286,7 +262,7 @@ SetPage {
         }
         SetExpander {
             visible: Settings.themeSource === "preset"
-            icon: "folderOpen"; label: "Seus esquemas"; description: "Importar ou abrir a pasta"
+            icon: "folderOpen"; label: "Seus esquemas"; description: "Importar um esquema .json ou abrir a pasta deles"
             SetBlock {
                 sub: true
                 Row {
@@ -325,6 +301,37 @@ SetPage {
                 }
             }
         }
+        SetExpander {
+            icon: "tune"; label: "Avançado"; description: "Cor-base da paleta e cores fixas para o tema desligado"
+            SetRow {
+                visible: Settings.themeSource === "wallpaper"
+                enabled: Settings.themeOn
+                sub: true; label: "Cor-base da paleta"
+                description: Settings.themeSeed !== "" ? "Fixada em " + Settings.themeSeed : "A do wallpaper; clique numa amostra para fixar outra"
+                canReset: Settings.themeSeed !== ""
+                onReset: Settings.themeSeed = ""
+                // cores que existem no wallpaper: clique para usar uma como origem
+                Row {
+                    spacing: 4
+                    anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                    Repeater {
+                        model: ThemeColors.wall.slice(0, 5)
+                        delegate: Rectangle {
+                            required property string modelData
+                            width: 22; height: 22; radius: 11; color: modelData
+                            border.width: Settings.themeSeed === modelData.toLowerCase() ? 2 : 1
+                            border.color: Settings.themeSeed === modelData.toLowerCase() ? Theme.accent : Qt.rgba(1, 1, 1, 0.18)
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Settings.themeSeed = modelData.toLowerCase() }
+                        }
+                    }
+                }
+                UiButton { icon: "eyedropper"; text: picker.running ? "Esc cancela" : "Da tela"; enabled: !picker.running; onClicked: picker.running = true }
+            }
+            SetRow { sub: true; label: "Cores fixas"; description: "Valem só com o tema de cores desligado" }
+            SetColor { sub: true; mode: "hex"; label: "Moldura e barras (fixa)"; roles: ["background", "surface", "surfaceHigh", "primaryContainer"]; value: Settings.userBarColor; onPicked: v => Settings.userBarColor = v }
+            SetColor { sub: true; mode: "hex"; label: "Texto dos módulos (fixa)"; roles: ["text", "muted", "primary"]; value: Settings.userTextColor; onPicked: v => Settings.userTextColor = v }
+            SetColor { sub: true; mode: "hex"; label: "Destaque (fixa)"; roles: ["primary", "secondary", "tertiary"]; value: Settings.userAccent; onPicked: v => Settings.userAccent = v }
+        }
     }
 
     // ---- transparencia ----
@@ -332,33 +339,33 @@ SetPage {
         title: "Transparência"
         icon: "opacity"
         SetRow {
-            icon: "glass"; label: "Vidro"; description: "Moldura e painéis translúcidos"
+            icon: "glass"; label: "Vidro"; description: "Deixa a moldura e os painéis translúcidos"
             checked: Settings.glass; onToggled: on => Settings.glass = on
         }
         SetSlider {
             visible: Settings.glass && !Settings.glassAuto
-            icon: "opacity"; label: Settings.glassSplit ? "Opacidade do fundo" : "Opacidade"
+            icon: "opacity"; label: Settings.glassSplit ? "Opacidade do fundo" : "Opacidade do vidro"; description: "Quanto menor, mais se vê o que está atrás"
             from: 10; to: 100; step: 5; unit: " %"; def: 60
             value: Settings.glassOpacity; onMoved: v => Settings.glassOpacity = Math.round(v)
         }
         SetRow {
-            icon: "night"; label: "Fundo OLED"; description: "Preto puro nos painéis e janelas"
+            icon: "night"; label: "Fundo OLED"; description: "Fundos pretos puros; economizam energia em telas OLED"
             checked: Settings.uiOled; onToggled: on => Settings.uiOled = on
         }
         SetExpander {
             visible: Settings.glass
-            icon: "tune"; label: "Ajuste fino"; description: "Automática ou separada por camada"
+            icon: "tune"; label: "Avançado"; description: "Opacidade automática e camadas separadas"
             SetRow {
-                sub: true; label: "Opacidade automática"; description: "Pelo wallpaper (agora " + Settings.glassOpacityAuto + "%)"
+                sub: true; label: "Opacidade automática"; description: "Ajusta sozinha pelo wallpaper (agora " + Settings.glassOpacityAuto + " %)"
                 checked: Settings.glassAuto; onToggled: on => Settings.glassAuto = on
             }
             SetRow {
-                sub: true; label: "Separar fundo e conteúdo"; description: "Cartões com transparência própria"
+                sub: true; label: "Separar fundo e cartões"; description: "Fundo e cartões com opacidades diferentes"
                 checked: Settings.glassSplit; onToggled: on => Settings.glassSplit = on
             }
             SetSlider {
                 visible: Settings.glassSplit
-                sub: true; label: "Opacidade do conteúdo"
+                sub: true; label: "Opacidade dos cartões"
                 from: 10; to: 100; step: 5; unit: " %"; def: 60
                 value: Settings.glassContent; onMoved: v => Settings.glassContent = Math.round(v)
             }
@@ -382,7 +389,7 @@ SetPage {
             }
         }
         SetExpander {
-            icon: "textBox"; label: "Fontes por papel"; description: "Interface: " + Theme.font
+            icon: "textBox"; label: "Escolher as fontes"; description: "Interface: " + Theme.font
             SetBlock {
                 sub: true
                 OptionsForm {
@@ -404,13 +411,13 @@ SetPage {
             icon: "apps"; label: "Tema nos aplicativos"
             description: [Settings.themeGtk ? "GTK" : "", Settings.themeQt ? "Qt" : "", Settings.themeKitty ? "kitty" : "", Settings.themeBrave ? "Brave" : ""].filter(x => x).join(", ") || "Nenhum"
             SetRow { sub: true; label: "Apps GTK"; description: "GTK 3 e 4 (Nautilus, GNOME)"; checked: Settings.themeGtk; onToggled: on => Settings.themeGtk = on }
-            SetRow { sub: true; label: "Apps Qt / KDE"; description: "Gera quickshell.colors (aponte o qtengine)"; checked: Settings.themeQt; onToggled: on => Settings.themeQt = on }
-            SetRow { sub: true; label: "kitty"; description: "16 cores, fundo e cursor"; checked: Settings.themeKitty; onToggled: on => Settings.themeKitty = on }
+            SetRow { sub: true; label: "Apps Qt / KDE"; description: "Cores para apps Qt e KDE (precisa apontar o qtengine para elas)"; checked: Settings.themeQt; onToggled: on => Settings.themeQt = on }
+            SetRow { sub: true; label: "kitty"; description: "Paleta de 16 cores, fundo e cursor do terminal"; checked: Settings.themeKitty; onToggled: on => Settings.themeKitty = on }
             SetRow { sub: true; label: "Brave"; description: "Cor do tema do navegador"; checked: Settings.themeBrave; onToggled: on => Settings.themeBrave = on }
         }
         SetExpander {
             enabled: Settings.themeOn
-            icon: "frame"; label: "Bordas das janelas"; description: "Cores do Hyprland pelo tema"
+            icon: "frame"; label: "Bordas das janelas"; description: "A borda das janelas segue as cores do tema"
             checked: Settings.themeBorders; onToggled: on => Settings.themeBorders = on
             SetBlock {
                 sub: true
@@ -439,19 +446,12 @@ SetPage {
                     }
                 }
             }
-            SetColor { visible: Settings.themeBorders; sub: true; label: "Ativa"; value: Settings.themeBorderA; onPicked: v => Settings.themeBorderA = v }
-            SetColor { visible: Settings.themeBorders; sub: true; label: "Gradiente com"; allowNone: true; value: Settings.themeBorderB; onPicked: v => Settings.themeBorderB = v }
+            SetColor { visible: Settings.themeBorders; sub: true; label: "Borda da janela ativa"; value: Settings.themeBorderA; onPicked: v => Settings.themeBorderA = v }
+            SetColor { visible: Settings.themeBorders; sub: true; label: "Segunda cor do gradiente"; allowNone: true; value: Settings.themeBorderB; onPicked: v => Settings.themeBorderB = v }
             SetSlider { visible: Settings.themeBorders && Settings.themeBorderB !== ""; sub: true; label: "Ângulo do gradiente"; from: 0; to: 360; step: 15; unit: "°"; def: 45; value: Settings.themeBorderAngle; onMoved: v => Settings.themeBorderAngle = Math.round(v) }
-            SetSlider { visible: Settings.themeBorders; sub: true; label: "Opacidade da ativa"; from: 10; to: 100; step: 5; unit: " %"; def: 100; value: Settings.themeBorderAlpha; onMoved: v => Settings.themeBorderAlpha = Math.round(v) }
-            SetColor { visible: Settings.themeBorders; sub: true; label: "Inativa"; value: Settings.themeBorderIn; onPicked: v => Settings.themeBorderIn = v }
-            SetSlider { visible: Settings.themeBorders; sub: true; label: "Opacidade da inativa"; from: 0; to: 100; step: 5; unit: " %"; def: 100; value: Settings.themeBorderInAlpha; onMoved: v => Settings.themeBorderInAlpha = Math.round(v) }
-        }
-        SetExpander {
-            icon: "pencil"; label: "Cores fixas"
-            description: Settings.themeOn ? "Valem com o tema de cores desligado" : "Moldura, texto e destaque"
-            SetColor { sub: true; mode: "hex"; label: "Moldura e barras"; roles: ["background", "surface", "surfaceHigh", "primaryContainer"]; value: Settings.userBarColor; onPicked: v => Settings.userBarColor = v }
-            SetColor { sub: true; mode: "hex"; label: "Texto dos módulos"; roles: ["text", "muted", "primary"]; value: Settings.userTextColor; onPicked: v => Settings.userTextColor = v }
-            SetColor { sub: true; mode: "hex"; label: "Destaque"; roles: ["primary", "secondary", "tertiary"]; value: Settings.userAccent; onPicked: v => Settings.userAccent = v }
+            SetSlider { visible: Settings.themeBorders; sub: true; label: "Opacidade da borda ativa"; from: 10; to: 100; step: 5; unit: " %"; def: 100; value: Settings.themeBorderAlpha; onMoved: v => Settings.themeBorderAlpha = Math.round(v) }
+            SetColor { visible: Settings.themeBorders; sub: true; label: "Borda da janela inativa"; value: Settings.themeBorderIn; onPicked: v => Settings.themeBorderIn = v }
+            SetSlider { visible: Settings.themeBorders; sub: true; label: "Opacidade da borda inativa"; from: 0; to: 100; step: 5; unit: " %"; def: 100; value: Settings.themeBorderInAlpha; onMoved: v => Settings.themeBorderInAlpha = Math.round(v) }
         }
     }
 }

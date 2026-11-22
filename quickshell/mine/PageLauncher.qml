@@ -19,16 +19,16 @@ Column {
         SetRow { visible: Settings.launcherDocked; icon: "dock"; label: "Lado da tela"; below: SidePick { value: Settings.launcherSide; onPicked: v => Settings.launcherSide = v } }
         SetChoice { visible: !Settings.launcherDocked; icon: "alignCenter"; label: "Onde flutua"; options: [["center", "Centro", "alignCenter"], ["top", "Topo", "arrowUp"]]; value: Settings.launcherPos; onPicked: v => Settings.launcherPos = v }
         SetSlider { icon: "swap_horizontal"; label: "Largura"; from: 400; to: 1000; step: 10; unit: " px"; def: 640; value: Settings.launcherWidth; onMoved: v => Settings.launcherWidth = Math.round(v) }
-        SetSlider { icon: "view_column"; label: "Resultados visíveis"; from: 3; to: 12; def: 7; value: Settings.launcherRows; onMoved: v => Settings.launcherRows = Math.round(v) }
+        SetSlider { icon: "view_column"; label: "Resultados visíveis"; description: "Quantas linhas de resultado aparecem antes de rolar"; from: 3; to: 12; def: 7; value: Settings.launcherRows; onMoved: v => Settings.launcherRows = Math.round(v) }
         SetExpander {
-            icon: "tune"; label: "Tamanho e curvas"; description: "Ícones, cantos, deslocamento e curva da moldura"
+            icon: "tune"; label: "Avançado"; description: "Ícones, cantos, deslocamento, curva da moldura e animação"
             summary: "Ícones " + Settings.launcherIcon + " px · cantos " + Settings.launcherRadius + " px"
-            SetSlider { sub: true; label: "Tamanho dos ícones"; from: 20; to: 56; unit: " px"; def: 32; value: Settings.launcherIcon; onMoved: v => Settings.launcherIcon = Math.round(v) }
-            SetSlider { sub: true; label: "Arredondamento"; from: 0; to: 40; unit: " px"; def: 22; value: Settings.launcherRadius; onMoved: v => Settings.launcherRadius = Math.round(v) }
-            SetSlider { visible: Settings.launcherDocked; sub: true; label: "Deslocamento"; from: -1000; to: 1000; step: 10; unit: " px"; def: 0; value: Settings.launcherOffset; onMoved: v => Settings.launcherOffset = Math.round(v) }
-            SetSlider { visible: Settings.launcherDocked; sub: true; label: "Curva ao encontrar a moldura"; from: 0; to: 40; unit: " px"; def: 13; value: Settings.launcherFillet; onMoved: v => Settings.launcherFillet = Math.round(v) }
+            SetSlider { sub: true; label: "Tamanho dos ícones"; description: "Dos aplicativos na lista de resultados"; from: 20; to: 56; unit: " px"; def: 32; value: Settings.launcherIcon; onMoved: v => Settings.launcherIcon = Math.round(v) }
+            SetSlider { sub: true; label: "Arredondamento"; description: "Cantos da janela do launcher"; from: 0; to: 40; unit: " px"; def: 22; value: Settings.launcherRadius; onMoved: v => Settings.launcherRadius = Math.round(v) }
+            SetSlider { visible: Settings.launcherDocked; sub: true; label: "Deslocamento"; description: "Move o launcher ao longo da borda"; from: -1000; to: 1000; step: 10; unit: " px"; def: 0; value: Settings.launcherOffset; onMoved: v => Settings.launcherOffset = Math.round(v) }
+            SetSlider { visible: Settings.launcherDocked; sub: true; label: "Curva ao encontrar a moldura"; description: "Suaviza a junção com a moldura"; from: 0; to: 40; unit: " px"; def: 13; value: Settings.launcherFillet; onMoved: v => Settings.launcherFillet = Math.round(v) }
+            lazy: Component { SetBlock { sub: true; UiLabel { text: "Animação" } AnimPicker { width: parent.width; target: "launcher" } } }
         }
-        SetExpander { icon: "animation"; label: "Animação"; lazy: Component { SetBlock { sub: true; AnimPicker { width: parent.width; target: "launcher" } } } }
     }
 
     SetSection {
@@ -105,7 +105,7 @@ Column {
             }
         }
         SetChoice { icon: "sticker"; label: "Ao escolher emoji ou símbolo"; options: [["copy", "Copiar", "cards"], ["type", "Digitar", "keyboard"]]; value: Settings.launcherPick; onPicked: v => Settings.launcherPick = v }
-        SetRow { icon: "eyeOff"; label: "Esconder a área de transferência"; description: "Na busca com ; os textos viram bolinhas e as miniaturas somem"; checked: Settings.launcherClipHide; onToggled: on => Settings.launcherClipHide = on }
+        SetRow { icon: "eyeOff"; label: "Ocultar a área de transferência"; description: "Na busca com ; os textos viram bolinhas e as miniaturas não aparecem"; checked: Settings.launcherClipHide; onToggled: on => Settings.launcherClipHide = on }
         SetRow { icon: "console"; label: "Terminal do modo comando"; description: "Usa o terminal padrão: " + Terminal.termName; UiButton { text: "Mudar"; kind: "ghost"; onClicked: Settings.settingsPage = "terminal" } }
     }
 

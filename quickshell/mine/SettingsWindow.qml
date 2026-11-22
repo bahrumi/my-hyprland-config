@@ -70,7 +70,7 @@ Scope {
     readonly property var allPages: groups.reduce((a, g) => a.concat(g.pages), [])
     // id antigo -> [entrada nova, cartao para rolar, sub-pagina]
     readonly property var aliases: ({
-        overview: ["start"], look: ["theme"], frame: ["bars", "Moldura"], blur: ["win", "Blur do Hyprland"], hypr: ["win"],
+        overview: ["start"], look: ["theme"], frame: ["bars", "Moldura"], blur: ["win", "Desfoque das janelas"], hypr: ["win"],
         home: ["panels", "", "home"], launcher: ["panels", "", "launcher"], notifications: ["panels", "", "notifications"], more: ["panels", "", "more"],
         system: ["input"], session: ["power"], wallpaper: ["wall"], about: ["account", "Sobre este computador"], profile: ["account"]
     })

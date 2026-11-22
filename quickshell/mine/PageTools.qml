@@ -22,25 +22,19 @@ SetPage {
             }
         }
         SetRow {
-            icon: "folder"; label: "Pasta das capturas"; description: "Vazio = só copiar, não salvar"
+            icon: "folder"; label: "Pasta das capturas"; description: "Vazio: só copia para a área de transferência, sem salvar"
             UiField { width: 240; text: Settings.shotDir; placeholderText: "$PICTURES/Screenshots"; onEditingFinished: Settings.shotDir = text.trim() }
         }
         SetRow { visible: Capture.lastMsg !== ""; icon: "info"; label: "Última"; description: Capture.lastMsg }
         SetExpander {
-            icon: "tune"; label: "Seletor de área"; description: "Contornos das janelas e linhas-guia"
+            icon: "tune"; label: "Avançado"; description: "Contornos e linhas-guia do seletor, busca por imagem, tradução e comando do Print Screen"
             summary: [Settings.regionOutlines ? "Contornos" : "", Settings.regionAimLines ? "Linhas-guia" : ""].filter(s => s).join(" · ") || "Tudo desligado"
-            SetRow { sub: true; label: "Contornar todas as janelas"; checked: Settings.regionOutlines; onToggled: on => Settings.regionOutlines = on }
-            SetRow { sub: true; label: "Linhas-guia seguindo o cursor"; checked: Settings.regionAimLines; onToggled: on => Settings.regionAimLines = on }
-        }
-        SetExpander {
-            icon: "search"; label: "Buscar por imagem e traduzir"; description: "Endereço da busca e idioma da tradução"
-            SetRow { sub: true; label: "Buscar por imagem (URL base)"; UiField { width: 260; text: Settings.imageSearchUrl; placeholderText: "https://lens.google.com/uploadbyurl?url="; onEditingFinished: Settings.imageSearchUrl = text.trim() } }
-            SetRow { sub: true; label: "Traduzir para (código)"; UiField { width: 80; text: Settings.translateTarget; placeholderText: "pt"; onEditingFinished: Settings.translateTarget = text.trim() || "pt" } }
-        }
-        SetExpander {
-            icon: "keyboard"; label: "Usar no Print Screen"; description: "Troque o comando do atalho nos arquivos do Hyprland"
+            SetRow { sub: true; label: "Contornar todas as janelas"; description: "No seletor de área, desenha o contorno de cada janela"; checked: Settings.regionOutlines; onToggled: on => Settings.regionOutlines = on }
+            SetRow { sub: true; label: "Linhas-guia seguindo o cursor"; description: "No seletor de área, duas linhas que cruzam no cursor"; checked: Settings.regionAimLines; onToggled: on => Settings.regionAimLines = on }
+            SetRow { sub: true; label: "Endereço da busca por imagem"; description: "A imagem enviada vai no fim do endereço"; UiField { width: 260; text: Settings.imageSearchUrl; placeholderText: "https://lens.google.com/uploadbyurl?url="; onEditingFinished: Settings.imageSearchUrl = text.trim() } }
+            SetRow { sub: true; label: "Traduzir para"; description: "Código do idioma, por exemplo pt ou en"; UiField { width: 80; text: Settings.translateTarget; placeholderText: "pt"; onEditingFinished: Settings.translateTarget = text.trim() || "pt" } }
             SetRow {
-                sub: true; label: "Comando"; description: "qs -c mine ipc call region open copy"
+                sub: true; label: "Comando para o atalho Print Screen"; description: "Troque o comando do atalho nos arquivos do Hyprland: qs -c mine ipc call region open copy"
                 UiButton { icon: "copy"; text: "Copiar"; kind: "ghost"; onClicked: Quickshell.execDetached(["sh", "-c", 'printf "%s" "$1" | wl-copy', "sh", "qs -c mine ipc call region open copy"]) }
             }
         }
@@ -82,7 +76,7 @@ SetPage {
             icon: "gamepad"; label: "Abrir o painel"; description: "Aberto você move e fixa; as fixadas não pegam o mouse. Atalho sugerido: Super+G"
             UiButton { text: "Abrir"; kind: "accent"; onClicked: { Settings.settingsOpen = false; Quickshell.execDetached(["qs", "-c", "mine", "ipc", "call", "overlay", "open"]) } }
         }
-        SetSlider { icon: "opacity"; label: "Opacidade das fixadas"; from: 20; to: 100; unit: " %"; value: Settings.overlayPinnedOpacity; onMoved: v => Settings.overlayPinnedOpacity = Math.round(v) }
+        SetSlider { icon: "opacity"; label: "Opacidade das janelas fixadas"; from: 20; to: 100; unit: " %"; value: Settings.overlayPinnedOpacity; onMoved: v => Settings.overlayPinnedOpacity = Math.round(v) }
         SetSlider { icon: "image"; label: "Tamanho da imagem flutuante"; from: 10; to: 150; unit: " %"; value: Settings.overlayImageScale; onMoved: v => Settings.overlayImageScale = Math.round(v) }
         SetExpander {
             icon: "target"; label: "Mira"; description: "Formato, tamanho e cor"

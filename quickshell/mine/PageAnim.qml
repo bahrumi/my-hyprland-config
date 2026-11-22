@@ -103,6 +103,22 @@ SetPage {
         }
     }
 
+    // ---- velocidade (a mais usada vem primeiro) ----
+    SetSection {
+        title: "Velocidade"; icon: "speed"; subtitle: "Acelera ou desacelera tudo de uma vez, inclusive as janelas se o Hyprland segue o shell"
+        SetSlider {
+            icon: "speed"; label: "Velocidade geral"; from: 25; to: 300; step: 5; unit: " %"; def: 100
+            value: Math.round(Motion.speed * 100)
+            onMoved: v => Settings.setAnimCfg({ speed: Math.round(v / 5) * 5 / 100 })
+        }
+        SetChoice {
+            icon: "timer"; label: "Velocidades prontas"
+            options: [[50, "Calma"], [100, "Normal"], [150, "Ágil"], [200, "Rápida"]]
+            value: Math.round(Motion.speed * 100)
+            onPicked: v => Settings.setAnimCfg({ speed: v / 100 })
+        }
+    }
+
     // ---- biblioteca: cartoes com a miniatura de cada animacao ----
     SetSection {
         title: "Biblioteca"; icon: "animation"; subtitle: "Escolha uma para ver e editar; passe o mouse para ver andando"
@@ -173,7 +189,7 @@ SetPage {
         SetSlider { visible: !page.isSpring; icon: "timer"; label: "Duração"; from: 50; to: 1500; step: 10; unit: " ms"; def: 300; enabled: !page.locked; value: page.cur.duration ?? 300; onMoved: v => page.set({ duration: Math.round(v / 10) * 10 }) }
         SetSlider { visible: page.isSpring; icon: "speed"; label: "Rigidez"; description: "Mais alta = mais rápida"; from: 20; to: 1000; enabled: !page.locked; value: page.cur.stiffness ?? 200; onMoved: v => page.set({ stiffness: Math.round(v) }) }
         SetSlider { visible: page.isSpring; icon: "wave"; label: "Amortecimento"; description: "Mais baixo = balança mais"; from: 2; to: 80; enabled: !page.locked; value: Math.round(page.cur.dampening ?? 20); onMoved: v => page.set({ dampening: Math.round(v) }) }
-        SetSlider { visible: page.isSpring; icon: "gauge"; label: "Massa"; description: "Em décimos (10 = 1,0)"; from: 5; to: 40; enabled: !page.locked; value: Math.round((page.cur.mass ?? 1) * 10); onMoved: v => page.set({ mass: Math.round(v) / 10 }) }
+        SetSlider { visible: page.isSpring; icon: "gauge"; label: "Massa"; description: "Mais alta = mais pesada e lenta; 10 equivale a 1,0"; from: 5; to: 40; enabled: !page.locked; value: Math.round((page.cur.mass ?? 1) * 10); onMoved: v => page.set({ mass: Math.round(v) / 10 }) }
         SetBlock {
             Flow {
                 width: parent.width
@@ -371,20 +387,6 @@ SetPage {
     }
 
     // ---- velocidade ----
-    SetSection {
-        title: "Velocidade"; icon: "speed"; subtitle: "Acelera ou desacelera tudo de uma vez, inclusive as janelas se o Hyprland segue o shell"
-        SetSlider {
-            icon: "speed"; label: "Velocidade geral"; from: 25; to: 300; step: 5; unit: " %"; def: 100
-            value: Math.round(Motion.speed * 100)
-            onMoved: v => Settings.setAnimCfg({ speed: Math.round(v / 5) * 5 / 100 })
-        }
-        SetChoice {
-            icon: "timer"; label: "Atalhos"
-            options: [[50, "Calma"], [100, "Normal"], [150, "Ágil"], [200, "Rápida"]]
-            value: Math.round(Motion.speed * 100)
-            onPicked: v => Settings.setAnimCfg({ speed: v / 100 })
-        }
-    }
 
     // ---- onde cada uma e usada: um expansor por grupo; as linhas so existem com o grupo aberto ----
     SetSection {

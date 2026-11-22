@@ -86,7 +86,7 @@ SetPage {
         }
         SetColor {
             visible: Settings.wpMode !== "fill"
-            icon: "swatch"; label: "Cor do fundo"
+            icon: "swatch"; label: "Cor atrás da imagem"
             roles: ["primaryContainer", "secondaryContainer", "tertiaryContainer", "primary", "secondary", "tertiary", "surfaceHigh", "surfaceLow", "bg"]
             value: Settings.wpBgRole; onPicked: v => Settings.wpBgRole = v
         }
@@ -103,10 +103,10 @@ SetPage {
         }
         SetExpander {
             visible: Settings.wpMode === "centered"
-            icon: "tune"; label: "Mais da forma"; description: "Pétalas, giro e bloqueio"
+            icon: "tune"; label: "Avançado"; description: "Pétalas, giro e uso só na tela de bloqueio"
             SetSlider { visible: Settings.wpCenterShape === "flower"; sub: true; label: "Pétalas"; from: 4; to: 20; ticks: true; def: 12; value: Settings.wpCenterSides; onMoved: v => Settings.wpCenterSides = Math.round(v) }
-            SetRow { sub: true; label: "Girar devagar"; checked: Settings.wpCenterSpin; onToggled: on => Settings.wpCenterSpin = on }
-            SetRow { sub: true; label: "Só na tela de bloqueio"; description: "Ao desbloquear, a forma cresce e cobre a tela"; checked: Settings.wpCenterLocked; onToggled: on => Settings.wpCenterLocked = on }
+            SetRow { sub: true; label: "Girar devagar"; description: "A forma gira sozinha, bem lento"; checked: Settings.wpCenterSpin; onToggled: on => Settings.wpCenterSpin = on }
+            SetRow { sub: true; label: "Só na tela de bloqueio"; description: "A forma só aparece com a tela bloqueada; ao desbloquear, cresce e cobre a tela"; checked: Settings.wpCenterLocked; onToggled: on => Settings.wpCenterLocked = on }
         }
         // mosaico
         SetChoice {
@@ -121,11 +121,11 @@ SetPage {
         }
         SetExpander {
             visible: Settings.wpMode === "collage"
-            icon: "imageEdit"; label: "Editor do mosaico"; description: "Divisões, imagens e espaços"
+            icon: "imageEdit"; label: "Editar o mosaico"; description: "Dividir, trocar imagens, espaço e cantos"
             SetSlider { sub: true; label: "Espaço entre imagens"; from: 0; to: 80; unit: " px"; def: 24; value: Settings.wpCollageGap; onMoved: v => Settings.wpCollageGap = Math.round(v) }
-            SetSlider { sub: true; label: "Margem da tela"; from: 0; to: 200; step: 5; unit: " px"; def: 60; value: Settings.wpCollageMargin; onMoved: v => Settings.wpCollageMargin = Math.round(v) }
+            SetSlider { sub: true; label: "Margem até a borda da tela"; from: 0; to: 200; step: 5; unit: " px"; def: 60; value: Settings.wpCollageMargin; onMoved: v => Settings.wpCollageMargin = Math.round(v) }
             SetSlider { sub: true; label: "Arredondamento"; from: 0; to: 60; unit: " px"; def: 24; value: Settings.wpCollageRadius; onMoved: v => Settings.wpCollageRadius = Math.round(v) }
-            SetRow { sub: true; label: "Imagens entram voando"; checked: Settings.wpCollageEntrance; onToggled: on => Settings.wpCollageEntrance = on }
+            SetRow { sub: true; label: "Entrada animada das imagens"; checked: Settings.wpCollageEntrance; onToggled: on => Settings.wpCollageEntrance = on }
             lazy: Component {
                 SetBlock {
                     sub: true
@@ -354,7 +354,7 @@ SetPage {
         }
         SetChoice {
             visible: Settings.wpTransition === "wipe" || Settings.wpTransition === "random"
-            icon: "compass"; label: "Direção"
+            icon: "compass"; label: "Direção"; description: "Para onde a transição avança"
             iconsOnly: true
             options: [[0, "", "arrow_right"], [45, "", "arrow_bottom_right"], [90, "", "arrowDown"], [135, "", "arrow_bottom_left"], [180, "", "arrow_left"], [225, "", "arrow_top_left"], [270, "", "arrowUp"], [315, "", "arrow_top_right"]]
             value: Settings.wpWipeAngle
@@ -362,15 +362,15 @@ SetPage {
         }
         SetSlider {
             enabled: Settings.wpTransition !== "none"
-            icon: "timer"; label: "Duração"; description: Settings.wpTransMs > 0 ? "" : "A da animação escolhida (" + Settings.animOf("wallpaper").duration + " ms)"
+            icon: "timer"; label: "Duração"; description: Settings.wpTransMs > 0 ? "" : "Automática: usa a da animação escolhida (" + Settings.animOf("wallpaper").duration + " ms)"
             from: 0; to: 3000; step: 50; unit: " ms"; zeroLabel: "Auto"; def: 0
             value: Settings.wpTransMs; onMoved: v => Settings.wpTransMs = Math.round(v)
         }
         SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Ângulo, movimento e curva"
+            icon: "tune"; label: "Avançado"; description: "Ângulo exato, movimento e curva da animação"
             summary: "Movimento " + Settings.wpParallax + " %"
             SetSlider { visible: Settings.wpTransition === "wipe" || Settings.wpTransition === "random"; sub: true; label: "Ângulo exato"; from: 0; to: 359; unit: "°"; def: 0; value: Settings.wpWipeAngle; onMoved: v => Settings.wpWipeAngle = Math.round(v) }
-            SetSlider { sub: true; label: "Movimento"; description: "Cortina: posição · círculo: escala"; from: 0; to: 50; unit: " %"; def: 20; value: Settings.wpParallax; onMoved: v => Settings.wpParallax = Math.round(v) }
+            SetSlider { sub: true; label: "Movimento"; description: "Quanto a imagem desliza na cortina ou cresce no círculo"; from: 0; to: 50; unit: " %"; def: 20; value: Settings.wpParallax; onMoved: v => Settings.wpParallax = Math.round(v) }
             lazy: Component { SetBlock { sub: true; UiLabel { text: "Curva" } AnimPicker { width: parent.width; target: "wallpaper" } } }
         }
     }
@@ -383,29 +383,29 @@ SetPage {
             icon: "blur"; label: "Desfoque"; from: 0; to: 100; step: 5; unit: " %"; zeroLabel: "Desligado"; def: 0
             value: Settings.wpBlur; onMoved: v => Settings.wpBlur = Math.round(v)
         }
-        SetExpander {
-            visible: Settings.wpBlur > 0
-            icon: "tune"; label: "Opções do desfoque"; description: "Largura, lado e quando"
-            SetChoice { sub: true; label: "Largura"; options: [["100", "Tela toda"], ["50", "Metade"], ["25", "Um quarto"]]; value: Settings.wpBlurSplit; onPicked: v => Settings.wpBlurSplit = v }
-            SetChoice { visible: Settings.wpBlurSplit !== "100"; sub: true; label: "Lado"; options: [["left", "Esquerda", "alignLeft"], ["right", "Direita", "alignRight"]]; value: Settings.wpBlurSide; onPicked: v => Settings.wpBlurSide = v }
-            SetChoice { sub: true; label: "Quando"; options: [["windows", "Com janelas"], ["always", "Sempre"], ["never", "Nunca"]]; value: Settings.wpBlurWhen; onPicked: v => Settings.wpBlurWhen = v }
-        }
         SetSlider {
             icon: "night"; label: "Escurecer"; from: 0; to: 80; step: 5; unit: " %"; zeroLabel: "Desligado"; def: 0
             value: Settings.wpDim; onMoved: v => Settings.wpDim = Math.round(v)
         }
-        SetChoice {
-            visible: Settings.wpDim > 0
-            sub: true; label: "Escurecer quando"
-            options: [["windows", "Com janelas"], ["always", "Sempre"], ["never", "Nunca"]]
-            value: Settings.wpDimWhen; onPicked: v => Settings.wpDimWhen = v
-        }
         SetSlider {
-            icon: "swap_horizontal"; label: "Paralaxe"; description: "Ao trocar de workspace"
+            icon: "swap_horizontal"; label: "Paralaxe"; description: "O wallpaper desliza um pouco ao trocar de workspace"
             from: 0; to: 20; unit: " %"; zeroLabel: "Desligada"; def: 0
             value: Settings.wpWsParallax; onMoved: v => Settings.wpWsParallax = Math.round(v)
         }
-        SetRow { visible: Settings.wpWsParallax > 0; sub: true; label: "Deslizar na vertical"; checked: Settings.wpWsVertical; onToggled: on => Settings.wpWsVertical = on }
+        SetExpander {
+            visible: Settings.wpBlur > 0 || Settings.wpDim > 0 || Settings.wpWsParallax > 0
+            icon: "tune"; label: "Avançado"; description: "Onde e quando o desfoque e o escurecimento valem, e a direção da paralaxe"
+            SetChoice { visible: Settings.wpBlur > 0; sub: true; label: "Área desfocada"; options: [["100", "Tela toda"], ["50", "Metade"], ["25", "Um quarto"]]; value: Settings.wpBlurSplit; onPicked: v => Settings.wpBlurSplit = v }
+            SetChoice { visible: Settings.wpBlur > 0 && Settings.wpBlurSplit !== "100"; sub: true; label: "Lado desfocado"; options: [["left", "Esquerda", "alignLeft"], ["right", "Direita", "alignRight"]]; value: Settings.wpBlurSide; onPicked: v => Settings.wpBlurSide = v }
+            SetChoice { visible: Settings.wpBlur > 0; sub: true; label: "Desfocar quando"; options: [["windows", "Com janelas"], ["always", "Sempre"], ["never", "Nunca"]]; value: Settings.wpBlurWhen; onPicked: v => Settings.wpBlurWhen = v }
+            SetChoice {
+                visible: Settings.wpDim > 0
+                sub: true; label: "Escurecer quando"
+                options: [["windows", "Com janelas"], ["always", "Sempre"], ["never", "Nunca"]]
+                value: Settings.wpDimWhen; onPicked: v => Settings.wpDimWhen = v
+            }
+            SetRow { visible: Settings.wpWsParallax > 0; sub: true; label: "Paralaxe na vertical"; description: "Desliza para cima e para baixo em vez de para os lados"; checked: Settings.wpWsVertical; onToggled: on => Settings.wpWsVertical = on }
+        }
     }
 
     // ---- troca automatica e videos ----
@@ -413,12 +413,12 @@ SetPage {
         title: "Troca e vídeos"
         icon: "timer"
         SetSlider {
-            icon: "timer"; label: "Trocar a cada"; from: 0; to: 120; step: 5; unit: " min"; zeroLabel: "Nunca"; def: 0
+            icon: "timer"; label: "Trocar a cada"; description: "Muda o wallpaper sozinho nesse intervalo"; from: 0; to: 120; step: 5; unit: " min"; zeroLabel: "Nunca"; def: 0
             value: Settings.wpInterval; onMoved: v => Settings.wpInterval = Math.round(v)
         }
-        SetRow { icon: "shuffle"; label: "Ordem aleatória"; checked: Settings.wpShuffle; onToggled: on => Settings.wpShuffle = on }
+        SetRow { icon: "shuffle"; label: "Ordem aleatória"; description: "A troca automática sorteia a próxima imagem"; checked: Settings.wpShuffle; onToggled: on => Settings.wpShuffle = on }
         SetRow { icon: "play"; label: "Vídeos da pasta"; description: "MP4, WebM, MKV e MOV, em loop e sem som"; checked: Settings.wpVideos; onToggled: on => Settings.wpVideos = on }
-        SetRow { visible: Settings.wpVideos; sub: true; label: "Pausar com tela cheia"; checked: Settings.wpVideoPause; onToggled: on => Settings.wpVideoPause = on }
+        SetRow { visible: Settings.wpVideos; sub: true; label: "Pausar com tela cheia"; description: "Para o vídeo quando há uma janela em tela cheia"; checked: Settings.wpVideoPause; onToggled: on => Settings.wpVideoPause = on }
     }
 
     // ---- tela de bloqueio ----
@@ -427,7 +427,7 @@ SetPage {
         icon: "lock"
         SetRow {
             icon: "lock"; label: "Wallpaper do bloqueio"
-            description: Settings.lockWallpaper ? Settings.lockWallpaper.split("/").pop() : "O mesmo da área de trabalho"
+            description: Settings.lockWallpaper ? Settings.lockWallpaper.split("/").pop() : "Usa o mesmo da área de trabalho"
             canReset: Settings.lockWallpaper !== ""
             onReset: Settings.lockWallpaper = ""
             UiButton { icon: "eye"; kind: "ghost"; onClicked: Quickshell.execDetached(["qs", "-c", "mine", "ipc", "call", "lockpreview", "toggle"]) }
@@ -443,35 +443,35 @@ SetPage {
         SetRow { icon: "dock"; label: "Acoplado à moldura"; description: "Sai da borda como uma barra. Desligado, flutua perto dela"; checked: Settings.wpPickerDocked; onToggled: on => Settings.wpPickerDocked = on }
         SetRow { icon: "dock"; label: "Lado da tela"; below: SidePick { value: Settings.wpPickerSide; onPicked: v => Settings.wpPickerSide = v } }
         SetChoice { icon: "carousel"; label: "Disposição"; options: [["carousel", "Carrossel", "carousel"], ["grid", "Grade", "view_grid"]]; value: Settings.wpLayout; onPicked: v => Settings.wpLayout = v }
-        SetChoice { icon: "view_grid"; label: "Wallpapers visíveis"; options: [[1, "1"], [3, "3"], [5, "5"]]; value: Settings.wpPickerCount; onPicked: v => Settings.wpPickerCount = v }
+        SetChoice { icon: "view_grid"; label: "Wallpapers visíveis"; description: "Quantos aparecem de uma vez no seletor"; options: [[1, "1"], [3, "3"], [5, "5"]]; value: Settings.wpPickerCount; onPicked: v => Settings.wpPickerCount = v }
         SetRow {
-            icon: "folder"; label: "Pasta"
+            icon: "folder"; label: "Pasta dos wallpapers"
             UiField { width: 240; text: Settings.wpDir; placeholderText: "$PICTURES/Wallpapers"; onEditingFinished: Settings.wpDir = text }
         }
         SetChoice {
             icon: "sortName"; label: "Ordem"
-            description: Settings.wpSort === "manual" ? "Mova com Alt + setas no seletor" : ""
+            description: Settings.wpSort === "manual" ? "Mova as imagens com Alt + setas dentro do seletor" : "Como as imagens são ordenadas no seletor"
             iconsOnly: true
             options: [["name", "Nome", "sortName"], ["time", "Data", "sortTime"], ["size", "Tamanho", "disk"], ["manual", "Manual", "swap_horizontal"]]
             value: Settings.wpSort; onPicked: v => Settings.wpSort = v
         }
-        SetRow { icon: "swap_vertical"; label: "Ordem invertida"; checked: Settings.wpSortRev; onToggled: on => Settings.wpSortRev = on }
-        SetRow { icon: "eye"; label: "Prévia ao navegar"; description: "Volta ao anterior se fechar sem escolher"; checked: Settings.wpPreview; onToggled: on => Settings.wpPreview = on }
-        SetRow { icon: "check"; label: "Fechar ao escolher"; checked: Settings.wpCloseAfter; onToggled: on => Settings.wpCloseAfter = on }
         SetExpander {
-            icon: "tune"; label: "Ajuste fino"; description: "Deslocamento, distância, cantos e animação do painel"
+            icon: "web"; label: "Buscar no Wallhaven"; description: "Baixar e aplicar de wallhaven.cc"
+            lazy: Component { WallhavenCard { title: ""; color: "transparent"; border.width: 0 } }
+        }
+        SetExpander {
+            icon: "tune"; label: "Avançado"; description: "Ordem, prévia, posição, cantos e animação do seletor"
             summary: (Settings.wpPickerDocked ? "Curva " + Settings.wpPickerFillet : "Distância " + Settings.wpPickerGap) + " px · cantos " + Settings.wpPickerRadius + " px"
+            SetRow { sub: true; label: "Ordem invertida"; description: "Do último para o primeiro"; checked: Settings.wpSortRev; onToggled: on => Settings.wpSortRev = on }
+            SetRow { sub: true; label: "Prévia ao navegar"; description: "O wallpaper muda ao passar; se fechar sem escolher, volta ao anterior"; checked: Settings.wpPreview; onToggled: on => Settings.wpPreview = on }
+            SetRow { sub: true; label: "Fechar ao escolher"; description: "O seletor fecha depois de aplicar uma imagem"; checked: Settings.wpCloseAfter; onToggled: on => Settings.wpCloseAfter = on }
             SetSlider { sub: true; label: "Deslocamento"; from: -1000; to: 1000; step: 10; unit: " px"; def: 0; value: Settings.wpPickerOffset; onMoved: v => Settings.wpPickerOffset = Math.round(v) }
             SetSlider { visible: !Settings.wpPickerDocked; sub: true; label: "Distância da borda"; from: 0; to: 80; unit: " px"; def: 14; value: Settings.wpPickerGap; onMoved: v => Settings.wpPickerGap = Math.round(v) }
             SetSlider { sub: true; label: "Cantos do painel"; from: 0; to: 40; unit: " px"; def: 11; value: Settings.wpPickerRadius; onMoved: v => Settings.wpPickerRadius = Math.round(v) }
             SetSlider { visible: Settings.wpPickerDocked; sub: true; label: "Curva na moldura"; from: 0; to: 40; unit: " px"; def: 13; value: Settings.wpPickerFillet; onMoved: v => Settings.wpPickerFillet = Math.round(v) }
             SetSlider { sub: true; label: "Cantos das miniaturas"; from: 0; to: 40; unit: " px"; def: 14; value: Settings.wpCardRadius; onMoved: v => Settings.wpCardRadius = Math.round(v) }
-            SetRow { sub: true; label: "Usar o navegador de arquivos"; description: "Em vez do carrossel"; checked: Settings.wpSystemDialog; onToggled: on => Settings.wpSystemDialog = on }
+            SetRow { sub: true; label: "Usar o navegador de arquivos"; description: "Abre o seletor de arquivos do sistema em vez do carrossel"; checked: Settings.wpSystemDialog; onToggled: on => Settings.wpSystemDialog = on }
             lazy: Component { SetBlock { sub: true; UiLabel { text: "Animação do seletor" } AnimPicker { width: parent.width; target: "picker" } } }
-        }
-        SetExpander {
-            icon: "web"; label: "Buscar no Wallhaven"; description: "Baixar e aplicar de wallhaven.cc"
-            lazy: Component { WallhavenCard { title: ""; color: "transparent"; border.width: 0 } }
         }
     }
 }

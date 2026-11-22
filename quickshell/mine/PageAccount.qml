@@ -58,7 +58,7 @@ SetPage {
             UiField { width: 220; text: Settings.displayName; placeholderText: Profile.user; onAccepted: Settings.displayName = text.trim(); onEditingFinished: Settings.displayName = text.trim() }
         }
         SetChoice {
-            icon: "textBox"; label: "Descrição no cabeçalho"
+            icon: "textBox"; label: "Texto sob o seu nome"
             options: [["distro", "Distribuição", "linux"], ["uptime", "Tempo ligado", "timer"], ["text", "Texto livre", "pencil"]]
             value: Settings.profileDesc; onPicked: v => Settings.profileDesc = v
         }

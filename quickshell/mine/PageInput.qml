@@ -62,10 +62,10 @@ SetPage {
     SetSection {
         title: "Mouse"; icon: "mouse"
         subtitle: "Velocidade, aceleração e rolagem (opções do Hyprland)"
-        SetHypr { keys: ["input:sensitivity", "input:accel_profile", "input:follow_mouse", "input:natural_scroll"] }
+        SetHypr { keys: ["input:sensitivity", "input:accel_profile", "input:natural_scroll", "input:left_handed"] }
         SetExpander {
-            icon: "tune"; label: "Mais ajustes"; description: "Canhoto, colar com o botão do meio, esconder o cursor parado"
-            SetHypr { sub: true; keys: ["input:force_no_accel", "input:left_handed", "misc:middle_click_paste", "cursor:inactive_timeout"] }
+            icon: "tune"; label: "Avançado"; description: "Foco que segue o mouse, aceleração bruta, colar com o botão do meio e esconder o cursor parado"
+            SetHypr { sub: true; keys: ["input:follow_mouse", "input:force_no_accel", "misc:middle_click_paste", "cursor:inactive_timeout"] }
         }
     }
 
@@ -73,10 +73,10 @@ SetPage {
     SetSection {
         title: "Teclado"; icon: "keyboard"
         subtitle: "Layout, troca de layout e repetição das teclas (opções do Hyprland)"
-        SetHypr { keys: ["input:kb_layout", "input:kb_options", "input:repeat_delay", "input:repeat_rate", "input:numlock_by_default"] }
+        SetHypr { keys: ["input:kb_layout", "input:kb_options", "input:numlock_by_default"] }
         SetExpander {
-            icon: "tune"; label: "Variantes"; description: "Por exemplo: ,intl para acentos"
-            SetHypr { sub: true; keys: ["input:kb_variant"] }
+            icon: "tune"; label: "Avançado"; description: "Variantes do layout (por exemplo ,intl para acentos) e velocidade de repetição das teclas"
+            SetHypr { sub: true; keys: ["input:kb_variant", "input:repeat_delay", "input:repeat_rate"] }
         }
     }
 
@@ -160,7 +160,7 @@ SetPage {
         title: "Fontes do sistema"; icon: "font"
         subtitle: "A dos aplicativos (GTK e Qt) e a monoespaçada (terminal, código)"
         SetRow {
-            icon: "font"; label: "Usar também no shell"; description: "Shell agora: " + (Settings.fontUi || "padrão") + " · " + (Settings.fontMono || "padrão")
+            icon: "font"; label: "Usar também no shell"; description: "O shell usa agora: " + (Settings.fontUi || "padrão") + " · " + (Settings.fontMono || "padrão")
             UiButton { text: "Usar"; kind: "ghost"; onClicked: { Settings.fontUi = SysTheme.cur.font || ""; Settings.fontMono = SysTheme.cur.mono || "" } }
         }
         SetExpander {
@@ -234,6 +234,6 @@ SetPage {
     // ---- apps padrao e webapps moram em Aplicativos ----
     SetSection {
         title: "Aplicativos"; icon: "apps"
-        SetRow { icon: "apps"; label: "Aplicativos padrão e webapps"; description: "Mudaram para a página Aplicativos"; link: true; onClicked: Settings.settingsPage = "apps" }
+        SetRow { icon: "apps"; label: "Aplicativos padrão e webapps"; description: "Ficam na página Aplicativos"; link: true; onClicked: Settings.settingsPage = "apps" }
     }
 }

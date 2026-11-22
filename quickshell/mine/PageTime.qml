@@ -98,7 +98,7 @@ SetPage {
         }
         SetRow { icon: "timer"; label: "Mostrar segundos"; description: "Na barra e na ilha (o bloqueio tem a sua opção)"; checked: Settings.clockSeconds; onToggled: on => Settings.clockSeconds = on }
         SetExpander {
-            icon: "calendar"; label: "Formatos de data"; description: "Letras do Qt: d dd ddd dddd, M MM MMM MMMM, yy yyyy"
+            icon: "calendar"; label: "Formatos de data"; description: "Escreva com letras: d dia, M mês, y ano (mais letras = mais longo)"
             summary: Settings.dateFormat !== "" ? Settings.dateFormat : "Padrão"
             SetRow { sub: true; label: "Data curta"; UiField { width: 220; placeholderText: "ddd, dd/MM"; text: Settings.dateFormat; onEditingFinished: Settings.dateFormat = text } }
             SetRow { sub: true; label: "Data longa"; description: "Vazio = padrão"; UiField { width: 220; placeholderText: "dddd, d 'de' MMMM"; text: Settings.dateLongFormat; onEditingFinished: Settings.dateLongFormat = text } }
@@ -167,9 +167,9 @@ SetPage {
         subtitle: "O layout do teclado fica em Mouse e teclado; o idioma do sistema é só leitura"
         SetRow { icon: "keyboard"; label: "Layouts do teclado"; description: "Layout, variante e troca de layout"; link: true; onClicked: { Settings.settingsReveal = "Teclado"; Settings.settingsPage = "input" } }
         SetRow { icon: "web"; label: "Idioma do sistema"; description: page.loc["System Locale"] || "—" }
-        SetRow { icon: "keyboard"; label: "Teclado do console"; description: page.loc["VC Keymap"] || "—" }
+        SetRow { icon: "keyboard"; label: "Teclado em modo texto"; description: page.loc["VC Keymap"] || "—" }
         SetRow {
-            icon: "keyboard"; label: "Teclado gráfico (X11 / Wayland)"
+            icon: "keyboard"; label: "Teclado na sessão gráfica"
             description: page.loc["X11 Layout"] ? page.loc["X11 Layout"] + (page.loc["X11 Variant"] ? " · " + page.loc["X11 Variant"] : "") + (page.loc["X11 Model"] ? " · modelo " + page.loc["X11 Model"] : "") : "—"
         }
     }

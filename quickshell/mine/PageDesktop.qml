@@ -135,10 +135,10 @@ SetPage {
     SetSection {
         title: "Aparência"; icon: "palette"
         SetRow {
-            icon: "cards"; label: "Fundo padrão"; description: "Cada widget pode ter o próprio nas opções dele"
+            icon: "cards"; label: "Fundo dos widgets"; description: "O estilo de cartão de todos; cada widget pode ter o seu nas opções dele"
             below: CardStylePicker { width: parent ? parent.width : 300; withAuto: false; value: Settings.desktopCardStyle; onPicked: v => Settings.desktopCardStyle = v }
         }
-        SetSlider { icon: "glass"; label: "Opacidade do cartão"; from: 0; to: 100; unit: " %"; value: Settings.desktopCard; onMoved: v => Settings.desktopCard = Math.round(v) }
+        SetSlider { icon: "glass"; label: "Opacidade dos cartões"; from: 0; to: 100; unit: " %"; value: Settings.desktopCard; onMoved: v => Settings.desktopCard = Math.round(v) }
         SetRow {
             icon: "swatch"; label: "Cor dos widgets"
             description: Settings.desktopTone === "auto" ? "Automática: texto claro ou escuro conforme o wallpaper"
@@ -148,9 +148,12 @@ SetPage {
         }
         SetRow { visible: Settings.desktopTone === "custom"; sub: true; label: "Minha cor"
             below: ColorField { width: parent ? parent.width : 300; label: ""; value: Settings.desktopToneColor; onPicked: c => Settings.desktopToneColor = c.toString() } }
-        SetChoice { icon: "grid"; label: "Tamanho da grade"; options: [["default", "Padrão", "view_grid"], ["compact", "Compacta", "grid"]]; value: Settings.desktopGridSize; onPicked: v => Settings.desktopGridSize = v }
-        SetRow { icon: "layers"; label: "Sombra nos widgets"; description: "Texto legível sobre qualquer wallpaper (ajuste em Janelas)"; checked: Settings.desktopShadow; onToggled: on => Settings.desktopShadow = on }
-        SetRow { icon: "blur"; label: "Desfoque atrás dos widgets"; description: "O desfoque do Hyprland atrás dos cartões e do vidro"; checked: Settings.desktopBlur; onToggled: on => Settings.desktopBlur = on }
+        SetExpander {
+            icon: "tune"; label: "Avançado"; description: "Tamanho da grade, sombra e desfoque dos widgets"
+            SetChoice { sub: true; label: "Tamanho da grade"; description: "Padrão ou compacta: muda o tamanho de cada quadradinho dos widgets"; options: [["default", "Padrão", "view_grid"], ["compact", "Compacta", "grid"]]; value: Settings.desktopGridSize; onPicked: v => Settings.desktopGridSize = v }
+            SetRow { sub: true; label: "Sombra nos widgets"; description: "Mantém o texto legível sobre qualquer wallpaper (mais ajustes em Janelas)"; checked: Settings.desktopShadow; onToggled: on => Settings.desktopShadow = on }
+            SetRow { sub: true; label: "Desfoque atrás dos widgets"; description: "Desfoca o que está atrás dos cartões e do vidro"; checked: Settings.desktopBlur; onToggled: on => Settings.desktopBlur = on }
+        }
     }
 
     // ---- comportamento ----
@@ -162,15 +165,6 @@ SetPage {
             options: [["", "Principal"]].concat(sc.map(s => [s.name, s.name]))
             value: Settings.list(Settings.desktopScreens)[0] ?? ""
             onPicked: v => Settings.desktopScreens = v === "" ? [] : [v]
-        }
-        SetRow { icon: "cursorMove"; label: "Arrastar sem modo de edição"; description: "Mover direto na área de trabalho (travar desliga)"; checked: Settings.desktopAlwaysDrag; onToggled: on => Settings.desktopAlwaysDrag = on }
-        SetRow { icon: "menu"; label: "Menu de clique direito"; description: "No fundo da área de trabalho"; checked: Settings.desktopMenu; onToggled: on => Settings.desktopMenu = on }
-        SetExpander {
-            icon: "grid"; label: "Grade e encaixe"; description: "Alinhamento ao arrastar"
-            summary: [Settings.desktopSnap ? "Encaixe" : "", Settings.desktopGrid ? "Grade" : "", Settings.desktopSnapLines ? "Linhas" : ""].filter(s => s).join(" · ") || "Tudo desligado"
-            SetRow { sub: true; label: "Encaixar na grade ao arrastar"; description: "Grade de 24 px e guias no centro da tela"; checked: Settings.desktopSnap; onToggled: on => Settings.desktopSnap = on }
-            SetRow { sub: true; label: "Mostrar a grade ao arrastar"; description: "Pontos só enquanto um widget é movido"; checked: Settings.desktopGrid; onToggled: on => Settings.desktopGrid = on }
-            SetRow { sub: true; label: "Linhas de alinhamento ao soltar"; description: "As bordas piscam por 2 s"; checked: Settings.desktopSnapLines; onToggled: on => Settings.desktopSnapLines = on }
         }
         SetExpander {
             visible: Settings.desktopMenu
@@ -206,11 +200,20 @@ SetPage {
                 }
             }
         }
+        SetExpander {
+            icon: "tune"; label: "Avançado"; description: "Arrastar, menu de clique direito e encaixe na grade"
+            summary: [Settings.desktopSnap ? "Encaixe" : "", Settings.desktopGrid ? "Grade" : "", Settings.desktopSnapLines ? "Linhas" : ""].filter(s => s).join(" · ") || "Tudo desligado"
+            SetRow { sub: true; label: "Arrastar sem modo de edição"; description: "Mover os widgets direto, sem abrir a edição (travar as posições desliga)"; checked: Settings.desktopAlwaysDrag; onToggled: on => Settings.desktopAlwaysDrag = on }
+            SetRow { sub: true; label: "Menu de clique direito"; description: "Clique direito no fundo abre um menu com widgets e atalhos"; checked: Settings.desktopMenu; onToggled: on => Settings.desktopMenu = on }
+            SetRow { sub: true; label: "Encaixar na grade ao arrastar"; description: "Os widgets grudam numa grade de 24 px e em guias no centro da tela"; checked: Settings.desktopSnap; onToggled: on => Settings.desktopSnap = on }
+            SetRow { sub: true; label: "Mostrar a grade ao arrastar"; description: "Pontos só enquanto um widget é movido"; checked: Settings.desktopGrid; onToggled: on => Settings.desktopGrid = on }
+            SetRow { sub: true; label: "Mostrar linhas de alinhamento"; description: "Ao soltar, as bordas alinhadas piscam por 2 s"; checked: Settings.desktopSnapLines; onToggled: on => Settings.desktopSnapLines = on }
+        }
     }
 
     // ---- layouts, clima, animacao ----
     SetSection {
-        title: "Mais"; icon: "layers"
+        title: "Layouts e extras"; icon: "layers"
         SetExpander {
             icon: "layers"; label: "Layouts prontos"; description: "Trocam só os widgets; o visual inteiro fica em Visuais salvos"
             lazy: Component {

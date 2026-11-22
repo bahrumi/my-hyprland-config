@@ -66,13 +66,13 @@ Column {
             UiButton { icon: "image"; text: "Escolher"; onClicked: Pick.image("Foto da faixa do Início", p => Settings.homeBannerImage = p) }
             UiButton { visible: Settings.homeBannerImage !== ""; icon: "close"; kind: "ghost"; onClicked: Settings.homeBannerImage = "" }
         }
-        SetRow { icon: "volume"; label: "Controle de volume"; checked: Settings.homeSliderVol; onToggled: on => Settings.homeSliderVol = on }
-        SetRow { icon: "mic"; label: "Controle do microfone"; checked: Settings.homeSliderMic; onToggled: on => Settings.homeSliderMic = on }
+        SetRow { icon: "volume"; label: "Controle de volume"; description: "Mostra a barra de volume no painel"; checked: Settings.homeSliderVol; onToggled: on => Settings.homeSliderVol = on }
+        SetRow { icon: "mic"; label: "Controle do microfone"; description: "Mostra a barra de volume do microfone no painel"; checked: Settings.homeSliderMic; onToggled: on => Settings.homeSliderMic = on }
     }
 
     SetSection {
         title: "Mídia"; icon: "music"
-        SetRow { icon: "cards"; label: "Esconder players repetidos"; description: "Tira o playerctld e cópias do mesmo navegador"; checked: Settings.mediaDedupe; onToggled: on => Settings.mediaDedupe = on }
+        SetRow { icon: "cards"; label: "Esconder players repetidos"; description: "Mostra cada player uma vez só (some o playerctld e as cópias do navegador)"; checked: Settings.mediaDedupe; onToggled: on => Settings.mediaDedupe = on }
         SetRow {
             icon: "music"; label: "Player preferido"; description: "Parte do nome, ex.: spotify"
             UiField { width: 180; text: Settings.mediaPreferred; placeholderText: "spotify"; onEditingFinished: Settings.mediaPreferred = text.trim() }
@@ -83,9 +83,12 @@ Column {
         title: "Posição"; icon: "dock"
         SetRow { icon: "frame"; label: "Acoplado à moldura"; description: "Sai da borda como uma barra. Desligado, flutua no centro"; checked: Settings.homeDocked; onToggled: on => Settings.homeDocked = on }
         SetRow { visible: Settings.homeDocked; icon: "dock"; label: "Lado da tela"; below: SidePick { value: Settings.homeSide; onPicked: v => Settings.homeSide = v } }
-        SetSlider { visible: Settings.homeDocked; icon: "swap_horizontal"; label: "Deslocamento"; from: -1000; to: 1000; step: 10; unit: " px"; def: 0; value: Settings.homeOffset; onMoved: v => Settings.homeOffset = Math.round(v) }
-        SetSlider { icon: "rounded"; label: "Arredondamento"; from: 0; to: 40; unit: " px"; def: 14; value: Settings.homeRadius; onMoved: v => Settings.homeRadius = Math.round(v) }
-        SetSlider { visible: Settings.homeDocked; icon: "curve"; label: "Curva ao encontrar a moldura"; from: 0; to: 40; unit: " px"; def: 13; value: Settings.homeFillet; onMoved: v => Settings.homeFillet = Math.round(v) }
-        SetExpander { icon: "animation"; label: "Animação"; lazy: Component { SetBlock { sub: true; AnimPicker { width: parent.width; target: "home" } } } }
+        SetExpander {
+            icon: "tune"; label: "Avançado"; description: "Deslocamento, cantos, curva da moldura e animação"
+            SetSlider { visible: Settings.homeDocked; sub: true; label: "Deslocamento"; description: "Move o painel ao longo da borda"; from: -1000; to: 1000; step: 10; unit: " px"; def: 0; value: Settings.homeOffset; onMoved: v => Settings.homeOffset = Math.round(v) }
+            SetSlider { sub: true; label: "Arredondamento"; description: "Cantos do painel"; from: 0; to: 40; unit: " px"; def: 14; value: Settings.homeRadius; onMoved: v => Settings.homeRadius = Math.round(v) }
+            SetSlider { visible: Settings.homeDocked; sub: true; label: "Curva ao encontrar a moldura"; description: "Suaviza a junção do painel com a moldura"; from: 0; to: 40; unit: " px"; def: 13; value: Settings.homeFillet; onMoved: v => Settings.homeFillet = Math.round(v) }
+            lazy: Component { SetBlock { sub: true; UiLabel { text: "Animação" } AnimPicker { width: parent.width; target: "home" } } }
+        }
     }
 }
