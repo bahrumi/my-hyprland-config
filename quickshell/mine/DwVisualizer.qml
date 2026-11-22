@@ -104,9 +104,60 @@ Item {
         width: Math.max(8, d); height: width; radius: width / 2
         source: w.player ? (w.player.trackArtUrl ?? "") : ""
     }
+    // barras e espelho na GPU: um retangulo por faixa, lendo w.vals pelo indice (modelo estavel). O Canvas repintava o widget
+    // inteiro na CPU a cada quadro do audio; ele continua so para onda, pontos, aurora e anel
+    Item {
+        id: gb
+        readonly property string st: cv.st
+        readonly property bool gpu: st === "bars" || st === "mirror"
+        visible: Cava.available && w.opacity > 0.01 && gpu
+        anchors.fill: cv
+        readonly property real base: cv.refl ? height * 0.82 : height
+        readonly property real bw: width / Math.max(1, w.n)
+        readonly property real ww: w.e4 ? Math.min(4, bw) : bw * 0.7
+        readonly property real rad: cv.sq ? 1 : Math.min(ww / 2, 6)
+        readonly property real pk: w.o("pulse") ? 1 + 0.12 * w.bass : 1
+        readonly property bool flat: cv.gr === "flat"
+        readonly property bool inten: cv.gr === "intensity"
+        readonly property color lo: w.o("colors") === "theme" ? w.cont : Qt.tint(w.c1, Qt.rgba(0, 0, 0, 0.5))
+        // mesma cor do degrade do Canvas (c1 embaixo, c2 no alto do widget) na altura y
+        function at(y) { const t = Math.max(0, Math.min(1, (height - y) / Math.max(1, height))); return Qt.rgba(w.c1.r + (w.c2.r - w.c1.r) * t, w.c1.g + (w.c2.g - w.c1.g) * t, w.c1.b + (w.c2.b - w.c1.b) * t, w.c1.a + (w.c2.a - w.c1.a) * t) }
+        Repeater {
+            model: gb.visible ? w.n : 0
+            delegate: Item {
+                id: fb
+                required property int index
+                readonly property real v: w.vals[index] ?? 0
+                readonly property real h: Math.max(2, v * (gb.st === "mirror" ? gb.height / 2 : gb.base) * gb.pk)
+                readonly property real y0: gb.st === "mirror" ? gb.height / 2 - h : gb.base - h
+                readonly property real y1: gb.st === "mirror" ? gb.height / 2 + h : gb.base
+                readonly property color solid: gb.inten ? Qt.tint(gb.lo, Qt.rgba(w.c1.r, w.c1.g, w.c1.b, Math.min(1, v * 1.2))) : w.c1
+                readonly property color cTop: gb.flat || gb.inten ? solid : gb.at(y0)
+                readonly property color cBot: gb.flat || gb.inten ? solid : gb.at(y1)
+                x: index * gb.bw + (gb.bw - gb.ww) / 2
+                width: gb.ww; height: gb.height
+                Rectangle {
+                    y: fb.y0; width: parent.width; height: fb.y1 - fb.y0; radius: gb.rad
+                    gradient: Gradient { GradientStop { position: 0; color: fb.cTop } GradientStop { position: 1; color: fb.cBot } }
+                }
+                Rectangle {   // reflexo no chao
+                    readonly property real rh: Math.min(fb.h * 0.35, gb.height - gb.base - 2)
+                    visible: cv.refl && rh > 1
+                    y: gb.base + 2; width: parent.width; height: rh; radius: gb.rad
+                    color: fb.cBot; opacity: 0.16
+                }
+                Rectangle {   // ponta que cai devagar
+                    readonly property real pv: w.peaks[fb.index] ?? -1
+                    visible: w.o("peaks") && gb.st === "bars" && pv >= 0
+                    y: Math.max(0, gb.base - Math.max(2, pv * gb.base) - 5); width: parent.width; height: 3; radius: 1.5
+                    color: fb.cTop
+                }
+            }
+        }
+    }
     Canvas {
         id: cv
-        visible: Cava.available && w.opacity > 0.01
+        visible: Cava.available && w.opacity > 0.01 && !gb.gpu
         readonly property string st: w.e4 ? "bars" : w.o("vstyle")
         readonly property string gr: w.e4 ? "intensity" : w.o("gradient")
         readonly property bool sq: w.o("capShape") === "square"

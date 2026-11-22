@@ -260,8 +260,26 @@ Scope {
                             z: 2   // as dicas dos icones saem para a direita: o trilho fica acima do conteudo
                             x: 12; y: 12; width: 56; height: parent.height - 24
                             radius: 16
-                            color: Theme.glc(Theme.card, 1.15)
-                            border.width: 1; border.color: Theme.border
+                            color: Theme.glc(Theme.card, 1.15)   // so o tom separa o trilho (sem borda junto, como no resto do guia)
+                            // destaque da aba que desliza ate a escolhida (como em caelestia e end4); a ponta da frente chega antes e a de tras
+                            // alcanca depois: o destaque estica no caminho e se recolhe, como uma gota (so duas propriedades animadas)
+                            Rectangle {
+                                id: railSel
+                                readonly property int idx: Math.max(0, root.tabs.findIndex(t => t.id === root.tab))
+                                readonly property real target: 7 + idx * 48
+                                property real a: 7               // ponta de cima (sem binding: a direcao precisa ser lida antes de mover)
+                                property real b: 49              // ponta de baixo
+                                property bool down: false
+                                Component.onCompleted: { a = target; b = target + 42 }
+                                onTargetChanged: { down = target > a; a = target; b = target + 42 }
+                                readonly property var lead: [0.2, 0.9, 0.3, 1, 1, 1]       // ponta da frente: sai rapida
+                                readonly property var trail: [0.6, 0, 0.25, 1, 1, 1]       // ponta de tras: demora a arrancar
+                                Behavior on a { NumberAnimation { duration: railSel.down ? 460 : 220; easing.type: Easing.BezierSpline; easing.bezierCurve: railSel.down ? railSel.trail : railSel.lead } }
+                                Behavior on b { NumberAnimation { duration: railSel.down ? 220 : 460; easing.type: Easing.BezierSpline; easing.bezierCurve: railSel.down ? railSel.lead : railSel.trail } }
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: a; width: 42; height: b - a; radius: 12
+                                color: Theme.accent
+                            }
                             Column {
                                 anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 7 }
                                 spacing: 6
@@ -272,7 +290,7 @@ Scope {
                                         required property var modelData
                                         readonly property bool on: root.tab === modelData.id
                                         width: 42; height: 42; radius: 12
-                                        color: on ? Theme.accent : (rtm.containsMouse ? Theme.cardHi : "transparent")
+                                        color: !on && rtm.containsMouse ? Theme.cardHi : "transparent"   // a aba atual fica sobre o destaque deslizante
                                         Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: 140 } }
                                         UiIcon { anchors.centerIn: parent; name: rt.modelData.icon; size: 20; color: rt.on ? Theme.accentText : (rtm.containsMouse ? Theme.text : Theme.muted) }
                                         MouseArea { id: rtm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.tab = rt.modelData.id }
