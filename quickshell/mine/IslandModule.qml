@@ -232,7 +232,7 @@ Item {
                 width: 18; height: 18; radius: 9; anchors.verticalCenter: parent.verticalCenter
                 source: parent.p ? (parent.p.trackArtUrl || "") : ""
                 sourceSize: Qt.size(48, 48)
-                RotationAnimation on rotation { running: visible && !!(root.player && root.player.isPlaying); from: 0; to: 360; duration: 9000; loops: Animation.Infinite }
+                RotationAnimator on rotation { running: visible && ready && !!(root.player && root.player.isPlaying); from: 0; to: 360; duration: 9000; loops: Animation.Infinite }
             }
             UiText {
                 visible: !root.vertical
@@ -242,45 +242,13 @@ Item {
                 text: parent.p ? (parent.p.trackTitle || parent.p.identity) + (parent.p.trackArtist ? "  ·  " + parent.p.trackArtist : "") : ""
                 color: root.fg; font.pixelSize: 12; font.weight: Font.Medium
             }
-            // visualizador em onda
-            Canvas {
-                id: waveC
-                visible: root.opts.visualizer === "wave" && !root.vertical
-                width: 40; height: 16
+            Loader {
+                id: spectrumLoader
+                readonly property string style: root.opts.visualizer ?? "bars"
+                visible: !root.vertical && (style === "wave" || style === "bars")
+                active: visible
                 anchors.verticalCenter: parent.verticalCenter
-                Timer { interval: 70; repeat: true; running: waveC.visible; onTriggered: waveC.requestPaint() }
-                onPaint: {
-                    const c = getContext("2d"); c.clearRect(0, 0, width, height)
-                    c.strokeStyle = Qt.rgba(root.ac.r, root.ac.g, root.ac.b, 1); c.lineWidth = 1.8; c.lineCap = "round"; c.lineJoin = "round"
-                    c.beginPath()
-                    const n = 14
-                    for (let i = 0; i <= n; i++) {
-                        const v = Cava.available && Cava.values.length ? Cava.values[Math.min(Cava.values.length - 1, Math.floor(i * Cava.values.length / (n + 1)))] : 0.3 + 0.5 * Math.abs(Math.sin(Date.now() / 300 + i))
-                        const x = i * width / n, y = height / 2 + (i % 2 ? -1 : 1) * v * (height / 2 - 2)
-                        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y)
-                    }
-                    c.stroke()
-                }
-                Component.onCompleted: Cava.use()
-                Component.onDestruction: Cava.release()
-            }
-            // barrinhas animadas (cava se houver; senao um pulso)
-            Row {
-                visible: !root.vertical && (root.opts.visualizer ?? "bars") === "bars"
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 2
-                Repeater {
-                    model: 4
-                    delegate: Rectangle {
-                        required property int index
-                        readonly property real v: Cava.available && Cava.values.length ? Cava.values[Math.floor(index * Cava.values.length / 4)] : 0.3 + 0.6 * Math.abs(Math.sin((root.now / 260) + index))
-                        width: 2.5; height: 3 + 11 * v; radius: 1.25; color: root.ac
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                }
-                Component.onCompleted: Cava.use()
-                Component.onDestruction: Cava.release()
-                Timer { interval: 120; repeat: true; running: !Cava.available && waveC.visible; onTriggered: root.now = Date.now() }
+                sourceComponent: Component { IslandSpectrum { wave: spectrumLoader.style === "wave"; ink: root.ac } }
             }
             // passar o mouse: anterior / proxima
             Row {

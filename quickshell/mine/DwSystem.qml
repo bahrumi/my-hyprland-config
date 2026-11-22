@@ -62,7 +62,7 @@ Item {
             let bg = w.tilePal[ti.pal][0], ink = w.tilePal[ti.pal][1]
             if (w.sameRoles) { bg = Theme.role(w.sameRole); ink = Theme.role(fam) }
             bg = Qt.rgba(bg.r, bg.g, bg.b, w.tileA)
-            const hot = w.o("warn") && d.v > 0.85
+            const hot = w.o("warn") && (id === "bat" ? d.v < 0.15 : d.v > 0.85)
             out.push({ label: d.label, icon: d.icon, t: d.t, v: d.v, hot: hot, shape: !!comp.badgeShape && comp.badgeShape !== "auto" ? comp.badgeShape : ti.shape, bg: bg, ink: ink })
         }
         return (cols === 1 && rows === 1) ? out.slice(0, 1) : out
@@ -137,7 +137,7 @@ Item {
                     // "↓1,7 KB/s": numero grande, a unidade fica no lugar do nome (o icone ja diz que e a rede)
                     readonly property int sp: modelData.t.indexOf(" ")
                     UiText { width: parent.width; text: parent.sp > 0 ? modelData.t.slice(0, parent.sp) : modelData.t; color: modelData.hot ? Theme.role("error") : modelData.ink; font.pixelSize: Math.max(14, parent.parent.m * 0.3); fontSizeMode: Text.HorizontalFit; minimumPixelSize: 9; font.weight: Font.Bold; font.features: { "tnum": 1 } }
-                    UiText { width: parent.width; elide: Text.ElideRight; text: parent.sp > 0 ? modelData.t.slice(parent.sp + 1) : modelData.label; color: modelData.ink; opacity: 0.6; font.pixelSize: Math.max(11, parent.parent.m * 0.13); font.weight: Font.DemiBold }
+                    UiText { width: parent.width; elide: Text.ElideRight; text: parent.sp > 0 ? modelData.t.slice(parent.sp + 1) : modelData.label; color: modelData.ink; opacity: 0.82; font.pixelSize: Math.max(11, parent.parent.m * 0.13); font.weight: Font.DemiBold }
                 }
             }
         }

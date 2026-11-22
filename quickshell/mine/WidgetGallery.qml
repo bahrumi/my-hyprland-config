@@ -14,8 +14,9 @@ Item {
     readonly property var types: entries(curTab).map(c => c.type)
     property real k: 0
     Component.onCompleted: { k = 1; g.forceActiveFocus() }
-    // altura estavel entre abas: a do grupo com mais widgets (3 por linha)
-    readonly property int maxRows: groupsShown.reduce((m, x) => Math.max(m, Math.ceil(entries(x.id).length / 3)), 1)
+    // Mantém a altura entre categorias e adapta a grade ao espaço disponível.
+    readonly property int columns: flow.width >= 570 ? 3 : flow.width >= 360 ? 2 : 1
+    readonly property int maxRows: groupsShown.reduce((m, x) => Math.max(m, Math.ceil(entries(x.id).length / columns)), 1)
     Behavior on k { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
     function close() { DeskState.galleryOpen = false }
 
@@ -29,7 +30,7 @@ Item {
         id: panel
         anchors.centerIn: parent
         width: Math.min(700, g.width - 60)
-        height: Math.min(g.height - 80, 124 + g.maxRows * 206 + 14)
+        height: Math.min(g.height - 80, gs.y + g.maxRows * 206 + 14)
         radius: 22
         color: Theme.gl(Theme.bg, 1)   // segue o Vidro (Aparencia); o blur vem da regra da camada mine-desktop
         border.width: 1; border.color: Theme.border
@@ -50,10 +51,11 @@ Item {
             UiButton { anchors.right: parent.right; icon: "close"; kind: "ghost"; onClicked: g.close() }
         }
         // abas neutras: ativa = pilula Theme.cardHi + texto Theme.text
-        Row {
+        Flow {
             id: tabs
             x: 20; y: head.y + head.height + 14
-            height: 32
+            width: parent.width - 40
+            height: implicitHeight
             spacing: 6
             Repeater {
                 model: g.groupsShown.map(x => [x.id, x.label])
@@ -61,11 +63,11 @@ Item {
                     required property var modelData
                     readonly property bool on: g.curTab === modelData[0]
                     height: 32; width: tl.implicitWidth + 28; radius: 16
-                    color: on ? Theme.cardHi : (tbm.containsMouse ? Theme.track : "transparent")
+                    color: on ? Theme.primaryContainer : (tbm.containsMouse ? Theme.track : "transparent")
                     scale: tbm.pressed ? 0.97 : 1
                     Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                     Behavior on color { ColorAnimation { duration: 140 } }
-                    UiText { id: tl; anchors.centerIn: parent; text: modelData[1]; font.pixelSize: 13; font.weight: parent.on ? Font.Medium : Font.Normal; color: parent.on || tbm.containsMouse ? Theme.text : Theme.muted }
+                    UiText { id: tl; anchors.centerIn: parent; text: modelData[1]; font.pixelSize: 13; font.weight: parent.on ? Font.Medium : Font.Normal; color: parent.on ? Theme.primaryContainerInk : tbm.containsMouse ? Theme.text : Theme.muted }
                     MouseArea { id: tbm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { g.tab = modelData[0]; gs.toTop() } }
                 }
             }
@@ -80,7 +82,7 @@ Item {
                 x: 6
                 width: parent.width - 12
                 spacing: 12
-                readonly property real tw: Math.floor((width - 2 * spacing) / 3)
+                readonly property real tw: Math.floor((width - (g.columns - 1) * spacing) / g.columns)
                 Repeater {
                     model: g.types
                     delegate: Rectangle {

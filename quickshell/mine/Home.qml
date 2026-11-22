@@ -176,15 +176,21 @@ Scope {
             screen: Quickshell.screens[0]   // tela principal: a moldura que abre este painel fica nela (sem isso nasceria na tela em foco)
             id: win
             // fica sempre mapeada (esconder com visible recriava a janela inteira a cada abertura); fechada: sem mouse, sem teclado, nada desenhado
-            mask: root.alive ? null : noInput
+            mask: root.open ? null : noInput
             Region { id: noInput }
             Component.onCompleted: contentItem.visible = Qt.binding(() => root.alive)
-            Connections { target: root; function onAliveChanged() { if (root.alive) panel.forceActiveFocus() } }
-            anchors { left: true; right: true; top: true; bottom: true }
+            Connections { target: root; function onOpenChanged() { if (root.open) Qt.callLater(() => { if (root.open) panel.forceActiveFocus() }) } }
+            // fechada: encolhe para 1x1 (tela cheia parada gastava memoria de video e composicao a toa); 1,5 s depois de fechar,
+            // para o encolhimento (~50 ms na thread da interface) nunca cair no fim da animacao nem numa reabertura rapida
+            property bool big: false
+            Connections { target: root; function onAliveChanged() { if (root.alive) { shrinkT.stop(); win.big = true } else shrinkT.restart() } }
+            Timer { id: shrinkT; interval: 1500; onTriggered: win.big = false }
+            anchors { left: true; top: true; right: win.big; bottom: win.big }
+            implicitWidth: 1; implicitHeight: 1
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: root.alive ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             WlrLayershell.namespace: "mine-home"
 
             // ---- geometria (mesmo esquema do launcher) ----
@@ -202,15 +208,18 @@ Scope {
                 : side === "bottom" ? Qt.rect(pk.rect.x + (pk.rect.w - cw) / 2, pk.rect.y + 12, cw, ch)
                 : side === "left" ? Qt.rect(pk.rect.x + e + 8, pk.rect.y + (pk.rect.h - ch) / 2, cw, ch)
                 : Qt.rect(pk.rect.x + 12, pk.rect.y + (pk.rect.h - ch) / 2, cw, ch))
-            readonly property rect fbox: Qt.rect((width - cw) / 2, (height - ch) / 2 + (1 - pp) * 18, cw, ch)
+            // tamanho da tela (nao da janela): a janela fechada e 1x1 e so cresce um instante depois de abrir
+            readonly property real fw: screen ? screen.width : width
+            readonly property real fh: screen ? screen.height : height
+            readonly property rect fbox: Qt.rect((fw - cw) / 2, (fh - ch) / 2 + (1 - pp) * 18, cw, ch)
             readonly property rect box: docked ? dbox : fbox
             readonly property real fullDepth: docked && pk ? pk.t : 0
             readonly property real vis: docked ? Math.max(0, e + (fullDepth - e) * pp) : 0
             readonly property rect clipR: !docked || !pk ? Qt.rect(0, 0, 0, 0)
                 : side === "top" ? Qt.rect(pk.rect.x, 0, pk.rect.w, vis)
-                : side === "bottom" ? Qt.rect(pk.rect.x, height - vis, pk.rect.w, vis)
+                : side === "bottom" ? Qt.rect(pk.rect.x, fh - vis, pk.rect.w, vis)
                 : side === "left" ? Qt.rect(0, pk.rect.y, vis, pk.rect.h)
-                : Qt.rect(width - vis, pk.rect.y, vis, pk.rect.h)
+                : Qt.rect(fw - vis, pk.rect.y, vis, pk.rect.h)
             readonly property real lag: docked ? fullDepth - vis : 0
 
             MouseArea { anchors.fill: parent; onClicked: Settings.homeOpen = false }
@@ -219,8 +228,8 @@ Scope {
                 id: holder
                 x: win.docked ? win.clipR.x : 0
                 y: win.docked ? win.clipR.y : 0
-                width: win.docked ? win.clipR.width : win.width
-                height: win.docked ? win.clipR.height : win.height
+                width: win.docked ? win.clipR.width : win.fw
+                height: win.docked ? win.clipR.height : win.fh
                 clip: win.docked
                 MouseArea { anchors.fill: parent; visible: win.docked }
 
@@ -228,7 +237,7 @@ Scope {
                     id: inner
                     x: -holder.x + (win.side === "left" ? -win.lag : (win.side === "right" ? win.lag : 0))
                     y: -holder.y + (win.side === "top" ? -win.lag : (win.side === "bottom" ? win.lag : 0))
-                    width: win.width; height: win.height
+                    width: win.fw; height: win.fh
                     opacity: win.docked ? Math.max(0, Math.min(1, win.pp * 4)) : Math.max(0, Math.min(1, win.pp * 1.6))
 
                     Rectangle {
@@ -318,10 +327,9 @@ Scope {
                             id: pageL
                             anchors { left: rail.right; leftMargin: 12; right: parent.right; rightMargin: 12; top: header.bottom; topMargin: 10; bottom: parent.bottom; bottomMargin: 12 }
                             sourceComponent: ({ home: pHome, media: pMedia, notifs: pNotifs, agenda: pAgenda, audio: pAudio, system: pSystem, net: pNet, vpn: pVpn, bt: pBt })[root.activeTab]
-                            opacity: 0
-                            onLoaded: fadeIn.restart()
+                            onLoaded: if (root.open) fadeIn.restart()
                             Connections { target: root; function onScrollReqChanged() { if (pageL.item && pageL.item.contentY !== undefined) pageL.item.contentY = root.scrollReq } }
-                            NumberAnimation { id: fadeIn; target: pageL; property: "opacity"; from: 0; to: 1; duration: 180; easing.type: Easing.OutCubic }
+                            OpacityAnimator { id: fadeIn; target: pageL; from: 0.78; to: 1; duration: 120; easing.type: Easing.OutCubic }
                         }
                         // janelinha sobre a aba (clique fora fecha)
                         Rectangle {

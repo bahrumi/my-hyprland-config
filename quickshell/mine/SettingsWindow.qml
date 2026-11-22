@@ -239,6 +239,11 @@ Scope {
         }
         Keys.onEscapePressed: { if (root.query !== "") { root.query = ""; search.text = "" } else Settings.settingsOpen = false }
         // teclado: Ctrl+F busca; Tab / Shift+Tab (ou Ctrl+PageDown / PageUp) trocam de pagina; setas e PageUp/PageDown rolam
+        function focusSearch() {
+            if (body.narrow) body.peek = true
+            else body.collapsePref = false
+            search.forceActiveFocus()
+        }
         function stepPage(d) {
             const ids = root.allPages.map(p => p.id)
             const i = Math.max(0, ids.indexOf(root.curId))
@@ -247,7 +252,7 @@ Scope {
         function scrollBy(dy) { const f = pageFlick; f.contentY = Math.max(0, Math.min(Math.max(0, f.contentHeight - f.height), f.contentY + dy)) }
         Keys.onPressed: e => {
             const ctrl = e.modifiers & Qt.ControlModifier
-            if (ctrl && e.key === Qt.Key_F) { search.forceActiveFocus(); e.accepted = true }
+            if (ctrl && e.key === Qt.Key_F) { body.focusSearch(); e.accepted = true }
             else if (e.key === Qt.Key_Tab || (ctrl && e.key === Qt.Key_PageDown)) { stepPage(1); e.accepted = true }
             else if (e.key === Qt.Key_Backtab || (ctrl && e.key === Qt.Key_PageUp)) { stepPage(-1); e.accepted = true }
             else if (e.key === Qt.Key_Down) { scrollBy(90); e.accepted = true }
@@ -316,7 +321,7 @@ Scope {
                     color: sM.containsMouse ? Theme.cardHi : Theme.track
                     border.width: 1; border.color: Theme.border
                     UiIcon { anchors.centerIn: parent; name: "search"; size: 16; color: Theme.muted }
-                    MouseArea { id: sM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { if (body.narrow) body.peek = true; else body.collapsePref = false; search.forceActiveFocus() } }
+                    MouseArea { id: sM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: body.focusSearch() }
                 }
                 // cabecalho: foto e nome; o clique leva a Conta e Sobre. Aberta, as duas ferramentas ficam no canto dele
                 Item {
@@ -362,7 +367,7 @@ Scope {
                         width: parent.width
                         spacing: 2
                         Item {
-                            width: parent.width; height: grp.index === 0 ? 34 : 36
+                            width: parent.width; height: body.collapsed ? (grp.index === 0 ? 4 : 14) : (grp.index === 0 ? 34 : 36)
                             UiText {
                                 visible: !body.collapsed
                                 anchors { left: parent.left; leftMargin: 12; bottom: parent.bottom; bottomMargin: 6 }
@@ -381,6 +386,12 @@ Scope {
                                 Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: 120 } }
                                 scale: navMouse.pressed ? 0.97 : 1
                                 Behavior on scale { enabled: root.open; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                                Rectangle {
+                                    visible: nav.on
+                                    anchors { left: parent.left; leftMargin: 2; verticalCenter: parent.verticalCenter }
+                                    width: 3; height: 16; radius: 2
+                                    color: Theme.accent
+                                }
                                 UiIcon {
                                     id: navIc
                                     x: body.collapsed ? (parent.width - width) / 2 : 12

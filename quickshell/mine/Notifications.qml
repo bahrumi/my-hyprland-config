@@ -210,12 +210,12 @@ Scope {
                                 }
                                 NumberAnimation { id: resetA; target: card; property: "dragOff"; to: 0; duration: 140; easing.type: Easing.OutCubic }
 
-                                // barra de tempo restante (fina, na base)
+                                // barra de tempo restante: pilula fina dentro da base, longe dos cantos arredondados (o clip do cartao e retangular)
                                 Rectangle {
                                     visible: card.total > 0
-                                    anchors { left: parent.left; bottom: parent.bottom }
-                                    height: 3
-                                    width: parent.width * Math.max(0, card.remain / card.total)
+                                    anchors { left: parent.left; bottom: parent.bottom; leftMargin: card.radius; bottomMargin: 4 }
+                                    height: 3; radius: 1.5
+                                    width: (parent.width - 2 * card.radius) * Math.max(0, card.remain / card.total)
                                     color: card.critical ? Theme.danger : Theme.accent
                                     opacity: 0.8
                                 }

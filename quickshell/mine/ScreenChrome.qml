@@ -25,8 +25,7 @@ Scope {
             anchors.fill: parent
             preferredRendererType: Shape.GeometryRenderer
             layer.enabled: true
-            layer.smooth: true
-            layer.textureSize: Qt.size(width * 2, height * 2)
+            layer.samples: 4   // multisample na GPU em vez da textura em 2x
             ShapePath {
                 fillColor: Qt.rgba(Settings.barColor.r, Settings.barColor.g, Settings.barColor.b, Settings.glass ? Settings.glassOpacityEff / 100 : 1)
                 strokeColor: "transparent"

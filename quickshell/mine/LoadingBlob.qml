@@ -18,19 +18,15 @@ Item {
 
     readonly property bool active: running && visible
     property int step: 0
-    property real turn: 0                          // giro continuo
-    property real leap: 0                          // saltos de 90 graus
-    property real zoom: 0                          // 0 -> 1 a cada salto (cresce ate a metade e volta)
-
-    NumberAnimation on turn { running: lb.active; from: 0; to: 360; duration: 12000; loops: Animation.Infinite }
-    Timer { interval: 800; repeat: true; running: lb.active; onTriggered: leapA.restart() }
-    ParallelAnimation {
-        id: leapA
-        ScriptAction { script: lb.step = (lb.step + 1) % Math.max(1, lb.shapes.length) }
-        NumberAnimation { target: lb; property: "leap"; to: lb.leap + 90; duration: 350; easing.type: Easing.InOutQuad }
-        NumberAnimation { target: lb; property: "zoom"; from: 0; to: 1; duration: 750; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+    Timer {
+        interval: 800; repeat: true; running: lb.active
+        onTriggered: {
+            lb.step = (lb.step + 1) % Math.max(1, lb.shapes.length)
+            jump.restart()
+            pulse.restart()
+        }
     }
-    onActiveChanged: if (!active) { leapA.stop(); leap = Math.round(leap / 90) * 90 % 360; zoom = 0 }
+    onActiveChanged: if (!active) { jump.stop(); pulse.stop(); flower.scale = 1 }
 
     Rectangle {
         anchors.fill: parent
@@ -38,14 +34,26 @@ Item {
         radius: width / 2
         color: lb.bg
     }
-    Flower {
-        readonly property real base: lb.size * 0.7
-        readonly property real grow: 1 + 0.2 * (lb.zoom < 0.5 ? lb.zoom * 2 : (1 - lb.zoom) * 2)
-        width: base * grow; height: width
+    Item {
         anchors.centerIn: parent
-        shape: lb.shapes[lb.step] ?? "circle"
-        color: lb.color
-        rotation: lb.turn + lb.leap
+        width: lb.size * 0.7; height: width
+        RotationAnimator on rotation { running: lb.active; from: 0; to: 360; duration: 12000; loops: Animation.Infinite }
+        Flower {
+            id: flower
+            anchors.fill: parent
+            shape: lb.shapes[lb.step] ?? "circle"
+            color: lb.color
+            RotationAnimator {
+                id: jump; target: flower
+                from: flower.rotation % 360; to: from + 90
+                duration: 350; easing.type: Easing.InOutQuad
+            }
+            SequentialAnimation {
+                id: pulse
+                ScaleAnimator { target: flower; from: 1; to: 1.2; duration: 180; easing.type: Easing.OutCubic }
+                ScaleAnimator { target: flower; from: 1.2; to: 1; duration: 570; easing.type: Easing.OutCubic }
+            }
+        }
     }
     MouseArea {
         anchors.fill: parent

@@ -411,6 +411,7 @@ Singleton {
         { name: "Mola", type: "spring", mass: 1, stiffness: 238, dampening: 24.2, builtin: true },
         { name: "Mola macia", type: "spring", mass: 1, stiffness: 170, dampening: 26, builtin: true },
         { name: "Mola elástica", type: "spring", mass: 1, stiffness: 320, dampening: 15, builtin: true },
+        { name: "Mola firme", type: "spring", mass: 1, stiffness: 439, dampening: 42, builtin: true },   // amortecimento critico, resposta ~0.3 s: fecha fluido, sem quicar
         { name: "Quique", type: "spring", mass: 1, stiffness: 420, dampening: 11, builtin: true },
         { name: "Expressiva rápida", x1: 42, y1: 167, x2: 21, y2: 90, duration: 350, builtin: true }
     ]

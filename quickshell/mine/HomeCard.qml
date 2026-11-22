@@ -15,15 +15,21 @@ Rectangle {
     border.width: 1
     border.color: Theme.border
 
-    Row {
+    Item {
         id: head
         z: 1
         visible: c.title !== ""
         x: c.pad; y: c.pad - 2
         height: visible ? 24 : 0
-        spacing: 8
-        UiIcon { visible: c.icon !== ""; name: c.icon; size: 16; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
-        UiText { text: c.title; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+        width: Math.max(0, hr.x - x - 8)
+        Rectangle {
+            id: badge
+            visible: c.icon !== ""
+            width: 24; height: 24; radius: 8
+            color: Theme.primaryContainer
+            UiIcon { anchors.centerIn: parent; name: c.icon; size: 15; color: Theme.primaryContainerInk }
+        }
+        UiText { x: badge.visible ? badge.width + 8 : 0; width: Math.max(0, head.width - x); elide: Text.ElideRight; text: c.title; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
     }
     Row { id: hr; anchors { right: parent.right; rightMargin: c.pad - 4; verticalCenter: head.verticalCenter } spacing: 6 }
     Item {

@@ -49,28 +49,37 @@ Scope {
 
             screen: Quickshell.screens[0]   // tela principal: a moldura que abre este painel fica nela (sem isso nasceria na tela em foco)
             id: win
-            mask: root.alive ? null : noInput
+            mask: root.open ? null : noInput
             Region { id: noInput }
             Component.onCompleted: contentItem.visible = Qt.binding(() => root.alive)
-            Connections { target: root; function onAliveChanged() { if (root.alive) panel.forceActiveFocus() } }
-            anchors { left: true; right: true; top: true; bottom: true }
+            Connections { target: root; function onOpenChanged() { if (root.open) Qt.callLater(() => { if (root.open) panel.forceActiveFocus() }) } }
+            // fechada: encolhe para 1x1 (tela cheia parada gastava memoria de video e composicao a toa); 1,5 s depois de fechar,
+            // para o encolhimento (~50 ms na thread da interface) nunca cair no fim da animacao nem numa reabertura rapida
+            property bool big: false
+            Connections { target: root; function onAliveChanged() { if (root.alive) { shrinkT.stop(); win.big = true } else shrinkT.restart() } }
+            Timer { id: shrinkT; interval: 1500; onTriggered: win.big = false }
+            anchors { left: true; top: true; right: win.big; bottom: win.big }
+            implicitWidth: 1; implicitHeight: 1
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: root.alive ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             WlrLayershell.namespace: "mine-left"
 
             // ---- geometria (mesmo esquema do Inicio; lado fixo: esquerda) ----
             readonly property bool docked: Settings.leftDocked
             readonly property real e: Settings.edge
             readonly property real cw: BarState.leftW
-            readonly property real ch: Math.min(BarState.leftH, height - 140)
+            // tamanho da tela (nao da janela): a janela fechada e 1x1 e so cresce um instante depois de abrir
+            readonly property real fw: screen ? screen.width : width
+            readonly property real fh: screen ? screen.height : height
+            readonly property real ch: Math.min(BarState.leftH, fh - 140)
             property real fprog: root.open ? 1 : 0
             Behavior on fprog { id: fpB; MotionAnim { use: "home"; out: fpB.targetValue < 0.5 } }
             readonly property real pp: docked ? BarState.leftProg : fprog
             readonly property var pk: root.geo.left
             readonly property rect dbox: !pk ? Qt.rect(0, 0, 0, 0) : Qt.rect(pk.rect.x + e + 8, pk.rect.y + (pk.rect.h - ch) / 2, cw, ch)
-            readonly property rect fbox: Qt.rect(e + 8, e + 8, Math.min(cw, width - 60), height - 2 * (e + 8))
+            readonly property rect fbox: Qt.rect(e + 8, e + 8, Math.min(cw, fw - 60), fh - 2 * (e + 8))
             readonly property rect box: docked ? dbox : fbox
             readonly property real fullDepth: docked && pk ? pk.t : 0
             readonly property real vis: docked ? Math.max(0, e + (fullDepth - e) * pp) : 0
@@ -83,8 +92,8 @@ Scope {
                 id: holder
                 x: win.docked ? win.clipR.x : 0
                 y: win.docked ? win.clipR.y : 0
-                width: win.docked ? win.clipR.width : win.width
-                height: win.docked ? win.clipR.height : win.height
+                width: win.docked ? win.clipR.width : win.fw
+                height: win.docked ? win.clipR.height : win.fh
                 clip: win.docked
                 MouseArea { anchors.fill: parent; visible: win.docked }
 
@@ -92,7 +101,7 @@ Scope {
                 id: inner
                 x: -holder.x - win.lag + (win.docked ? 0 : -(1 - win.pp) * 40)
                 y: -holder.y
-                width: win.width; height: win.height
+                width: win.fw; height: win.fh
                 opacity: win.docked ? Math.max(0, Math.min(1, win.pp * 4)) : Math.max(0, Math.min(1, win.pp * 1.6))
 
             Rectangle {
@@ -158,9 +167,8 @@ Scope {
                     id: pageL
                     anchors { left: rail.right; leftMargin: 12; right: parent.right; rightMargin: 12; top: header.bottom; topMargin: 10; bottom: parent.bottom; bottomMargin: 12 }
                     sourceComponent: ({ ai: pAi, tr: pTr, media: pMedia })[root.tab] ?? pAi
-                    opacity: 0
-                    onLoaded: fadeIn.restart()
-                    NumberAnimation { id: fadeIn; target: pageL; property: "opacity"; from: 0; to: 1; duration: 180; easing.type: Easing.OutCubic }
+                    onLoaded: if (root.open) fadeIn.restart()
+                    OpacityAnimator { id: fadeIn; target: pageL; from: 0.78; to: 1; duration: 120; easing.type: Easing.OutCubic }
                 }
                 Component { id: pAi; LeftAi { } }
                 Component { id: pTr; LeftTranslator { } }

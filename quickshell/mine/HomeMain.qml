@@ -53,13 +53,7 @@ HomeScroll {
                 color: Qt.rgba(1, 1, 1, 0.75); font.pixelSize: 12
             }
         }
-        Rectangle {   // editar os botoes rapidos
-            anchors { right: parent.right; top: parent.top; rightMargin: 8; topMargin: 8 }
-            width: 28; height: 28; radius: 14
-            color: pg.editing ? Theme.accent : (edm.containsMouse ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(0, 0, 0, 0.28))
-            UiIcon { anchors.centerIn: parent; name: pg.editing ? "check" : "pencil"; size: 15; color: pg.editing ? Theme.accentText : "white" }
-            MouseArea { id: edm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pg.home.editMode = !pg.home.editMode }
-        }
+
     }
 
     // ---------- botoes rapidos (Settings.homeToggles; os de Wi-Fi, Bluetooth e energia sao daqui, os outros do Toggles.qml) ----------
@@ -76,6 +70,27 @@ HomeScroll {
     function move(i, d) { const l = cur(), j = i + d; if (j < 0 || j >= l.length) return; const t = l[i]; l[i] = l[j]; l[j] = t; save(l) }
     function drop(i) { const l = cur(); l.splice(i, 1); save(l) }
     function add(id) { const l = cur(); l.push({ id: id, size: 2 }); save(l) }
+
+    Item {
+        width: pg.width
+        height: Math.max(36, editButton.implicitHeight)
+        UiText {
+            anchors { left: parent.left; right: editButton.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            text: "Ajustes rápidos"
+            elide: Text.ElideRight
+            color: Theme.text
+            font.pixelSize: 15
+            font.weight: Font.DemiBold
+        }
+        UiButton {
+            id: editButton
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            text: pg.editing ? "Concluir" : "Editar"
+            icon: pg.editing ? "check" : "pencil"
+            kind: pg.editing ? "accent" : "ghost"
+            onClicked: pg.home.editMode = !pg.editing
+        }
+    }
 
     Column {
         id: tiles

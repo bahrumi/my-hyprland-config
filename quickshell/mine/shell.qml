@@ -180,8 +180,7 @@ ShellRoot {
             // GeometryRenderer + camada em 2x: o CurveRenderer (mais leve) gera artefatos onde as formas se sobrepoem
             preferredRendererType: Shape.GeometryRenderer
             layer.enabled: true      // suaviza as bordas (o GeometryRenderer nao tem antialias proprio)
-            layer.smooth: true
-            layer.textureSize: Qt.size(width * 2, height * 2)   // desenha no dobro da resolucao e reduz: bordas lisas
+            layer.samples: 4         // multisample na GPU: bordas lisas sem a textura de tela cheia em 2x (era 4x mais pixels por quadro)
             ShapePath {
                 fillColor: shell.fillColor
                 strokeColor: "transparent"
@@ -195,8 +194,7 @@ ShellRoot {
             visible: frame.geo.detBorder !== "M0 0"   // sem contorno: sem a camada em 2x
             preferredRendererType: Shape.GeometryRenderer
             layer.enabled: visible
-            layer.smooth: true
-            layer.textureSize: Qt.size(width * 2, height * 2)
+            layer.samples: 4
             ShapePath {
                 fillColor: "transparent"
                 strokeColor: Theme.border

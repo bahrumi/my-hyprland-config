@@ -89,9 +89,9 @@ Scope {
                         visible: !win.docked
                         x: win.fbox.x; y: win.fbox.y; width: win.fbox.width; height: win.fbox.height
                         radius: Math.min(width, height) / 2
-                        color: Theme.gl(Settings.barColor, 1)
+                        color: Theme.gl(Settings.barColor, 1.1)
                         border.width: Settings.outline ? 1 : 0
-                        border.color: Theme.border
+                        border.color: Qt.tint(Settings.barColor, Qt.alpha(Settings.textColor, 0.24))
                         opacity: Math.max(0, Math.min(1, win.pp * 2))
                         scale: 0.92 + 0.08 * Math.min(1, win.pp)
                     }
@@ -116,7 +116,7 @@ Scope {
         readonly property real level: isMic ? (Osd.micMuted ? 0 : 1) : (Osd.muted ? 0 : Math.min(1.5, Osd.volume))
         readonly property string icon: isMedia ? Osd.mediaIcon : isMic ? (Osd.micMuted ? "micOff" : "mic")
             : (Osd.muted || Osd.volume <= 0.001 ? "volumeOff" : Osd.volume < 0.34 ? "volumeLow" : Osd.volume < 0.67 ? "volumeMed" : "volume")
-        readonly property string label: isMedia ? "" : isMic ? (Osd.micMuted ? "mudo" : "ligado") : (Osd.muted ? "mudo" : Math.round(Osd.volume * 100) + "")
+        readonly property string label: isMedia ? "" : isMic ? (Osd.micMuted ? "mudo" : "ligado") : (Osd.muted ? "mudo" : Math.round(Osd.volume * 100) + "%")
         readonly property color fg: Settings.textColor
         readonly property color ac: Settings.accent
 
@@ -124,39 +124,56 @@ Scope {
         Item {
             anchors.fill: parent
             visible: !c.isMedia
-            UiIcon {
+            Rectangle {
                 id: ic
-                name: c.icon; size: 20; color: c.fg
+                width: 30; height: 30; radius: 10
+                color: Qt.alpha(c.ac, 0.16)
                 x: c.vertical ? (parent.width - width) / 2 : 0
                 y: c.vertical ? parent.height - height : (parent.height - height) / 2
+                UiIcon { anchors.centerIn: parent; name: c.icon; size: 17; color: c.ac }
             }
             UiText {
                 id: val
-                text: c.label; color: c.fg; font.pixelSize: 12; font.weight: Font.DemiBold; font.features: { "tnum": 1 }
+                text: c.label; color: track.boost ? Theme.tertiary : c.fg
+                font.pixelSize: 13; font.weight: Font.DemiBold; font.features: { "tnum": 1 }
                 horizontalAlignment: Text.AlignHCenter
-                width: c.vertical ? parent.width : 40
+                width: c.vertical ? parent.width : 44
                 x: c.vertical ? 0 : parent.width - width
                 y: c.vertical ? 0 : (parent.height - height) / 2
             }
-            // trilho e preenchimento (acima de 100% fica em outra cor)
-            Rectangle {
-                id: track
-                readonly property real th: 6
-                x: c.vertical ? (parent.width - th) / 2 : ic.width + 12
-                y: c.vertical ? val.height + 10 : (parent.height - th) / 2
-                width: c.vertical ? th : parent.width - ic.width - val.width - 24
-                height: c.vertical ? parent.height - val.height - ic.height - 20 : th
-                radius: th / 2
-                color: Qt.rgba(c.fg.r, c.fg.g, c.fg.b, 0.16)
-                readonly property real f: Math.min(1, c.level)
+            Item {
+                id: slot
+                x: c.vertical ? 0 : ic.width + 10
+                y: c.vertical ? val.height + 10 : 0
+                width: c.vertical ? parent.width : Math.max(0, parent.width - ic.width - val.width - 20)
+                height: c.vertical ? Math.max(0, parent.height - val.height - ic.height - 20) : parent.height
                 Rectangle {
-                    radius: parent.radius
-                    color: c.ac
-                    width: c.vertical ? parent.width : parent.width * track.f
-                    height: c.vertical ? parent.height * track.f : parent.height
-                    y: c.vertical ? parent.height - height : 0
-                    Behavior on width { enabled: !c.vertical; NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
-                    Behavior on height { enabled: c.vertical; NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+                    id: track
+                    anchors.centerIn: parent
+                    width: c.vertical ? slot.height : slot.width
+                    height: 8; radius: height / 2
+                    rotation: c.vertical ? -90 : 0
+                    color: Qt.alpha(c.fg, 0.18)
+                    readonly property bool boost: !c.isMic && c.level > 1
+                    readonly property color ink: boost ? Theme.tertiary : c.ac
+                    readonly property real fraction: c.level / (boost ? 1.5 : 1)
+                    // Uma tampa fixa e uma cápsula que desliza sob o recorte; a geometria do trilho é estática.
+                    Rectangle { visible: c.level > 0; width: track.height; height: width; radius: width / 2; color: track.ink }
+                    Item {
+                        x: track.radius; width: Math.max(0, track.width - x); height: track.height
+                        visible: c.level > 0; clip: true
+                        Rectangle {
+                            width: track.width; height: track.height; radius: track.radius
+                            x: Math.max(height, width * track.fraction) - width - track.radius
+                            color: track.ink
+                            Behavior on x { enabled: root.want; XAnimator { duration: 100; easing.type: Easing.OutCubic } }
+                        }
+                    }
+                    Rectangle {
+                        visible: track.boost
+                        x: Math.round(track.width / 1.5); width: 2; height: track.height
+                        color: Settings.barColor
+                    }
                 }
             }
         }

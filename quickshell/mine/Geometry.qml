@@ -33,9 +33,9 @@ Singleton {
         const bars = (Settings.bars || []).slice()
         const nUser = bars.length   // as primeiras sao as do usuario (prioridade = ordem); depois vem notificacoes e paineis
         // notificacoes: um bloco so (todos os cartoes) que cresce da moldura, como uma barra extra
-        const npr = BarState.notifProg
+        const npr = !plainScr && Settings.notifOn && Settings.notifDocked ? BarState.notifProg : 0
         let nIdx = -1
-        if (!plainScr && Settings.notifOn && Settings.notifDocked && npr > 0.002 && BarState.notifLen > 1) {
+        if (npr > 0.002 && BarState.notifLen > 1) {
             const ns = Settings.notifSide, nv = ns === "left" || ns === "right"
             const PLn = nv ? H : W, fN = Settings.notifFillet
             const avail = PLn - 2 * (Settings.edge + (Settings.outline ? Settings.cornerEff : 0) + fN)
@@ -51,9 +51,9 @@ Singleton {
             prog[nIdx] = npr
         }
         // indicador de volume acoplado: outro bloco pequeno que sai da moldura (no meio do lado escolhido)
-        const opr = BarState.osdProg
+        const opr = !plainScr && Settings.osdOn && Settings.osdDocked ? BarState.osdProg : 0
         let oIdx = -1
-        if (!plainScr && Settings.osdOn && Settings.osdDocked && opr > 0.002) {
+        if (opr > 0.002) {
             const os = Settings.osdSide, ov = os === "left" || os === "right"
             oIdx = bars.length
             bars.push({ side: os, width: BarState.osdLen(ov), offset: 0, height: Settings.edge + 10 + BarState.osdDepth + 10,
@@ -64,12 +64,15 @@ Singleton {
         // painel acoplado (seletor de wallpaper ou launcher): entra como uma "barra" extra, para a moldura crescer ate ele (mesmo desenho das barras)
         // o launcher tem prioridade quando aberto; os dois nunca ficam abertos juntos (um fecha o outro)
         let panel = null
-        const lp = plainScr ? 0 : BarState.launcherProg, wp = plainScr ? 0 : BarState.pickerProg, hp = plainScr ? 0 : BarState.homeProg, lfp = plainScr ? 0 : BarState.leftProg
-        if (Settings.leftDocked && lfp > 0.002) {
+        const lp = !plainScr && Settings.launcherDocked ? BarState.launcherProg : 0
+        const wp = !plainScr && Settings.wpPickerDocked ? BarState.pickerProg : 0
+        const hp = !plainScr && Settings.homeDocked ? BarState.homeProg : 0
+        const lfp = !plainScr && Settings.leftDocked ? BarState.leftProg : 0
+        if (lfp > 0.002) {
             panel = { kind: "left", prog: lfp, opening: Settings.leftOpen, bar: { side: "left", width: Math.min(BarState.leftH, H - 140), offset: 0,
                       height: Settings.edge + 8 + BarState.leftW + 12, full: false, autoHide: true, reserve: "overlay", picker: true,
                       fillet: Settings.homeFillet, topRadius: Settings.homeRadius } }
-        } else if (Settings.homeDocked && hp > 0.002) {
+        } else if (hp > 0.002) {
             const hs = Settings.homeSide
             const hv = hs === "left" || hs === "right"
             const hlen = Math.min(hv ? BarState.homeH : BarState.homeW, (hv ? H : W) - 140)
@@ -77,14 +80,14 @@ Singleton {
             panel = { kind: "home", prog: hp, opening: Settings.homeOpen, bar: { side: hs, width: hlen, offset: Settings.homeOffset,
                       height: Settings.edge + 8 + hdep + 12, full: false, autoHide: true, reserve: "overlay", picker: true,
                       fillet: Settings.homeFillet, topRadius: Settings.homeRadius } }
-        } else if (Settings.launcherDocked && lp > 0.002) {
+        } else if (lp > 0.002) {
             const ls = Settings.launcherSide
             const lv = ls === "left" || ls === "right"
             const cw = Math.min(Settings.launcherWidth, (lv ? W : W) - 100), ch = BarState.launcherDepth
             panel = { kind: "launcher", prog: lp, opening: Settings.launcherOpen, bar: { side: ls, width: Math.min(lv ? ch : cw, (lv ? H : W) - 140), offset: Settings.launcherOffset,
                       height: Settings.edge + 8 + (lv ? cw : ch) + 12, full: false, autoHide: true, reserve: "overlay", picker: true,
                       fillet: Settings.launcherFillet, topRadius: Settings.launcherRadius } }
-        } else if (wp > 0.002 && Settings.wpPickerDocked) {
+        } else if (wp > 0.002) {
             const ps = Settings.wpPickerSide
             const pv = ps === "left" || ps === "right"
             panel = { kind: "picker", prog: wp, opening: Settings.wpPickerOpen, bar: { side: ps, width: pickerLen(pv, W, H), offset: Settings.wpPickerOffset,
@@ -243,7 +246,9 @@ Singleton {
                 const dr = Math.max(0, te - inset[s])
                 const sc = (f + g) > 0 ? Math.min(1, dr / (f + g)) : 1
                 const pri = i >= nUser ? -1000 + i : i   // menor = mais importante
-                items.push({ i: i, f: f, g: g, t: t, fe: f * sc, ge: g * sc, te: te, p: p, sep: !!sepSet[i], det: det, full: full,
+                // pescoco liquido: enquanto o painel anda, a curva onde ele encontra a moldura alarga (como um liquido sendo puxado) e volta ao normal parado
+                const neck = b.picker && p > 0.001 && p < 0.999 ? 1 + 0.5 * Math.sin(Math.PI * p) : 1
+                items.push({ i: i, f: f, g: g, t: t, fe: f * sc * neck, ge: g * sc, te: te, p: p, sep: !!sepSet[i], det: det, full: full,
                              lo: lo, hi: lo + bw, bw: bw, zero: zero, att: 0, attU: 0, both: false, pri: pri, hidden: false, lift: 0 })
             }
             // disputa de espaco (so as que ficam na faixa principal; as afastadas pelo painel ja tem caminho proprio)
@@ -324,25 +329,30 @@ Singleton {
             const ul = main.map(it => ({ it: it, a: rev ? L - it.hi : it.lo, b: rev ? L - it.lo : it.hi }))
             ul.sort((x, y) => x.a - y.a)
             const P = (u, v) => pt(s, u, v, W, H)
-            const arc = (rad, u, v, sweep) => rad > 0.01 ? "A" + rad + " " + rad + " 0 0 " + sweep + " " + P(u, v) + " " : "L" + P(u, v) + " "
+            // cantos de curvatura continua (como os da Apple): uma cubica com as alcas puxadas para o vertice entra suave na reta,
+            // sem o "degrau" de curvatura do arco de circulo. su: chegando pelo eixo u (vertice em (u, va)); sv: pelo eixo v (vertice em (ua, v))
+            const K = 0.64
+            const cub = (rad, ua, va, cu, cv, u, v) => rad > 0.01 ? "C" + P(ua + (cu - ua) * K, va + (cv - va) * K) + " " + P(u + (cu - u) * K, v + (cv - v) * K) + " " + P(u, v) + " " : "L" + P(u, v) + " "
+            const su = (rad, ua, va, u, v) => cub(rad, ua, va, u, va, u, v)
+            const sv = (rad, ua, va, u, v) => cub(rad, ua, va, ua, v, u, v)
             d += (k === 0 ? "M" : "L") + P(startU, vStart) + " "
             for (const e of ul) {
                 const f = e.it.fe, g = e.it.ge, t = e.it.te
                 if (e.it.attU >= 0 && !e.it.both) {   // ponta de baixo (u menor): curva da moldura + arredondamento do topo
-                    d += "L" + P(e.a - f, base) + " " + arc(f, e.a, base + f, 1)
-                    d += "L" + P(e.a, t - g) + " " + arc(g, e.a + g, t, 0)
+                    d += "L" + P(e.a - f, base) + " " + su(f, e.a - f, base, e.a, base + f)
+                    d += "L" + P(e.a, t - g) + " " + sv(g, e.a, t - g, e.a + g, t)
                 }
                 if (e.it.attU <= 0 && !e.it.both) {   // ponta de cima
-                    d += "L" + P(e.b - g, t) + " " + arc(g, e.b, t - g, 0)
-                    d += "L" + P(e.b, base + f) + " " + arc(f, e.b + f, base, 1)
+                    d += "L" + P(e.b - g, t) + " " + su(g, e.b - g, t, e.b, t - g)
+                    d += "L" + P(e.b, base + f) + " " + sv(f, e.b, base + f, e.b + f, base)
                 }
             }
             d += "L" + P(endU, vEnd) + " "
             for (const it of items.filter(x => x.sep && !x.det && x.te - base > 1.5)) {   // sem fiapos quando ja quase sumiu
                 const a = rev ? L - it.hi : it.lo, b = rev ? L - it.lo : it.hi
                 const f = it.fe, g = it.ge, t = it.te
-                extra += "M" + P(a - f, base) + " " + arc(f, a, base + f, 1) + "L" + P(a, t - g) + " " + arc(g, a + g, t, 0)
-                    + "L" + P(b - g, t) + " " + arc(g, b, t - g, 0) + "L" + P(b, base + f) + " " + arc(f, b + f, base, 1) + "Z "
+                extra += "M" + P(a - f, base) + " " + su(f, a - f, base, a, base + f) + "L" + P(a, t - g) + " " + sv(g, a, t - g, a + g, t)
+                    + "L" + P(b - g, t) + " " + su(g, b - g, t, b, t - g) + "L" + P(b, base + f) + " " + sv(f, b, base + f, b + f, base) + "Z "
             }
             // barras soltas: retangulos arredondados afastados da moldura (entram/saem deslizando pela borda)
             for (const it of S.dets) {
@@ -352,9 +362,9 @@ Singleton {
                 const v0 = v1 - th
                 const rr = Math.min(th / 2, bars[it.i].radius ?? 14)
                 if (v1 <= 0.5 || bars[it.i].noBg) continue
-                const rp = "M" + P(a + rr, v0) + " L" + P(b - rr, v0) + " " + arc(rr, b, v0 + rr, 1)
-                    + "L" + P(b, v1 - rr) + " " + arc(rr, b - rr, v1, 1) + "L" + P(a + rr, v1) + " " + arc(rr, a, v1 - rr, 1)
-                    + "L" + P(a, v0 + rr) + " " + arc(rr, a + rr, v0, 1) + "Z "
+                const rp = "M" + P(a + rr, v0) + " L" + P(b - rr, v0) + " " + su(rr, b - rr, v0, b, v0 + rr)
+                    + "L" + P(b, v1 - rr) + " " + sv(rr, b, v1 - rr, b - rr, v1) + "L" + P(a + rr, v1) + " " + su(rr, a + rr, v1, a, v1 - rr)
+                    + "L" + P(a, v0 + rr) + " " + sv(rr, a, v0 + rr, a + rr, v0) + "Z "
                 extra += rp
                 if (bars[it.i].border) detBorder += rp
                 if (bars[it.i].shadow) detShadow += rp

@@ -1,7 +1,7 @@
 // Launcher de aplicativos: painel de vidro no centro (ou no topo) com busca; apps ordenados por uso (favoritos primeiro).
 // Modos por prefixo (configuraveis): acoes, area de transferencia (com miniaturas), emoji, simbolos, conta, comando,
 // web, atalhos do Hyprland, so apps. Sem prefixo tambem acha opcoes do shell (indice da janela de configuracoes).
-// Abra/feche com:  qs -c mine ipc call launcher toggle     (Super + Space no Hyprland)
+// Abra/feche com:  qs -c mine ipc call launcher toggle     (Super + Tab no Hyprland)
 // Setas / Ctrl+N / Ctrl+P escolhem, Enter abre, Esc fecha. Configuracoes: pagina "Launcher".
 import Quickshell
 import Quickshell.Io
@@ -47,7 +47,7 @@ Scope {
     readonly property int rows: Math.max(3, Settings.launcherRows)
     readonly property real rowH: Math.max(40, Settings.launcherIcon + 20)
     readonly property real shown: Math.min(list.length, rows)
-    readonly property real contentTarget: 64 + (shown > 0 ? shown * rowH + 16 : 0)
+    readonly property real contentTarget: 64 + (shown > 0 ? shown * rowH + 16 : (query.trim() ? 66 : 0))
     property real contentH: contentTarget
     Behavior on contentH { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     onContentHChanged: BarState.launcherDepth = contentH
@@ -456,7 +456,7 @@ Scope {
                         radius: win.docked ? 0 : Settings.launcherRadius
                         color: win.docked ? "transparent" : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, Settings.glass ? Math.min(1, Settings.glassOpacityEff / 100 + 0.08) : 1)
                         border.width: win.docked ? 0 : 1; border.color: Theme.border
-                                                clip: true
+                        clip: true
                         MouseArea { anchors.fill: parent }
 
                         // ---- campo de busca ----
@@ -488,7 +488,15 @@ Scope {
                                     function onSearchFor(q) { if (root.alive) { input.text = q; root.pending = "" } }
                                 }
                                 onTextChanged: { root.query = text; view.currentIndex = 0 }
-                                UiText { visible: input.text === ""; anchors.verticalCenter: parent.verticalCenter; text: chips.hint !== "" ? chips.hint : "Buscar…"; color: Theme.muted; font.pixelSize: 16 }
+                                UiText {
+                                    visible: input.text === ""
+                                    anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                                    width: chips.visible ? Math.max(0, chips.x - 10) : parent.width
+                                    text: chips.hint || "Buscar apps e ações…"
+                                    elide: Text.ElideRight
+                                    color: Theme.muted
+                                    font.pixelSize: 16
+                                }
                                 // dicas dos prefixos (some ao digitar)
                                 Row {
                                     id: chips
@@ -496,7 +504,7 @@ Scope {
                                     readonly property var examples: ({ "conta": "2+2", "comando": "ls -la", "web": "arch linux", "emoji": "coração", "símbolos": "seta", "traduzir": "olá", "ações": "bloquear", "atalhos": "copiar", "só apps": "fire" })
                                     // sem espaco para os nomes: so o caractere (o nome aparece ao passar o mouse)
                                     readonly property bool compact: parent.width < 820
-                                    visible: input.text === "" && parent.width > 420
+                                    visible: input.text === "" && width + 120 <= parent.width
                                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                                     spacing: 4
                                     Repeater {
@@ -505,7 +513,7 @@ Scope {
                                             required property var modelData
                                             height: 22; width: pt.implicitWidth + 12; radius: 6
                                             color: pm.containsMouse ? Theme.cardHi : Theme.track
-                                            UiText { id: pt; anchors.centerIn: parent; text: chips.compact && !pm.containsMouse ? modelData[0] : modelData[0] + " " + modelData[1]; color: Theme.muted; font.pixelSize: 11 }
+                                            UiText { id: pt; anchors.centerIn: parent; text: chips.compact ? modelData[0] : modelData[0] + " " + modelData[1]; color: Theme.muted; font.pixelSize: 11 }
                                             MouseArea {
                                                 id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { input.text = modelData[0]; input.forceActiveFocus() }
                                                 onContainsMouseChanged: { const h = modelData[0] + "  " + modelData[1] + (chips.examples[modelData[1]] ? "  ·  " + modelData[0] + chips.examples[modelData[1]] : ""); if (containsMouse) chips.hint = h; else if (chips.hint === h) chips.hint = "" }
@@ -566,6 +574,14 @@ Scope {
                                 height: root.rowH
                                 radius: Math.max(8, Settings.launcherRadius - 8)
                                 color: cur ? Theme.cardHi : "transparent"
+                                Rectangle {
+                                    visible: row.cur
+                                    anchors { left: parent.left; leftMargin: 5; verticalCenter: parent.verticalCenter }
+                                    width: 3
+                                    height: Math.min(22, row.height / 2)
+                                    radius: 2
+                                    color: Theme.accent
+                                }
                                 Item {
                                     id: ico
                                     anchors { left: parent.left; leftMargin: 18; verticalCenter: parent.verticalCenter }
@@ -632,11 +648,27 @@ Scope {
                             }
                         }
 
-                        UiText {
-                            visible: root.list.length === 0 && input.text !== ""
-                            anchors { horizontalCenter: parent.horizontalCenter; top: bar.bottom; topMargin: 6 }
-                            text: "Nada encontrado para “" + input.text.trim() + "”. Tente outro nome ou use / para ações."; color: Theme.muted; font.pixelSize: 13
-                            width: parent.width - 32; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+                        Column {
+                            visible: root.list.length === 0 && root.query.trim() !== ""
+                            anchors { left: parent.left; right: parent.right; top: bar.bottom; margins: 12; topMargin: 4 }
+                            spacing: 4
+                            UiText {
+                                width: parent.width
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "Nenhum resultado"
+                                color: Theme.text
+                                font.pixelSize: 15
+                                font.weight: Font.DemiBold
+                            }
+                            UiText {
+                                width: parent.width
+                                horizontalAlignment: Text.AlignHCenter
+                                text: root.pfx.actions ? "Tente outro termo ou digite " + root.pfx.actions + " para ver as ações." : "Tente outro termo."
+                                textFormat: Text.PlainText
+                                wrapMode: Text.WordWrap
+                                color: Theme.muted
+                                font.pixelSize: 13
+                            }
                         }
                     }
                 }

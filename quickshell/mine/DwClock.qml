@@ -33,7 +33,7 @@ Item {
         return a === "left" ? Text.AlignLeft : a === "right" ? Text.AlignRight : Text.AlignHCenter }
     readonly property string quote: o("quote")
     readonly property real quoteH: quote !== "" ? Math.min(34, height * 0.18) : 0
-    SystemClock { id: clk; enabled: w.visible; precision: w.secs || w.style === "analog" ? SystemClock.Seconds : SystemClock.Minutes }
+    SystemClock { id: clk; enabled: w.visible; precision: (w.style === "analog" && w.secs) || (w.style === "digital" && dig.showSecs) ? SystemClock.Seconds : SystemClock.Minutes }
     readonly property var loc: Qt.locale("pt_BR")
     function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1) }
     readonly property string hh: { const h = clk.date.getHours(); return h12 ? String((h + 11) % 12 + 1) : String(h).padStart(2, "0") }
