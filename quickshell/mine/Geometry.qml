@@ -322,7 +322,7 @@ Singleton {
             const sbox = (lo, hi, va, vb) => s === "top" ? [lo, va, hi, vb] : s === "bottom" ? [lo, H - vb, hi, H - va] : s === "left" ? [va, lo, vb, hi] : [W - vb, lo, W - va, hi]
             // amt: quanto o bloco estica por px/s no elastico do FrameSdf (grande deforma pouco: "material mais grosso")
             const amtOf = i => bars[i].picker ? 1.4e-5 : bars[i].notif ? 3e-5 : i === oIdx ? 6e-5 : 2e-5
-            const blk = (it, va, vb, g, k, det) => ({ b: sbox(it.lo, it.hi, va, vb), g: g, k: k, s: s, lo: it.lo, hi: it.hi, va: va, vb: vb, det: det, id: it.i + (it.sep ? "s" : "") + (det ? "d" : ""), amt: amtOf(it.i) })
+            const blk = (it, va, vb, g, k, det) => ({ b: sbox(it.lo, it.hi, va, vb), g: g, k: k, s: s, lo: it.lo, hi: it.hi, va: va, vb: vb, det: det, id: it.i + (it.sep ? "s" : "") + (det ? "d" : ""), amt: amtOf(it.i), panel: !!bars[it.i].picker })
             for (const it of main) if (it.te - base > 0.5) sdf.push(blk(it, -60, it.te, it.ge, (it.att ? Math.max(r, it.fe) : it.fe) * 1.76, false))
             for (const it of items) if (it.sep && !it.det && it.te - base > 1.5) sdf.push(blk(it, -60, it.te, it.ge, it.fe * 1.76, false))
             for (const it of S.dets) {

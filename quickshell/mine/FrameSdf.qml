@@ -15,6 +15,7 @@ ShaderEffect {
     readonly property var bl: geo && geo.sdf ? geo.sdf.blocks : []
     readonly property bool fits: bl.length <= 8
     readonly property real elastic: Settings.frameElastic / 100
+    property bool publish: false   // so a moldura da tela principal conta ao BarState quanto o painel esticou
 
     // ---- fisica da deformacao (por bloco, pela chave id) ----
     // a velocidade sai de cada mudanca da geometria (no mesmo instante, sem atrasar um quadro); o relogio (FrameAnimation)
@@ -42,7 +43,7 @@ ShaderEffect {
         onTriggered: {
             const now = Date.now()
             if (now - fx.lastChange > 40) for (const k in fx.phys) fx.phys[k].tg = 1   // parou de andar: a mola volta ao normal
-            if (fx.integrate(now) && now - fx.lastChange > 40) { fx.moving = false; fx.dbl = fx.bl }
+            if (fx.integrate(now) && now - fx.lastChange > 40) { fx.moving = false; fx.dbl = fx.bl; if (fx.publish) BarState.panelStretch = 0 }
         }
     }
     function boxOf(b, sn, st) {
@@ -55,7 +56,7 @@ ShaderEffect {
     // integra a mola de cada bloco ate agora e monta as caixas; devolve true se tudo ja esta parado
     function integrate(now) {
         const out = [], p = phys
-        let rest = true
+        let rest = true, ps = 0
         for (const b of bl) {
             const s = p[b.id]
             if (!s) { out.push(b); continue }
@@ -65,9 +66,11 @@ ShaderEffect {
             s.x += s.v * dt
             if (Math.abs(s.x - 1) > 0.001 || Math.abs(s.v) > 0.02 || s.tg > 1.001) rest = false
             const sn = Math.max(1, s.x), st = 1 + (sn - 1) * 0.5
+            if (b.panel) ps = Math.max(ps, sn - 1)
             out.push(sn > 1.0005 ? { b: boxOf(b, sn, st), g: b.g, k: b.k } : b)
         }
         dbl = out
+        if (publish && Math.abs(BarState.panelStretch - ps) > 0.0004) BarState.panelStretch = ps
         return rest
     }
 

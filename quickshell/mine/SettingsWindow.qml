@@ -263,7 +263,8 @@ Scope {
 
         // contorno desenhado por cima de tudo (senao a barra lateral cobre a borda)
         // borda de vidro por cima de tudo (a mesma luz da moldura); na janela do Hyprland segue o arredondamento dele
-        GlassRim { anchors.fill: parent; z: 100; radius: root.windowed ? (Settings.hyprCfg["decoration:rounding"] ?? 8) : 22; strength: Settings.glassRim / 100 * (root.windowed ? 0.6 : 1) }
+        // (na janela do Hyprland nao: o canto e recortado por ele e o fio nunca casa com a curva = serrilhado; a borda dele contorna)
+        GlassRim { anchors.fill: parent; z: 100; visible: !root.windowed && strength > 0.01; radius: 22 }
 
         // ---- barra lateral: icone + nome; em janela estreita recolhe para so os icones (o botao do topo abre por cima) ----
         readonly property bool narrow: width < 1000
