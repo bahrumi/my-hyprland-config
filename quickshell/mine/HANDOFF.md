@@ -54,6 +54,7 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 - [ ] **Combinações que quebram:** testar as de barras e moldura (por exemplo barra solta + sem fundo + dividida em abas) e travar as quebradas.
 - [ ] **Alt+Tab:** o usuário precisa testar com teclas reais.
 - [ ] **Elástico:** o usuário compara com o Caelestia. Ajustar se ainda não estiver bom.
+- [ ] **Memória (proposto, aguarda o usuário):** são 20 janelas, cada uma com contexto GL próprio no NVIDIA, e há Mesa/LLVM carregado (~100 MB) sem uso aparente. Medições em `LEARNINGS.md`, "Para onde vai a memória". A reescrita em C++ foi avaliada e descartada: o JS do QML ocupa só ~20 MB.
 
 ## Problemas conhecidos
 
