@@ -97,8 +97,10 @@ Singleton {
     // preenchimento de controles (botao, segmentos, opcoes): a cor do texto bem translucida, funciona sobre qualquer superficie.
     // O sistema separa por tom, nao por linha: borda so para foco, destaque e erro (end4, caelestia, DankMaterialShell, Apple)
     readonly property color fill: Qt.rgba(text.r, text.g, text.b, 0.07)
-    // luz da borda de vidro (moldura e janelas flutuantes): branco tingido pela cor de destaque do tema (segue o wallpaper)
-    readonly property color rimLight: Qt.tint(Qt.rgba(1, 1, 1, 0.92), Qt.rgba(accent.r, accent.g, accent.b, 0.5))
+    // luz da borda de vidro (moldura e janelas flutuantes): a propria cor de destaque, clara e saturada (segue o wallpaper).
+    // Branco tingido lia cinza sobre o vidro escuro; destaque sem saturacao (tema cinza) fica num branco frio
+    readonly property color rimLight: accent.hslSaturation < 0.08 ? Qt.rgba(0.9, 0.92, 0.96, 1)
+        : Qt.hsla(accent.hslHue, 1, 0.84, 1)
     readonly property color fillHi: Qt.rgba(text.r, text.g, text.b, 0.12)
     // destaque translucido (fundo de item selecionado)
     function tint(a: real): color { return Qt.rgba(accent.r, accent.g, accent.b, a) }

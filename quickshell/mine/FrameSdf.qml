@@ -41,13 +41,17 @@ ShaderEffect {
         for (const b of bl) {
             let s = phys[b.id]
             if (!s || s.side !== b.s) {
-                current[b.id] = { side: b.s, d: b.vb, t: now, ti: now, x: 1, v: 0, tg: 1 }
+                current[b.id] = { side: b.s, d: b.vb, t: now, ti: now, x: 1, v: 0, tg: 1, vf: 0 }
                 continue
             }
             current[b.id] = s
-            const dt = Math.max(0.008, (now - s.t) / 1000)
-            const vel = (b.vb - s.d) / dt   // so estica crescendo: ao recolher o vidro alongado ficava alem do conteudo (feio)
-            s.tg = vel > 0 ? 1 + Math.min(vel * b.amt * elastic, 0.25) : 1
+            // velocidade em janelas de pelo menos 12 ms e suavizada: os quadros chegam irregulares (27 ms e depois 4 ms no comeco da
+            // abertura) e a medida crua pulava 865 -> 2176 -> 855 px/s, virando tranco no vidro e no conteudo que segue a ponta
+            const dt = (now - s.t) / 1000
+            if (dt < 0.012) continue
+            const vel = (b.vb - s.d) / dt
+            s.vf += (vel - s.vf) * 0.5
+            s.tg = s.vf > 0 ? 1 + Math.min(s.vf * b.amt * elastic, 0.25) : 1   // so estica crescendo: ao recolher o vidro alongado ficava alem do conteudo (feio)
             s.d = b.vb; s.t = now
         }
         phys = current
@@ -58,7 +62,7 @@ ShaderEffect {
         running: fx.visible && fx.moving
         onTriggered: {
             const now = Date.now()
-            if (now - fx.lastChange > 40) for (const k in fx.phys) fx.phys[k].tg = 1   // parou de andar: a mola volta ao normal
+            if (now - fx.lastChange > 40) for (const k in fx.phys) { fx.phys[k].tg = 1; fx.phys[k].vf = 0 }   // parou de andar: a mola volta ao normal
             if (fx.integrate(now)) fx.moving = false
         }
     }
@@ -83,7 +87,7 @@ ShaderEffect {
             if (Math.abs(s.x - 1) > 0.001 || Math.abs(s.v) > 0.02 || s.tg > 1.001) rest = false
             // gelatina (como o caelestia): acima de 1 o vidro alonga; quando a mola volta abaixo de 1, em vez de encolher (o
             // conteudo vazaria) ele alarga. Alterna alongar/alargar ate assentar, sem nunca ficar menor que o conteudo
-            const sn = Math.max(1, s.x), st = s.x >= 1 ? 1 + (s.x - 1) * 0.25 : 1 + (1 - s.x) * 1.4
+            const sn = Math.max(1, s.x), st = s.x >= 1 ? 1 + (s.x - 1) * 0.25 : 1 + (1 - s.x) * 0.8
             if (b.panel) ps = Math.max(ps, b.vb * (sn - 1))
             if (sn > 1.0005 || st > 1.0005) {
                 if (!out) out = bl.slice()

@@ -61,11 +61,16 @@ Singleton {
 
     // progresso do seletor de wallpaper (0..1), animado com a mesma curva/duracao das barras
     // paineis acoplados (seletor de wallpaper, launcher e Inicio) nao dividem a moldura: um espera o outro terminar de recolher (sem corte seco)
+    // o painel so comeca a animar depois do primeiro quadro com a janela ja do tamanho da tela (a janela fechada e 1x1): o quadro do
+    // redimensionamento atrasava ~25 ms bem no comeco, onde o movimento e mais rapido, e virava tranco. A janela abre o portao
+    property bool pickerGate: false
+    property bool homeGate: false
+    property bool leftGate: false
     readonly property bool pickerDockedAll: Settings.wpPickerDocked
     readonly property bool launcherDockedAll: Settings.launcherDocked
     readonly property bool homeDockedAll: Settings.homeDocked
     readonly property bool leftDockedAll: Settings.leftDocked
-    property real pickerRaw: Settings.wpPickerOpen && !(pickerDockedAll && ((launcherDockedAll && launcherProg > 0.02) || (homeDockedAll && homeProg > 0.02) || (leftDockedAll && leftProg > 0.02))) ? 1 : 0
+    property real pickerRaw: Settings.wpPickerOpen && pickerGate && !(pickerDockedAll && ((launcherDockedAll && launcherProg > 0.02) || (homeDockedAll && homeProg > 0.02) || (leftDockedAll && leftProg > 0.02))) ? 1 : 0
     Behavior on pickerRaw { id: b_pickerProg; MotionAnim { use: "picker"; out: b_pickerProg.targetValue < 0.5 } }
     readonly property real pickerProg: pickerRaw
     // progresso do launcher (0..1) e profundidade do conteudo dele (o Launcher.qml atualiza; a moldura acopla)
@@ -77,7 +82,7 @@ Singleton {
     readonly property real homeW: 700
     // altura: a aba Inicio cabe inteira (cada slider de volume/microfone ligado soma ~40)
     readonly property real homeH: 580 + (Settings.homeSliderVol ? 56 : 0) + (Settings.homeSliderMic ? 40 : 0)
-    property real homeRaw: Settings.homeOpen && !(homeDockedAll && ((pickerDockedAll && pickerProg > 0.02) || (launcherDockedAll && launcherProg > 0.02) || (leftDockedAll && leftProg > 0.02))) ? 1 : 0
+    property real homeRaw: Settings.homeOpen && homeGate && !(homeDockedAll && ((pickerDockedAll && pickerProg > 0.02) || (launcherDockedAll && launcherProg > 0.02) || (leftDockedAll && leftProg > 0.02))) ? 1 : 0
     Behavior on homeRaw { id: b_homeProg; MotionAnim { use: "home"; out: b_homeProg.targetValue < 0.5 } }
     readonly property real homeProg: homeRaw
     // barra lateral esquerda (IA, tradutor): acoplada na borda esquerda, como o Inicio
@@ -86,7 +91,7 @@ Singleton {
     property real panelTip: 0   // quanto a ponta do vidro do painel acoplado passou do lugar agora, em px (FrameSdf): o conteudo vai junto
     Behavior on leftW { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
     readonly property real leftH: 680
-    property real leftRaw: Settings.leftOpen && !(leftDockedAll && ((pickerDockedAll && pickerProg > 0.02) || (launcherDockedAll && launcherProg > 0.02) || (homeDockedAll && homeProg > 0.02))) ? 1 : 0
+    property real leftRaw: Settings.leftOpen && leftGate && !(leftDockedAll && ((pickerDockedAll && pickerProg > 0.02) || (launcherDockedAll && launcherProg > 0.02) || (homeDockedAll && homeProg > 0.02))) ? 1 : 0
     Behavior on leftRaw { id: b_leftProg; MotionAnim { use: "home"; out: b_leftProg.targetValue < 0.5 } }
     readonly property real leftProg: leftRaw
     // notificacoes: quantidade de cartoes (a moldura cresce ate o bloco), progresso e comprimento do bloco ao longo da borda (animados)

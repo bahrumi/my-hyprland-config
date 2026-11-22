@@ -42,6 +42,14 @@ O usuário alterna entre agentes neste projeto. Para todos ficarem a par, **siga
   - o menu de energia é a grade de blocos com avatar;
   - o seletor de wallpaper surge de baixo com uma lista navegável (o visual pode mudar);
   - a interface é espaçosa (use rolagem em vez de encolher).
+- **Animação de painel sem tremor:** o painel tem que se mover como uma peça só, suave do começo ao fim. Antes de dar uma animação por pronta, confira:
+  - **uma fonte de movimento por vez:** molas que passam do ponto não podem se somar (painel + vidro elástico + cards);
+  - **velocidades estáveis:** meça em janelas de 12 ms ou mais e suavize. Os quadros chegam irregulares, e a medida crua pula;
+  - **mesmo instante:** o vidro e o conteúdo ficam em janelas diferentes, então os dois têm que vir do mesmo estado;
+  - **nada começa no quadro que redimensiona ou cria a janela:** use o "portão" (BarState.*Gate);
+  - **registre os valores quadro a quadro** (console.log com Date.now()) e procure saltos.
+
+  O usuário considera esse tremor muito feio. Checklist completo em `RULES.md`, "Animação de painel".
 - **Pesquisa antes de decidir:** compare 2 a 4 referências abertas reconhecidas antes de decidir o design: caelestia-dots/shell, end4 (cópia local em `~/.cache/quickshell-mine/parity/end4`), DankMaterialShell, Noctalia, Apple HIG e skills de design.
 
 ## Espelho e commits

@@ -25,6 +25,9 @@ start() {
     # o shell e o servidor de notificacoes: daemons de notificacao ativados pelo D-Bus seguram o nome antes dele
     for s in dunst mako swaync; do systemctl --user stop "$s" 2>/dev/null; done
     pkill -x dunst 2>/dev/null; pkill -x mako 2>/dev/null; pkill -x swaync 2>/dev/null
+    # so o driver EGL da NVIDIA: sem isso o glvnd carrega tambem o do Mesa (libgallium + libLLVM, ~100 MB) sem usar
+    local egl=/usr/share/glvnd/egl_vendor.d/10_nvidia.json
+    if [ -f "$egl" ] && [ -e /dev/nvidiactl ]; then export __EGL_VENDOR_LIBRARY_FILENAMES="$egl"; fi
     setsid -f qs -c "$CFG" >"$STATE/shell.log" 2>&1
     for _ in $(seq 1 25); do up && return 0; sleep 0.2; done
     return 1

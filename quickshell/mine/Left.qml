@@ -58,6 +58,15 @@ Scope {
             property bool big: false
             Connections { target: root; function onAliveChanged() { if (root.alive) { shrinkT.stop(); win.big = true } else shrinkT.restart() } }
             Timer { id: shrinkT; interval: 1500; onTriggered: win.big = false }
+            // portao do BarState: o painel so anima depois do primeiro quadro com a janela ja grande (o quadro do redimensionamento
+            // atrasava bem no comeco, onde o movimento e mais rapido); fecha quando ela volta a 1x1
+            onBigChanged: if (!big) BarState.leftGate = false
+            Connections {
+                target: win.contentItem.Window.window
+                enabled: win.big && !BarState.leftGate
+                function onFrameSwapped() { if (win.contentItem.width > 1) BarState.leftGate = true }
+            }
+            Timer { running: win.big && !BarState.leftGate; interval: 150; onTriggered: BarState.leftGate = true }   // garantia
             anchors { left: true; top: true; right: win.big; bottom: win.big }
             implicitWidth: 1; implicitHeight: 1
             color: "transparent"

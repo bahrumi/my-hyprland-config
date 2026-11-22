@@ -111,21 +111,11 @@ Item {
                         active: w.o("badge") === "ring"
                         anchors.centerIn: parent
                         width: parent.width + 8; height: width
-                        sourceComponent: Canvas {
-                            readonly property int pct: Math.round(tile.modelData.v * 100)
-                            readonly property color ink: tile.modelData.hot ? Theme.role("error") : tile.modelData.ink
-                            onPctChanged: requestPaint()
-                            onInkChanged: requestPaint()
-                            onWidthChanged: requestPaint()
-                            onPaint: {
-                                const c = getContext("2d"); c.reset()
-                                const r = width / 2 - 2
-                                c.lineWidth = 2.5; c.lineCap = "round"
-                                c.strokeStyle = Qt.rgba(ink.r, ink.g, ink.b, 0.22)
-                                c.beginPath(); c.arc(width / 2, height / 2, r, 0, Math.PI * 2); c.stroke()
-                                c.strokeStyle = ink
-                                c.beginPath(); c.arc(width / 2, height / 2, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.01, Math.min(1, pct / 100))); c.stroke()
-                            }
+                        sourceComponent: ArcRing {
+                            readonly property color c: tile.modelData.hot ? Theme.role("error") : tile.modelData.ink
+                            value: Math.max(0.01, Math.min(1, Math.round(tile.modelData.v * 100) / 100))   // muda so no numero inteiro
+                            thick: 2.5
+                            track: Qt.rgba(c.r, c.g, c.b, 0.22); ink: c
                         }
                     }
                 }
@@ -169,20 +159,12 @@ Item {
                 required property int index
                 readonly property var modelData: w.shown[index] ?? ({})
                 width: parent.s; height: parent.s
-                Canvas {
+                ArcRing {
                     anchors.fill: parent
-                    readonly property var deps: [modelData.v, modelData.col, width, w.fg]
-                    onDepsChanged: if (visible) requestPaint()   // estilo escondido nao repinta (custava ~1 ms por Canvas a cada segundo)
-                    onVisibleChanged: if (visible) requestPaint()
-                    onPaint: {
-                        const c = getContext("2d"); c.reset()
-                        const th = Math.max(5, width * 0.08), r = width / 2 - th / 2 - 1
-                        c.lineWidth = th; c.lineCap = "round"
-                        c.strokeStyle = Qt.rgba(w.fg.r, w.fg.g, w.fg.b, 0.12)
-                        c.beginPath(); c.arc(width / 2, height / 2, r, Math.PI * 0.75, Math.PI * 2.25); c.stroke()
-                        c.strokeStyle = modelData.col
-                        c.beginPath(); c.arc(width / 2, height / 2, r, Math.PI * 0.75, Math.PI * 0.75 + Math.PI * 1.5 * Math.max(0, Math.min(1, modelData.v || 0))); c.stroke()
-                    }
+                    a0: Math.PI * 0.75; span: Math.PI * 1.5
+                    value: Math.round(Math.max(0, Math.min(1, modelData.v || 0)) * 200) / 200
+                    thick: Math.max(5, width * 0.08)
+                    track: Qt.rgba(w.fg.r, w.fg.g, w.fg.b, 0.12); ink: modelData.col ?? w.ac
                 }
                 Column {
                     anchors.centerIn: parent

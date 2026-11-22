@@ -56,6 +56,15 @@ Scope {
             readonly property bool wantBig: root.alive || root.warm
             onWantBigChanged: if (wantBig) { shrinkT.stop(); big = true } else shrinkT.restart()
             Timer { id: shrinkT; interval: 1500; onTriggered: win.big = false }
+            // portao do BarState: o painel so anima depois do primeiro quadro com a janela ja grande (o quadro do redimensionamento
+            // atrasava bem no comeco, onde o movimento e mais rapido); fecha quando ela volta a 1x1
+            onBigChanged: if (!big) BarState.pickerGate = false
+            Connections {
+                target: win.contentItem.Window.window
+                enabled: win.big && !BarState.pickerGate
+                function onFrameSwapped() { if (win.contentItem.width > 1) BarState.pickerGate = true }
+            }
+            Timer { running: win.big && !BarState.pickerGate; interval: 150; onTriggered: BarState.pickerGate = true }   // garantia
             anchors { left: true; top: true; right: win.big; bottom: win.big }
             implicitWidth: 1; implicitHeight: 1
             // tamanho da tela (nao da janela): a janela fechada e 1x1 e so cresce um instante depois de abrir
@@ -323,30 +332,29 @@ Scope {
                         readonly property bool applied: !isWh && !isDir && modelData.path === Wallpaper.current
                         width: win.vert ? list.width : win.cellLen
                         height: win.vert ? win.cellLen : list.height
-                        // entrada: sobem da moldura em cascata a partir do central, com um quique visivel mas uma passada so (~18 %)
-                        // (o OutElastic de 64 px ficou bruto; 8 % ninguem via). 40 ms por vizinho, no maximo 160 ms. O atraso e
-                        // guardado na abertura e a animacao so desloca/escala o cartao pronto: trocar a selecao no meio nao interrompe
+                        // entrada: os cartoes aparecem em cascata (do centro para fora, 25 ms por vizinho), so um esmaecer com uma subida
+                        // curta e sem passar do ponto. Quem leva o movimento e o painel (uma fonte so): o pulo com mola dos cartoes somava
+                        // outra oscilacao a do vidro e tremia (RULES.md, "Animacao de painel"). O atraso e guardado na abertura
                         readonly property int dist: { const n = list.count, d = Math.abs(index - list.currentIndex); return Math.min(4, Math.min(d, n - d)) }
                         property real rise: 1
                         property int riseDelay: 0
-                        Connections { target: root; function onAliveChanged() { if (root.alive && !win.gridMode) { card.riseDelay = card.dist * 40; card.rise = 0; riseA.restart() } } }
+                        Connections { target: root; function onAliveChanged() { if (root.alive && !win.gridMode) { card.riseDelay = card.dist * 25; card.rise = 0; riseA.restart() } } }
                         SequentialAnimation {
                             id: riseA
                             PauseAnimation { duration: card.riseDelay }
-                            NumberAnimation { target: card; property: "rise"; to: 1; duration: 600; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.3, 1.7, 0.5, 0.95, 1, 1] }
+                            NumberAnimation { target: card; property: "rise"; to: 1; duration: 340; easing.type: Easing.OutQuart }
                         }
-                        opacity: Math.max(0, Math.min(1, rise * 2.2))
+                        opacity: rise
                         Item {
                             id: tile
                             anchors.centerIn: parent
                             width: height * 16 / 9; height: list.thumbHeight
                             transform: [
                                 Translate {
-                                    readonly property real o: (1 - card.rise) * 34
+                                    readonly property real o: (1 - card.rise) * 10
                                     x: win.side === "left" ? -o : win.side === "right" ? o : 0
                                     y: win.side === "bottom" ? o : win.side === "top" ? -o : 0
-                                },
-                                Scale { origin.x: tile.width / 2; origin.y: tile.height / 2; xScale: 0.96 + 0.04 * card.rise; yScale: xScale }
+                                }
                             ]
                             scale: card.cur ? 1 : (cm.containsMouse ? 0.99 : 0.975)
                             Behavior on scale { enabled: win.detailMs >= 50; ScaleAnimator { duration: win.detailMs; easing.type: Easing.OutCubic } }

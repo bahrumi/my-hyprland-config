@@ -340,28 +340,35 @@ Item {
         Chip { visible: pv.mic.length > 0; icon: "mic"; tint: Theme.danger; text: ""}
         Chip { visible: pv.screen.length > 0; icon: "monitor"; tint: Theme.danger; text: ""}
     } }
-    // mini visualizador (cava): esmaece quando nada esta tocando (opcao dimIdle, padrao ligada)
+    // mini visualizador (cava): esmaece quando nada esta tocando (opcao dimIdle, padrao ligada).
+    // Alturas em passos de 1 px: um quadro do cava que nao muda nenhum pixel nem chega a GPU (a barra nao redesenha nem o Hyprland
+    // recompoe). So na tela principal, a nao ser que Settings.visAllScreens: cada tela a mais dobrava o custo (shell e Hyprland)
     Component { id: visC; Item {
-        Component.onCompleted: Cava.use(); Component.onDestruction: Cava.release()
-        readonly property int n: root.opts.bars ?? 10
+        id: vis
+        readonly property var scr: QsWindow.window ? QsWindow.window.screen : null   // tela da barra (o Window do Qt vem sem tela na camada)
+        readonly property bool here: Settings.visAllScreens || !scr || scr.name === Quickshell.screens[0].name
+        readonly property int n: Math.min(32, root.opts.bars ?? 10)
         readonly property bool playing: Mpris.players.values.some(p => p.isPlaying)
-        implicitWidth: root.vertical ? 18 : n * 4
-        implicitHeight: root.vertical ? n * 4 : 18
-        visible: Cava.available
-        opacity: root.opts.dimIdle === false || playing ? 1 : 0.3
-        Behavior on opacity { NumberAnimation { duration: 400 } }
-        Repeater {
-            model: parent.n
-            delegate: Rectangle {
-                required property int index
-                readonly property real v: Cava.values.length ? Cava.values[Math.floor(index * Cava.values.length / parent.n)] : 0
-                readonly property real len: 2 + v * 16
-                x: root.vertical ? (18 - len) / 2 : index * 4
-                y: root.vertical ? index * 4 : (18 - len) / 2
-                width: root.vertical ? len : 2.5; height: root.vertical ? 2.5 : len; radius: 1.25
-                color: root.ac
+        property var lv: []
+        property string key: ""
+        Connections {
+            target: vis.here ? Cava : null
+            function onValuesChanged() {
+                const v = Cava.values, out = []
+                for (let i = 0; i < vis.n; ++i) out.push(v.length ? Math.round(v[Math.floor(i * v.length / vis.n)] * 16) : 0)
+                const k = out.join()
+                if (k !== vis.key) { vis.key = k; vis.lv = out }
             }
         }
+        onHereChanged: if (here) Cava.use(); else Cava.release()
+        Component.onCompleted: if (here) Cava.use()
+        Component.onDestruction: if (here) Cava.release()
+        implicitWidth: root.vertical ? 18 : n * 4
+        implicitHeight: root.vertical ? n * 4 : 18
+        visible: Cava.available && here
+        opacity: root.opts.dimIdle === false || playing ? 1 : 0.3
+        Behavior on opacity { NumberAnimation { duration: 400 } }
+        SpectrumBars { anchors.fill: parent; levels: vis.lv; count: vis.n; vertical: root.vertical; ink: root.ac }
     } }
     // uso da IA (Claude Code, lido dos arquivos locais): % da janela de 5 h; vermelho acima de 90 %. Clique le de novo
     Component { id: aiC; Chip {

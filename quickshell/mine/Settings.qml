@@ -76,6 +76,7 @@ Singleton {
     property alias shellIgnoreAlpha: adapter.shellIgnoreAlpha   // % de opacidade abaixo da qual nao desfoca
     property alias shellGrain: adapter.shellGrain       // grao proprio da moldura (%)
     property alias glassRim: adapter.glassRim           // brilho de vidro nas bordas (moldura e janelas flutuantes), 0-100
+    property alias visAllScreens: adapter.visAllScreens   // visualizador da barra tambem nas telas extras (cada tela dobra o custo)
     property alias frameElastic: adapter.frameElastic   // quanto a moldura estica quando um painel anda, 0-100
     property alias frameSdf: adapter.frameSdf           // moldura desenhada na GPU (campos de distancia); false = desenho antigo (Shape)
     // ---- animacao de mostrar/esconder as barras (curva de bezier cubica: x1,y1,x2,y2 em centesimos) ----
@@ -850,6 +851,7 @@ Singleton {
             property int shellGrain: 0
             property bool frameSdf: true
             property int glassRim: 55
+            property bool visAllScreens: false
             property int frameElastic: 60
             property int animDuration: 260
             property int animX1: 5

@@ -66,6 +66,25 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 
 ## Registro (mais recente primeiro)
 
+### 2026-11-22 (tarde), Claude Code (Opus) — commit "Vidro com luz direcional, painéis sem tremor…"
+- **Memória:** o `mine-shell` força o EGL só da NVIDIA (`__EGL_VENDOR_LIBRARY_FILENAMES`). Sem isso, o Mesa e o LLVM eram carregados à toa: ~118 MB a menos de bibliotecas, e as duas telas desenham normal. O loop "basic" do Qt foi testado e descartado: economiza ~170 MB e ~3,5% de CPU parado, mas a transição de wallpaper passa a ter quadros de 70 ms.
+- **Vidro:**
+  - O fio de luz agora tem a cor de destaque, clara (L 0,84) e saturada (antes era branco tingido, que lia cinza).
+  - O fio tem ~1 px e fica colado na beirada.
+  - A luz vem de cima e um pouco da esquerda (expoente 1,6, contorna as curvas), com um reflexo mais forte num trecho da tela.
+  - A difusão fica dentro do vidro e é curta. Por fora, só um halo de ~20 px quase todo aditivo.
+  - Recomendado e aplicado: opacidade 72, vibrancy 45, contraste 85.
+- **Risco a ~10 px dos painéis** (a causa real dos "fios ao lado do Início"): o corte por AABB fazia a derivada explodir. Agora |grad d| fica entre 0,5 e 2.
+- **Tremor do Início e do seletor:**
+  - A velocidade do vidro passou a ser medida em janelas de 12 ms ou mais, com EMA.
+  - O painel só anima depois do primeiro quadro com a janela já grande: `BarState.*Gate`.
+  - Gelatina lateral 0,8.
+  - Os cards do seletor perderam o pulo com mola: agora só esmaecem com uma subida de 10 px em cascata de 25 ms.
+  - Regra nova em `AGENTS.md` e `RULES.md`.
+- **Visualizador:** `SpectrumBars` na GPU, alturas em passos de 1 px (quadro igual é pulado), só na tela principal (`Settings.visAllScreens`). Com dados simulados: shell 17,5% → 11,6%, Hyprland 27% → 21%.
+- **Troca de tema:** a atribuição da paleta custa só 6–7 ms. O `HyprSync` agora manda ao Hyprland só o que mudou (antes reaplicava blur, animações, ajustes e monitores). Os medidores do `DwSystem` saíram do Canvas e foram para a GPU (`ArcRing` + `arc.frag`).
+- **Pendente:** juntar janelas (20 contextos GL), controle único de arredondamento, plugin C++ (o usuário autorizou programas C++ fora do Quickshell, como parte do pacote), seguir no design e conferir de novo as travadas da transição de wallpaper.
+
 ### 2026-11-23, Claude Code (Opus) — commits 444491f … 2ab28f2
 - **Seletor de wallpaper:** testei e commitei a reescrita que o Codex deixou sem commit (máscara única, legenda fora do card, botões com dica). Voltei com a entrada em cascata, agora suave e depois visível: 34 px, ~18% de ultrapassagem. A curva do painel passou de "Expressiva rápida" (67% de ultrapassagem, brusca) para "Mola".
 - **Transição em círculo:** a curva que sai já em movimento passou a valer também para circlepit e circleselect. O efeito do usuário é o circlepit, e a correção anterior só pegava o "circle".

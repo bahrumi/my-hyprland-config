@@ -39,7 +39,7 @@ float smin(float a, float b, float k) {
 
 float add(float d, vec2 px, vec4 b, vec4 p) {
     // longe da caixa (mais que a mistura): nao muda nada, pula a conta
-    vec2 c = (b.xy + b.zw) * 0.5, h = (b.zw - b.xy) * 0.5 + vec2(p.y + 2.0);
+    vec2 c = (b.xy + b.zw) * 0.5, h = (b.zw - b.xy) * 0.5 + vec2(p.y + 22.0);   // +22: a difusao da borda fica fora da caixa
     if (abs(px.x - c.x) > h.x || abs(px.y - c.y) > h.y) return d;
     return smin(d, sdBox(px, b, p.x), p.y);
 }
@@ -58,23 +58,40 @@ void main() {
     // gradiente no espaco do item (y para baixo): dividir pela derivada da posicao corrige o eixo y do framebuffer
     // (no OpenGL ele cresce para cima e a luz acendia as bordas erradas)
     vec2 g = vec2(dFdx(d) / dFdx(px.x), dFdy(d) / dFdy(px.y));
-    float gl = max(length(g), 0.0001);
+    // numa SDF |grad d| ~ 1. Onde a conta pula uma caixa (o corte por AABB em add) a distancia salta e a derivada explode:
+    // sem limite a cobertura virava 0.5 ali e desenhava um risco fino a alguns px dos paineis
+    float gn = max(length(g), 0.0001), gl = clamp(gn, 0.5, 2.0);
+    vec2 n = g / gn;                                       // aponta para fora da forma (para o buraco)
     float cov = clamp(0.5 - d / gl, 0.0, 1.0);
-    if (cov <= 0.0) { fragColor = vec4(0.0); return; }
+    // luz do vidro: vem de cima e um pouco da esquerda (as curvas viradas para ela brilham mais que a reta) e, ao longo da tela,
+    // e mais forte num trecho e cai nas pontas, como o reflexo de uma janela no vidro (um fio uniforme parecia neon)
+    // expoente baixo: a luz contorna as curvas e some aos poucos (com 3 ela apagava no meio da curva e a beirada escura aparecia)
+    float lit = pow(max(dot(n, vec2(-0.33, -0.944)), 0.0), 1.6);
+    float sx = (px.x / res.x - 0.32) / 0.42;
+    lit *= 0.5 + 0.5 * exp(-sx * sx);
+    if (cov <= 0.0) {
+        // por fora so um halo curto e discreto: o fundo daqui e desconhecido (wallpaper claro, app escuro) e luz so aparece no escuro;
+        // grande, sumia no claro e exagerava no escuro. A difusao de verdade fica dentro do vidro (fundo conhecido, igual sempre).
+        // Quase toda aditiva (alfa baixo): soma luz em vez de cobrir com cor (e fica abaixo do limite do desfoque do Hyprland)
+        float o = d / gl;
+        if (rimA <= 0.001 || lit <= 0.001 || o > 20.0) { fragColor = vec4(0.0); return; }
+        float h = (0.3 * exp(-o * 0.8) + 0.14 * exp(-o * 0.22)) * lit * rimA * qt_Opacity;
+        fragColor = vec4(rimCol.rgb * h, h * 0.3);
+        return;
+    }
     vec3 col = fill.rgb;
     float a = fill.a;
     if (rimA > 0.001) {
-        vec2 n = g / gl;                                   // aponta para fora da forma (para o buraco)
         float ins = -d / gl;                               // px para dentro da borda
-        float stroke = smoothstep(-0.2, 0.8, ins) * (1.0 - smoothstep(1.3, 2.3, ins));
-        float glow = 1.0 - smoothstep(0.0, 10.0, ins);
-        // so borda virada de verdade para cima (topo das barras e cartoes); as laterais ficavam com um fio claro (parecia defeito)
-        float up = max(-n.y, 0.0), lit = up * up * up;
+        // ~1 px colado na beirada: cobre tambem os pixels de antialias (senao a beirada escura aparecia por fora do fio)
+        float stroke = 1.0 - smoothstep(0.7, 1.5, ins);
+        // difusao para dentro: a luz entra pela borda e se espalha no vidro, curta (some em ~10 px): mais funda, tingia por baixo
+        // do conteudo (a busca do seletor, a ~20 px do topo, ficava num degrade estranho)
+        float glow = exp(-ins * 0.22);
         float shade = max(dot(n, vec2(0.243, 0.970)), 0.0);    // virada para baixo
-        // so a borda que olha para cima pega luz (um contorno claro uniforme virava linha dupla com a borda das janelas)
-        float hl = stroke * lit + glow * lit * 0.18;
-        col = mix(col, rimCol.rgb, clamp(hl * rimA, 0.0, 1.0));
-        col *= 1.0 - glow * shade * 0.22 * rimA;
+        col = mix(col, rimCol.rgb, clamp(glow * lit * rimA * 0.4, 0.0, 0.5));
+        col = mix(col, rimCol.rgb, clamp(stroke * lit * rimA * 2.0, 0.0, 1.0));   // 2.0: com a cor do tema o fio precisa de mais presenca que o branco
+        col *= 1.0 - (1.0 - smoothstep(0.0, 10.0, ins)) * shade * 0.22 * rimA;
         a = mix(a, 1.0, clamp(stroke * rimA * 0.5 * lit, 0.0, 1.0));
     }
     a *= cov * qt_Opacity;

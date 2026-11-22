@@ -141,6 +141,7 @@ Singleton {
     FileView { id: out; path: root.file }
 
     Process { id: runner }
+    property var sent: ({})   // ultimo trecho enviado por parte (hyprctl eval)
 
     Timer {
         id: timer
@@ -161,15 +162,18 @@ Singleton {
                 root.lastRule = root.ruleSig
                 runner.command = ["hyprctl", "reload"]
                 runner.running = true
+                root.sent = ({})
             } else {
+                // so o que mudou desde o ultimo envio: na troca de tema so as cores mudam, e reaplicar blur, animacoes, ajustes e
+                // monitores a cada vez fazia o Hyprland reconfigurar tudo (um quadro lento logo depois da troca de cores)
+                const want = {
+                    theme: root.themeActive ? root.themeLua() : "",
+                    blur: Settings.blurManaged ? "hl.config({ decoration = { blur = " + root.blurTable() + " } })" : "",
+                    anim: root.animSig, shadow: root.shadowSig, cfg: HyprConf.configLua(), mon: HyprConf.monitorLua()
+                }
                 const parts = []
-                if (root.themeActive) parts.push(root.themeLua())
-                if (Settings.blurManaged) parts.push("hl.config({ decoration = { blur = " + root.blurTable() + " } })")
-                if (root.animSig !== "") parts.push(root.animSig)
-                if (root.shadowSig !== "") parts.push(root.shadowSig)
-                const hc = HyprConf.configLua(), hm = HyprConf.monitorLua()
-                if (hc !== "") parts.push(hc)
-                if (hm !== "") parts.push(hm)
+                for (const k in want) if (want[k] !== "" && want[k] !== root.sent[k]) parts.push(want[k])
+                root.sent = want
                 if (parts.length) {
                     runner.command = ["hyprctl", "eval", parts.join("\n")]
                     runner.running = true
