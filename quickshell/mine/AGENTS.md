@@ -1,0 +1,59 @@
+# Instruções para agentes (Claude Code, Codex e outros)
+
+O usuário alterna entre agentes neste projeto. Para todos ficarem a par, **siga o protocolo de passagem abaixo sempre**.
+
+## Protocolo de passagem (obrigatório)
+
+1. **Antes de começar**
+   - Leia `HANDOFF.md`, pelo menos o "Estado atual" e as 3 últimas entradas do registro.
+   - Rode `git -C ~/dev/claude-workspace/my-hyprland-config log --oneline -8`.
+   - Compare o shell em uso com o espelho (comando em "Espelho e commits"). Arquivo diferente sem commit pode ser trabalho de outro agente que não terminou: não sobrescreva sem entender.
+2. **Ao terminar** (ou se o limite de uso estiver perto), acrescente uma entrada no **topo** do registro em `HANDOFF.md` com:
+   - data, agente e commit;
+   - o que mudou;
+   - as decisões de design, com o porquê e a referência;
+   - erros e problemas encontrados, inclusive os não resolvidos;
+   - o que ficou pela metade e o que você planejava fazer.
+
+   Atualize também o "Estado atual" e a lista "Próximos passos" se mudaram.
+3. Aprendizados técnicos reutilizáveis vão em `~/.cache/quickshell-mine/parity/LEARNINGS.md`, sempre com a fonte. Regras e armadilhas de QML vão em `~/.cache/quickshell-mine/parity/RULES.md`.
+
+## O projeto
+
+- **O que é:** o shell "mine", feito em Quickshell 0.3.2 com Qt 6.12, roda sobre o Hyprland 0.57 configurado em Lua, num Arch com NVIDIA.
+- **Onde fica:** o shell em uso está em `~/.config/quickshell/mine`, e essa é a fonte da verdade. O espelho versionado fica em `~/dev/claude-workspace/my-hyprland-config` (shell em `quickshell/mine`, integração com o Hyprland em `hypr/`).
+- **Objetivo:** deixar o Arch/Hyprland amigável como um sistema operacional: bonito, leve, sem bloat, seguro e privado, com identidade própria. A assinatura é a moldura "líquida" de onde saem barras e painéis.
+- **Guias:** o guia de design é `DESIGN.md`, nesta pasta. As regras completas para agentes estão em `~/.cache/quickshell-mine/parity/RULES.md`.
+
+## Regras do usuário (não negociáveis)
+
+- **Idioma:** responda e escreva textos visíveis em português do Brasil. Comentários de código ficam em português sem acentos, com a mesma densidade do código ao redor.
+- **Sem sudo pelo agente:** quando precisar, mostre o comando para o usuário rodar no terminal dele.
+- **Backup do que está fora do shell:** antes de mexer em arquivos fora de `~/.config/quickshell/mine`, como `~/.config/hypr/*`, faça backup (`.bak-AAAAMMDD`) e avise o usuário.
+- **Nunca simule teclado ou mouse** (wtype, ydotool): já digitou no chat do usuário uma vez. Para testar teclas, peça ao usuário.
+- **Reinicie o shell só assim:** `hyprctl dispatch 'hl.dsp.exec_cmd("mine-shell restart")'`, espere cerca de 13 s e leia o log:
+  `L=$(ls -t /run/user/1000/quickshell/by-id/*/log.qslog | head -1); qs log $L | grep -iE "error|warn"`.
+  "Failed to load configuration" significa o desktop inteiro fora do ar (e a segunda tela preta): corrija na hora.
+- **Teste completo antes de commitar:** `~/.config/quickshell/mine/scripts/smoke.sh` precisa imprimir "tudo certo".
+- **Wallpaper:** não troque o do usuário. Para testar transições, use `qs -c mine ipc call panels set wallpaper '"<caminho>"'` e volte ao original (anote qual era antes). O usuário pode estar trocando ao mesmo tempo.
+- **Desempenho medido:** CPU por thread em `/proc/<pid>/task/*/stat`; quadros com `qs -c mine ipc call diag bench 2500`, a ação e depois `diag report`. Nada pode ficar animando ou repintando parado.
+- **Preferências salvas que não se mudam sem pedir:**
+  - o launcher flutuante usa a animação do Hyprland;
+  - o menu de energia é a grade de blocos com avatar;
+  - o seletor de wallpaper surge de baixo com uma lista navegável (o visual pode mudar);
+  - a interface é espaçosa (use rolagem em vez de encolher).
+- **Pesquisa antes de decidir:** compare 2 a 4 referências abertas reconhecidas antes de decidir o design: caelestia-dots/shell, end4 (cópia local em `~/.cache/quickshell-mine/parity/end4`), DankMaterialShell, Noctalia, Apple HIG e skills de design.
+
+## Espelho e commits
+
+- **Comparar o shell em uso com o espelho:**
+  ```
+  cd ~/.config/quickshell; for f in mine/*.qml mine/shaders/*.frag; do r=${f#mine/}; cmp -s "$f" ~/dev/claude-workspace/my-hyprland-config/quickshell/mine/$r || echo "DIFF $r"; done
+  ```
+- **Sincronizar do shell em uso para o espelho:**
+  ```
+  cd ~/.config/quickshell; tar --exclude='settings*.json' --exclude='*.bak*' --exclude='*.v[0-9]' --exclude='launcher.qml' --exclude='backups' -cf - mine | (cd ~/dev/claude-workspace/my-hyprland-config/quickshell && tar -xf -)
+  ```
+- **Commit:** `git -c user.name=neverevis -c user.email=milan.b.dev@gmail.com commit`, com mensagem em português.
+- **Push só quando o usuário disser "sobe".**
+- **Atalhos:** se mudar `~/.config/hypr/quickshell.lua`, copie para `hypr/quickshell.lua` no espelho e rode `python3 scripts/gen-keys-doc.py`, que atualiza `docs/ATALHOS.md` e a tabela do README.
