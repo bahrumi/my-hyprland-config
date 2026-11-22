@@ -446,7 +446,7 @@ Singleton {
         { id: "hyprWorkspaces", label: "Trocar de workspace", group: "hypr", hypr: ["workspaces"], style: "workspaces" },
         { id: "hyprLayers", label: "Camadas flutuantes (launcher solto, menus)", group: "hypr", phases: true, hypr: ["layersIn", "layersOut"], style: "layers" }
     ]
-    readonly property var animDefaults: ({ bars: "Padrão", picker: "Desacelera", wallpaper: "Wallpaper", workspaces: "Rápida", launcher: "Desacelera", notifications: "Desacelera", home: "Desacelera", power: "Desacelera", lock: "Desacelera", desktop: "Suave", shapes: "Expressiva rápida",
+    readonly property var animDefaults: ({ bars: "Padrão", picker: "Mola firme", wallpaper: "Wallpaper", workspaces: "Rápida", launcher: "Desacelera", notifications: "Desacelera", home: "Desacelera", power: "Desacelera", lock: "Desacelera", desktop: "Suave", shapes: "Expressiva rápida",
         osd: "Desacelera", island: "Mola", popups: "Desacelera", settings: "Ênfase (entrada)", hyprWindows: "Ênfase (entrada)", hyprMove: "Padrão M3", hyprWorkspaces: "Padrão M3", hyprLayers: "Ênfase (entrada)" })
     // saida: so onde a fechada sempre foi diferente (o resto fecha igual abre, como antes)
     readonly property var animOutDefaults: ({ settings: "Ênfase (saída)", hyprWindows: "Saída rápida", hyprLayers: "Ênfase (saída)" })
@@ -1148,7 +1148,7 @@ Singleton {
             property int themeBorderAngle: 45
             property int themeBorderAlpha: 100
             property int themeBorderInAlpha: 100
-            property var animCfg: ({ anims: [], use: { bars: "Padrão", picker: "Desacelera", wallpaper: "Wallpaper", workspaces: "Rápida" }, migrated: false })
+            property var animCfg: ({ anims: [], use: { bars: "Padrão", picker: "Mola firme", wallpaper: "Wallpaper", workspaces: "Rápida" }, migrated: false })
             property var bars: [{ side: "bottom", width: 520, offset: 0, height: 34, full: false, autoHide: false, modules: [{ type: "clock", format: "ddd dd MMM   HH:mm" }] }]
         }
     }

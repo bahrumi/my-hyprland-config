@@ -6,7 +6,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
-import QtQuick.Shapes
+import QtQuick.Controls as Controls
 import QtQuick.Effects
 
 Scope {
@@ -49,7 +49,7 @@ Scope {
             id: win
             // sempre mapeada (esconder com visible recriava a janela a cada abertura e travava 1-2 quadros); fechada: nada desenhado
             Component.onCompleted: contentItem.visible = Qt.binding(() => root.alive || root.warm)   // 'warm': carrega as miniaturas ao iniciar
-            mask: root.alive ? null : emptyMask   // escondido/aquecendo: nao pega o mouse
+            mask: Settings.wpPickerOpen ? null : emptyMask   // escondido/aquecendo: nao pega o mouse
             Region { id: emptyMask }
             // fechada: encolhe para 1x1 (tela cheia parada = ~25 MB de buffers na GPU); 1,5 s depois de fechar, como o Inicio
             property bool big: false
@@ -64,24 +64,8 @@ Scope {
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: root.alive ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: Settings.wpPickerOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             WlrLayershell.namespace: "mine-wallpaper-picker"   // regra do Hyprland: sem animacao propria (a animacao e daqui)
-
-            // mantem TODAS as miniaturas decodificadas na memoria (o carrossel circular so cria os cartoes proximos do centro,
-            // e o cache de imagens do Qt so vale enquanto alguem usa a imagem): abrir o seletor nao recarrega nada
-            Item {
-                visible: false
-                Repeater {
-                    model: Wallpaper.files
-                    delegate: Image {
-                        required property var modelData
-                        source: "file://" + modelData.path
-                        sourceSize: Qt.size(480, 270)
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                    }
-                }
-            }
 
             // ---- geometria ----
             readonly property string side: Settings.wpPickerSide
@@ -94,7 +78,10 @@ Scope {
             readonly property real total: vert ? fh : fw
             readonly property bool gridMode: Settings.wpLayout === "grid"
             readonly property var items: root.src === "wh" ? Wallhaven.results : Wallpaper.entries
-            function focusView() { if (gridMode) gv.forceActiveFocus(); else list.forceActiveFocus() }
+            function focusView() { if (!Settings.wpPickerOpen) return; if (gridMode) gv.forceActiveFocus(); else list.forceActiveFocus() }
+            readonly property int detailMs: Math.min(Motion.durationOf("picker", false), Math.round(150 / Motion.speed))
+            readonly property int selectedIndex: gridMode ? gv.currentIndex : list.currentIndex
+            readonly property var selected: selectedIndex >= 0 && selectedIndex < items.length ? items[selectedIndex] : null
             readonly property real pp: BarState.pickerProg                // progresso (0..1), mesma animacao das barras
 
             // acoplado: a moldura (Geometry) ja cresceu ate aqui; usamos o retangulo dessa "barra"
@@ -168,7 +155,21 @@ Scope {
                     x: -holder.x + (win.side === "left" ? -win.lag : (win.side === "right" ? win.lag : 0))
                     y: -holder.y + (win.side === "top" ? -win.lag : (win.side === "bottom" ? win.lag : 0))
                     width: win.fw; height: win.fh
-                    opacity: Math.max(0, Math.min(1, win.pp * 4))
+                    // A moldura, a grade e o carrossel compartilham o mesmo progresso, inclusive ao inverter o sentido.
+                    readonly property real reveal: Math.max(0, Math.min(1, win.pp))
+                    opacity: reveal * (2 - reveal)
+
+                component PickerButton: UiButton {
+                    required property string hint
+                    width: tools.buttonSize
+                    Accessible.name: hint
+                    Accessible.role: Accessible.Button
+                    Accessible.onPressAction: clicked()
+                    HoverHandler { id: helpHover }
+                    Controls.ToolTip.visible: Settings.wpPickerOpen && helpHover.hovered
+                    Controls.ToolTip.delay: 550
+                    Controls.ToolTip.text: hint
+                }
 
                 // ---- barra de ferramentas: fonte, pastas, ordem, tema, busca ----
                 Row {
@@ -176,14 +177,29 @@ Scope {
                     x: win.box.x + Geometry.pickerPad; y: win.box.y + 4
                     width: win.box.width - 2 * Geometry.pickerPad
                     height: 34
-                    spacing: 4
+                    spacing: compact ? 3 : 4
+                    readonly property bool compact: width < 420
+                    readonly property int buttonSize: compact ? 28 : 34
                     readonly property bool wh: root.src === "wh"
                     readonly property int nBtn: wh ? 5 : 6
-                    UiButton { icon: "web"; kind: "ghost"; checked: tools.wh; onClicked: root.src = tools.wh ? "local" : "wh" }
-                    UiButton { icon: win.gridMode ? "view_column" : "view_grid"; kind: "ghost"; onClicked: Settings.wpLayout = win.gridMode ? "carousel" : "grid" }
-                    UiButton { visible: !tools.wh; icon: "arrowUp"; kind: "ghost"; onClicked: Wallpaper.up() }
-                    UiButton { visible: !tools.wh; icon: "folderHome"; kind: "ghost"; onClicked: Wallpaper.reset() }
-                    UiButton {
+                    UiField {
+                        id: sfield
+                        width: Math.min(360, Math.max(56, tools.width - tools.nBtn * (tools.buttonSize + tools.spacing) - 2 * tools.spacing))
+                        leftPadding: width >= 125 ? 34 : 9
+                        Accessible.name: tools.wh ? "Buscar no Wallhaven" : "Filtrar wallpapers"
+                        UiIcon { visible: sfield.width >= 125; anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter } name: "search"; size: 16; color: Theme.muted }
+                        placeholderText: width < 125 ? (tools.wh ? "Buscar" : "Filtrar") : (tools.wh ? "Buscar no Wallhaven…" : "Filtrar wallpapers  (/)")
+                        text: tools.wh ? Wallhaven.query : Wallpaper.filter
+                        onTextEdited: if (!tools.wh) Wallpaper.filter = text
+                        onAccepted: { if (tools.wh) { Wallhaven.query = text; Wallhaven.newSearch() } win.focusView() }
+                        Keys.onEscapePressed: { if (!tools.wh) { Wallpaper.filter = ""; text = "" } win.focusView() }
+                    }
+                    Item { width: Math.max(0, tools.width - sfield.width - tools.nBtn * (tools.buttonSize + tools.spacing) - tools.spacing); height: 1 }
+                    PickerButton { hint: tools.wh ? "Ver arquivos locais" : "Buscar no Wallhaven"; icon: "web"; kind: "ghost"; checked: tools.wh; onClicked: root.src = tools.wh ? "local" : "wh" }
+                    PickerButton { hint: win.gridMode ? "Usar carrossel" : "Usar grade"; icon: win.gridMode ? "view_column" : "view_grid"; kind: "ghost"; onClicked: Settings.wpLayout = win.gridMode ? "carousel" : "grid" }
+                    PickerButton { hint: "Subir uma pasta"; visible: !tools.wh; icon: "arrowUp"; kind: "ghost"; onClicked: Wallpaper.up() }
+                    PickerButton { hint: "Ir para a pasta de wallpapers"; visible: !tools.wh; icon: "folderHome"; kind: "ghost"; onClicked: Wallpaper.reset() }
+                    PickerButton { hint: "Ordenação: " + ({"name":"nome","time":"data","size":"tamanho","manual":"manual"}[Settings.wpSort] ?? Settings.wpSort) + (Settings.wpSortRev ? " (inversa)" : "");
                         visible: !tools.wh; icon: Settings.wpSort === "name" ? "sortName" : (Settings.wpSort === "time" ? "sortTime" : (Settings.wpSort === "manual" ? "swap_horizontal" : "disk")); kind: "ghost"; checked: Settings.wpSortRev
                         onClicked: {
                             const o = ["name", "time", "size", "manual"]
@@ -191,19 +207,20 @@ Scope {
                             else { Settings.wpSortRev = false; Settings.wpSort = o[(o.indexOf(Settings.wpSort) + 1) % 4] }
                         }
                     }
-                    UiButton { visible: tools.wh; icon: "sortName"; kind: "ghost"; onClicked: { Wallhaven.nextSort(); Wallhaven.newSearch() } }
-                    UiButton { visible: tools.wh; icon: "arrowLeft"; kind: "ghost"; enabled: Wallhaven.page > 1; onClicked: Wallhaven.go(-1) }
-                    UiButton { visible: tools.wh; icon: "arrowRight"; kind: "ghost"; enabled: Wallhaven.page < Wallhaven.lastPage; onClicked: Wallhaven.go(1) }
-                    UiButton { visible: !tools.wh; icon: Settings.themeModeEff === "dark" ? "night" : "sun"; kind: "ghost"; onClicked: Settings.themeMode = Settings.themeModeEff === "dark" ? "light" : "dark" }
-                    UiField {
-                        id: sfield
-                        width: Math.max(70, tools.width - tools.nBtn * 38 - 4)
-                        placeholderText: tools.wh ? "Buscar no Wallhaven…" : "Filtrar ( / )"
-                        text: tools.wh ? Wallhaven.query : Wallpaper.filter
-                        onTextEdited: if (!tools.wh) Wallpaper.filter = text
-                        onAccepted: { if (tools.wh) { Wallhaven.query = text; Wallhaven.newSearch() } win.focusView() }
-                        Keys.onEscapePressed: { if (!tools.wh) { Wallpaper.filter = ""; text = "" } win.focusView() }
-                    }
+                    PickerButton { hint: "Alterar ordenação da busca"; visible: tools.wh; icon: "sortName"; kind: "ghost"; onClicked: { Wallhaven.nextSort(); Wallhaven.newSearch() } }
+                    PickerButton { hint: "Página anterior"; visible: tools.wh; icon: "arrowLeft"; kind: "ghost"; enabled: Wallhaven.page > 1; onClicked: Wallhaven.go(-1) }
+                    PickerButton { hint: "Próxima página"; visible: tools.wh; icon: "arrowRight"; kind: "ghost"; enabled: Wallhaven.page < Wallhaven.lastPage; onClicked: Wallhaven.go(1) }
+                    PickerButton { hint: "Alternar tema claro ou escuro"; visible: !tools.wh; icon: Settings.themeModeEff === "dark" ? "night" : "sun"; kind: "ghost"; onClicked: Settings.themeMode = Settings.themeModeEff === "dark" ? "light" : "dark" }
+                }
+
+                // Todas as miniaturas do carrossel têm a mesma forma.
+                Rectangle {
+                    id: carouselMask
+                    width: height * 16 / 9; height: list.thumbHeight
+                    visible: false; radius: Settings.wpCardRadius; color: "white"
+                    layer.enabled: !win.gridMode && list.count > 0
+                    layer.smooth: true
+                    layer.textureSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
                 }
 
                 // ---- fila de imagens ----
@@ -211,7 +228,7 @@ Scope {
                     id: list
                     // a lista mostra exatamente N cartoes (a folga das margens fica fora dela: sem lasca do proximo wallpaper)
                     x: win.box.x + (win.vert ? 0 : Geometry.pickerPad); y: win.box.y + 40 + (win.vert ? Geometry.pickerPad : 0)
-                    width: win.box.width - (win.vert ? 0 : 2 * Geometry.pickerPad); height: win.box.height - 40 - (win.vert ? 2 * Geometry.pickerPad : 0)
+                    width: win.box.width - (win.vert ? 0 : 2 * Geometry.pickerPad); height: Math.max(1, caption.y - y - 3)
                     model: win.gridMode ? [] : win.items
                     visible: !win.gridMode
                     focus: !win.gridMode
@@ -219,6 +236,8 @@ Scope {
                     // carrossel circular: ao passar do ultimo volta ao primeiro (e vice-versa). Os itens correm por uma reta centrada
                     readonly property real span: (win.vert ? height : width)
                     pathItemCount: Math.min(list.count, Math.ceil(span / win.cellLen) + 2)
+                    cacheItemCount: Math.min(4, Math.max(0, count - pathItemCount))
+                    readonly property real thumbHeight: Math.max(1, Math.min(135, height - 8, (width - 8) * 9 / 16))
                     readonly property real runLen: pathItemCount * win.cellLen
                     path: Path {
                         startX: win.vert ? list.width / 2 : list.width / 2 - list.runLen / 2
@@ -234,14 +253,14 @@ Scope {
                     highlightMoveDuration: 280
                     interactive: false          // so a roda do mouse / setas movem
                     function onOpen() { const i = Math.max(0, Wallpaper.entries.findIndex(f => f.path === Wallpaper.current)); currentIndex = i; gv.currentIndex = i; positionViewAtIndex(i, PathView.Center); gv.positionViewAtIndex(i, GridView.Center); win.focusView(); Qt.callLater(win.focusView); syncFocus() }
-                    function syncFocus() { const ci = win.gridMode ? gv.currentIndex : currentIndex; const it = root.src === "local" && ci >= 0 && ci < win.items.length ? Wallpaper.entries[ci] : null; Wallpaper.pickerFocus = it && !it.dir ? it.path : "" }
+                    function syncFocus() { if (!Settings.wpPickerOpen) return; const ci = win.gridMode ? gv.currentIndex : currentIndex; const it = root.src === "local" && ci >= 0 && ci < win.items.length ? Wallpaper.entries[ci] : null; Wallpaper.pickerFocus = it && !it.dir ? it.path : "" }
                     Connections { target: Settings; function onWpLayoutChanged() { const i = win.gridMode ? list.currentIndex : gv.currentIndex; if (win.gridMode) gv.currentIndex = i; else list.currentIndex = i; Qt.callLater(win.focusView); Qt.callLater(list.syncFocus) } }
                     Connections {
                         target: root
                         function onAliveChanged() { if (root.alive) list.onOpen(); else Wallpaper.pickerFocus = "" }
                     }
                     Component.onCompleted: if (root.alive) onOpen()
-                    onCurrentIndexChanged: if (root.alive) syncFocus()
+                    onCurrentIndexChanged: if (Settings.wpPickerOpen) syncFocus()
                     Component.onDestruction: Wallpaper.pickerFocus = ""
 
                     Keys.onEscapePressed: Settings.wpPickerOpen = false
@@ -304,45 +323,38 @@ Scope {
                         readonly property bool applied: !isWh && !isDir && modelData.path === Wallpaper.current
                         width: win.vert ? list.width : win.cellLen
                         height: win.vert ? win.cellLen : list.height
-                        // entrada: os cartoes sobem da moldura em cascata a partir do central, com elastico. 45 ms por vizinho e
-                        // no maximo 180 ms (mais que isso o shell parece lento). O atraso e guardado na abertura: trocar a selecao no
-                        // meio nao mexe na animacao (ela e so um deslocamento, separado da escala da selecao)
+                        // entrada: sobem de perto da moldura em cascata a partir do central, com UMA passada leve do ponto (~8 %)
+                        // em vez de oscilar (o OutElastic de 64 px ficou bruto). 35 ms por vizinho, no maximo 140 ms. O atraso e
+                        // guardado na abertura e a animacao so desloca/escala o cartao pronto: trocar a selecao no meio nao interrompe
                         readonly property int dist: { const n = list.count, d = Math.abs(index - list.currentIndex); return Math.min(4, Math.min(d, n - d)) }
                         property real rise: 1
                         property int riseDelay: 0
-                        Connections { target: root; function onAliveChanged() { if (root.alive) { card.riseDelay = card.dist * 45; card.rise = 0; riseA.restart() } } }
+                        Connections { target: root; function onAliveChanged() { if (root.alive && !win.gridMode) { card.riseDelay = card.dist * 35; card.rise = 0; riseA.restart() } } }
                         SequentialAnimation {
                             id: riseA
                             PauseAnimation { duration: card.riseDelay }
-                            NumberAnimation { target: card; property: "rise"; to: 1; duration: 700; easing.type: Easing.OutElastic; easing.amplitude: 1.0; easing.period: 0.42 }
+                            NumberAnimation { target: card; property: "rise"; to: 1; duration: 520; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.34, 1.32, 0.64, 1, 1, 1] }
                         }
-
+                        opacity: Math.max(0, Math.min(1, rise * 2.2))
                         Item {
                             id: tile
-                            // sobe (ou desce/vem do lado) a partir da borda de onde o seletor sai; mover a camada pronta e de graca na GPU
-                            transform: Translate {
-                                readonly property real o: (1 - card.rise) * 64
-                                x: win.side === "left" ? -o : win.side === "right" ? o : 0
-                                y: win.side === "bottom" ? o : win.side === "top" ? -o : 0
-                            }
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: (parent.height - height) / 2
-                            width: 240; height: 135
-                            property real sel: card.cur ? 1.12 : (cm.containsMouse ? 0.97 : 0.92)
-                            Behavior on sel { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-                            scale: sel
-                            transformOrigin: Item.Center
-                            // renderiza o cartao com o dobro de resolucao e suavizado: sem serrilhado ao escalar (o selecionado cresce um pouco)
-                            layer.enabled: true
-                            layer.smooth: true
-                            layer.textureSize: Qt.size(width * 2, height * 2)
-                            opacity: (card.cur ? 1 : (cm.containsMouse ? 0.92 : 0.7)) * Math.max(0, Math.min(1, card.rise * 2))
-                            Behavior on opacity { NumberAnimation { duration: 220 } }
+                            anchors.centerIn: parent
+                            width: height * 16 / 9; height: list.thumbHeight
+                            transform: [
+                                Translate {
+                                    readonly property real o: (1 - card.rise) * 24
+                                    x: win.side === "left" ? -o : win.side === "right" ? o : 0
+                                    y: win.side === "bottom" ? o : win.side === "top" ? -o : 0
+                                },
+                                Scale { origin.x: tile.width / 2; origin.y: tile.height / 2; xScale: 0.96 + 0.04 * card.rise; yScale: xScale }
+                            ]
+                            scale: card.cur ? 1 : (cm.containsMouse ? 0.99 : 0.975)
+                            Behavior on scale { enabled: win.detailMs >= 50; ScaleAnimator { duration: win.detailMs; easing.type: Easing.OutCubic } }
 
                             Image {
                                 id: thumb
                                 anchors.fill: parent
-                                source: card.isDir ? "" : (card.isWh ? card.modelData.thumb : "file://" + card.modelData.path)
+                                source: card.isDir ? "" : (card.isWh ? card.modelData.thumb : Wallpaper.stillUrl(card.modelData.path))
                                 sourceSize: Qt.size(480, 270)
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
@@ -359,39 +371,22 @@ Scope {
                                 anchors.fill: parent; radius: Settings.wpCardRadius; color: Theme.track
                                 UiIcon { anchors.centerIn: parent; name: "image"; size: 40; color: Theme.muted }
                             }
-                            Rectangle { id: round; anchors.fill: parent; radius: Settings.wpCardRadius; x: -width - 20; layer.enabled: true; layer.smooth: true; layer.textureSize: Qt.size(width * 2, height * 2) }
                             MultiEffect {
                                 anchors.fill: parent
+                                visible: !card.isDir && thumb.status === Image.Ready
                                 source: thumb
                                 maskEnabled: true
-                                maskSource: round
+                                maskSource: carouselMask
+                                autoPaddingEnabled: false
+                                opacity: card.cur || cm.containsMouse ? 1 : 0.88
+                                Behavior on opacity { enabled: win.detailMs >= 50; OpacityAnimator { duration: win.detailMs } }
                             }
-                            // nome e posicao do wallpaper em foco, sobre um degrade na parte de baixo do cartao
-                            Item {
-                                anchors.fill: parent
+                            Rectangle {
+                                anchors.fill: parent; anchors.margins: -3
+                                radius: Settings.wpCardRadius + 3; color: "transparent"
+                                border.width: 2; border.color: Theme.accent
                                 opacity: card.cur ? 1 : 0
-                                Behavior on opacity { NumberAnimation { duration: 200 } }
-                                Rectangle {
-                                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                                    height: 44
-                                    bottomLeftRadius: Settings.wpCardRadius; bottomRightRadius: Settings.wpCardRadius
-                                    gradient: Gradient {
-                                        GradientStop { position: 0; color: "transparent" }
-                                        GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.62) }
-                                    }
-                                }
-                                UiText {
-                                    anchors { left: parent.left; leftMargin: 10; right: count.left; rightMargin: 6; bottom: parent.bottom; bottomMargin: 7 }
-                                    text: card.isWh ? card.modelData.res + (Wallhaven.downloading === card.modelData.id ? "  ·  baixando…" : "") : (card.isDir ? card.modelData.name : card.modelData.path.split("/").pop().replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "))
-                                    color: "white"; font.pixelSize: 11; font.weight: Font.DemiBold
-                                    elide: Text.ElideRight
-                                }
-                                UiText {
-                                    id: count
-                                    anchors { right: parent.right; rightMargin: 10; bottom: parent.bottom; bottomMargin: 7 }
-                                    text: (card.index + 1) + " / " + win.items.length
-                                    color: Qt.rgba(1, 1, 1, 0.8); font.pixelSize: 11; font.features: { "tnum": 1 }
-                                }
+                                Behavior on opacity { enabled: win.detailMs >= 50; OpacityAnimator { duration: win.detailMs } }
                             }
                             // marca do wallpaper aplicado
                             Rectangle {
@@ -427,7 +422,7 @@ Scope {
                     boundsBehavior: Flickable.StopAtBounds
                     keyNavigationEnabled: true
                     highlightMoveDuration: 120
-                    onCurrentIndexChanged: if (root.alive && win.gridMode) list.syncFocus()
+                    onCurrentIndexChanged: if (Settings.wpPickerOpen && win.gridMode) list.syncFocus()
                     Keys.onEscapePressed: Settings.wpPickerOpen = false
                     Keys.onReturnPressed: list.choose(win.items[currentIndex])
                     Keys.onEnterPressed: list.choose(win.items[currentIndex])
@@ -468,7 +463,7 @@ Scope {
                             RoundImage {
                                 visible: !gcell.isDir
                                 anchors.fill: parent; radius: Settings.wpCardRadius
-                                source: gcell.isDir ? "" : (gcell.isWh ? gcell.modelData.thumb : "file://" + gcell.modelData.path)
+                                source: gcell.isDir ? "" : (gcell.isWh ? gcell.modelData.thumb : Wallpaper.stillUrl(gcell.modelData.path))
                                 sourceSize: Qt.size(320, 180)
                                 opacity: gcell.cur ? 1 : (gm.containsMouse ? 0.95 : 0.72)
                             }
@@ -486,6 +481,27 @@ Scope {
                             }
                             WpActions { anchors.fill: parent; visible: !gcell.isWh && !gcell.isDir; path: gcell.modelData.path || ""; shown: gcell.cur || gm.containsMouse; radius: Settings.wpCardRadius }
                         }
+                    }
+                }
+
+                Item {
+                    id: caption
+                    x: win.box.x + Geometry.pickerPad
+                    y: win.box.y + win.box.height - height - 4
+                    width: win.box.width - 2 * Geometry.pickerPad; height: 23
+                    visible: win.selected !== null
+                    UiText {
+                        anchors { left: parent.left; right: ordinal.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                        text: !win.selected ? "" : root.src === "wh" ? win.selected.res + (Wallhaven.downloading === win.selected.id ? " · Baixando…" : "")
+                            : win.selected.dir ? win.selected.name : (win.selected.path || "").split("/").pop()
+                        textFormat: Text.PlainText; elide: Text.ElideMiddle
+                        color: Theme.text; font.pixelSize: 13; font.weight: Font.Medium
+                    }
+                    UiText {
+                        id: ordinal
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        text: win.selected ? (win.selectedIndex + 1) + " / " + win.items.length : ""
+                        color: Theme.muted; font.pixelSize: 12; font.features: { "tnum": 1 }
                     }
                 }
 
