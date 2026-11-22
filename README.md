@@ -93,7 +93,9 @@ A tabela abaixo (e [docs/ATALHOS.md](docs/ATALHOS.md)) é gerada de `hypr/quicks
 | `Super + .` | Emojis |
 | `Ctrl + Alt + C` | Limpar notificações |
 | `Super + Q` | Fechar o painel do shell aberto ou a janela ativa |
-| `Super + Return` | Abrir o terminal padrão |
+| `Alt + Tab` | Alternar janelas (segure Alt; Tab avança) |
+| `Shift + Alt + Tab` | Alternar janelas para trás |
+| `Alt + ALT_L` ou `Shift + Alt + ALT_L` | Soltar Alt: ir até a janela escolhida |
 | `Segurar Super` | Segurar Super: mostra barras escondidas e números dos workspaces |
 | `Super (tocar e soltar)` | Soltar Super: esconde de novo |
 | `Super + L` | Bloquear a tela |

@@ -35,11 +35,13 @@ A coluna **id** é o nome usado nesse arquivo. Os atalhos com Super usam a tecla
 | `Ctrl + Alt + C` | Limpar notificações | `notif_clear` |
 | `Super + Q` | Fechar o painel do shell aberto ou a janela ativa | `close` |
 
-## Apps
+## Janelas
 
 | Atalho | Ação | id |
 | --- | --- | --- |
-| `Super + Return` | Abrir o terminal padrão | `terminal` |
+| `Alt + Tab` | Alternar janelas (segure Alt; Tab avança) | `switch_next` |
+| `Shift + Alt + Tab` | Alternar janelas para trás | `switch_prev` |
+| `Alt + ALT_L` ou `Shift + Alt + ALT_L` | Soltar Alt: ir até a janela escolhida | `switch_go` |
 
 ## Barras
 
