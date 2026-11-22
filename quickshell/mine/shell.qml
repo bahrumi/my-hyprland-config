@@ -154,7 +154,9 @@ ShellRoot {
         anchors { left: true; right: true; top: true; bottom: true }
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
-        mask: Region {}
+        // paineis acoplados vivem aqui dentro (FrameHost): mouse so onde um painel aberto pede, teclado conforme o painel
+        mask: Region { regions: FrameHost.regions }
+        WlrLayershell.keyboardFocus: FrameHost.focusMode === 2 ? WlrKeyboardFocus.Exclusive : FrameHost.focusMode === 1 ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         WlrLayershell.namespace: "mine-frame"   // a regra de blur do Hyprland casa com este nome
 
         readonly property var geo: Geometry.compute(width, height, BarState.p)
@@ -249,6 +251,10 @@ ShellRoot {
             maskSource: grainMask
             opacity: Settings.shellGrain / 100
         }
+        // camada dos paineis acoplados (Inicio, painel esquerdo, seletor, avisos): acima do vidro, no mesmo quadro que ele
+        Item { id: panelLayer; anchors.fill: parent; Component.onCompleted: FrameHost.layer = panelLayer }
+        // relogio de quadro do shell (FrameClock): bate a cada quadro desta janela, no compasso da tela
+        Binding { target: FrameClock; property: "win"; value: panelLayer.Window.window }
     }
 
     readonly property var geo: frame.geo

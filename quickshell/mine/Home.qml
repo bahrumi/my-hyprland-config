@@ -167,40 +167,24 @@ Scope {
     readonly property var btDevs: bt ? bt.devices.values : []
     readonly property var btConnected: btDevs.filter(d => d.connected)
 
-    // criada uma vez e so mostrada/escondida (criar o painel inteiro na hora travava 1-2 quadros da animacao)
+    // criado uma vez e so mostrado/escondido (criar o painel inteiro na hora travava 1-2 quadros da animacao). Vive dentro da
+    // janela da moldura (FrameHost): vidro e conteudo no mesmo quadro (em janela propria o conteudo ficava um quadro atras)
     LazyLoader {
         active: true
 
-        PanelWindow {
-
-            screen: Quickshell.screens[0]   // tela principal: a moldura que abre este painel fica nela (sem isso nasceria na tela em foco)
+        Item {
             id: win
-            // fica sempre mapeada (esconder com visible recriava a janela inteira a cada abertura); fechada: sem mouse, sem teclado, nada desenhado
-            mask: root.open ? null : noInput
-            Region { id: noInput }
-            Component.onCompleted: contentItem.visible = Qt.binding(() => root.alive)
+            parent: FrameHost.layer
+            anchors.fill: parent
+            visible: root.alive
+            readonly property var screen: Quickshell.screens[0]
+            // pedidos a janela da moldura: teclado sob demanda e o mouse na tela toda (clique fora fecha) enquanto aberto
+            readonly property int focusMode: root.open ? 1 : 0
+            readonly property Region inputRegion: root.open ? fullHit : null
+            Region { id: fullHit; item: win }
+            Component.onCompleted: FrameHost.add(win)
+            Component.onDestruction: FrameHost.remove(win)
             Connections { target: root; function onOpenChanged() { if (root.open) Qt.callLater(() => { if (root.open) panel.forceActiveFocus() }) } }
-            // fechada: encolhe para 1x1 (tela cheia parada gastava memoria de video e composicao a toa); 1,5 s depois de fechar,
-            // para o encolhimento (~50 ms na thread da interface) nunca cair no fim da animacao nem numa reabertura rapida
-            property bool big: false
-            Connections { target: root; function onAliveChanged() { if (root.alive) { shrinkT.stop(); win.big = true } else shrinkT.restart() } }
-            Timer { id: shrinkT; interval: 1500; onTriggered: win.big = false }
-            // portao do BarState: o painel so anima depois do primeiro quadro com a janela ja grande (o quadro do redimensionamento
-            // atrasava bem no comeco, onde o movimento e mais rapido); fecha quando ela volta a 1x1
-            onBigChanged: if (!big) BarState.homeGate = false
-            Connections {
-                target: win.contentItem.Window.window
-                enabled: win.big && !BarState.homeGate
-                function onFrameSwapped() { if (win.contentItem.width > 1) BarState.homeGate = true }
-            }
-            Timer { running: win.big && !BarState.homeGate; interval: 150; onTriggered: BarState.homeGate = true }   // garantia
-            anchors { left: true; top: true; right: win.big; bottom: win.big }
-            implicitWidth: 1; implicitHeight: 1
-            color: "transparent"
-            exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-            WlrLayershell.namespace: "mine-home"
 
             // ---- geometria (mesmo esquema do launcher) ----
             readonly property bool docked: Settings.homeDocked

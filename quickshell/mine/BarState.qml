@@ -63,48 +63,48 @@ Singleton {
     // paineis acoplados (seletor de wallpaper, launcher e Inicio) nao dividem a moldura: um espera o outro terminar de recolher (sem corte seco)
     // o painel so comeca a animar depois do primeiro quadro com a janela ja do tamanho da tela (a janela fechada e 1x1): o quadro do
     // redimensionamento atrasava ~25 ms bem no comeco, onde o movimento e mais rapido, e virava tranco. A janela abre o portao
-    property bool pickerGate: false
-    property bool homeGate: false
-    property bool leftGate: false
+    property bool pickerGate: true   // o seletor vive na janela da moldura (sempre do tamanho da tela): sem portao
+    property bool homeGate: true   // o Inicio vive na janela da moldura (sempre do tamanho da tela): sem portao
+    property bool leftGate: true
     readonly property bool pickerDockedAll: Settings.wpPickerDocked
     readonly property bool launcherDockedAll: Settings.launcherDocked
     readonly property bool homeDockedAll: Settings.homeDocked
     readonly property bool leftDockedAll: Settings.leftDocked
-    property real pickerRaw: Settings.wpPickerOpen && pickerGate && !(pickerDockedAll && ((launcherDockedAll && launcherProg > 0.02) || (homeDockedAll && homeProg > 0.02) || (leftDockedAll && leftProg > 0.02))) ? 1 : 0
-    Behavior on pickerRaw { id: b_pickerProg; MotionAnim { use: "picker"; out: b_pickerProg.targetValue < 0.5 } }
-    readonly property real pickerProg: pickerRaw
+    readonly property real pickerRaw: Settings.wpPickerOpen && pickerGate && !(pickerDockedAll && ((launcherDockedAll && launcherProg > 0.02) || (homeDockedAll && homeProg > 0.02) || (leftDockedAll && leftProg > 0.02))) ? 1 : 0
+    readonly property Glide pickerGlide: Glide { to: bs.pickerRaw; use: "picker" }
+    readonly property real pickerProg: pickerGlide.value   // no compasso da tela (FrameClock), nao no relogio do Qt
     // progresso do launcher (0..1) e profundidade do conteudo dele (o Launcher.qml atualiza; a moldura acopla)
-    property real launcherRaw: Settings.launcherOpen && !(launcherDockedAll && ((pickerDockedAll && pickerProg > 0.02) || (homeDockedAll && homeProg > 0.02) || (leftDockedAll && leftProg > 0.02))) ? 1 : 0
-    Behavior on launcherRaw { id: b_launcherProg; MotionAnim { use: "launcher"; out: b_launcherProg.targetValue < 0.5 } }
-    readonly property real launcherProg: launcherRaw
+    readonly property real launcherRaw: Settings.launcherOpen && !(launcherDockedAll && ((pickerDockedAll && pickerProg > 0.02) || (homeDockedAll && homeProg > 0.02) || (leftDockedAll && leftProg > 0.02))) ? 1 : 0
+    readonly property Glide launcherGlide: Glide { to: bs.launcherRaw; use: "launcher" }
+    readonly property real launcherProg: launcherGlide.value   // no compasso da tela (FrameClock), nao no relogio do Qt
     property real launcherDepth: 64
     // painel Inicio: tamanho fixo do conteudo e progresso
     readonly property real homeW: 700
     // altura: a aba Inicio cabe inteira (cada slider de volume/microfone ligado soma ~40)
     readonly property real homeH: 580 + (Settings.homeSliderVol ? 56 : 0) + (Settings.homeSliderMic ? 40 : 0)
-    property real homeRaw: Settings.homeOpen && homeGate && !(homeDockedAll && ((pickerDockedAll && pickerProg > 0.02) || (launcherDockedAll && launcherProg > 0.02) || (leftDockedAll && leftProg > 0.02))) ? 1 : 0
-    Behavior on homeRaw { id: b_homeProg; MotionAnim { use: "home"; out: b_homeProg.targetValue < 0.5 } }
-    readonly property real homeProg: homeRaw
+    readonly property real homeRaw: Settings.homeOpen && homeGate && !(homeDockedAll && ((pickerDockedAll && pickerProg > 0.02) || (launcherDockedAll && launcherProg > 0.02) || (leftDockedAll && leftProg > 0.02))) ? 1 : 0
+    readonly property Glide homeGlide: Glide { to: bs.homeRaw; use: "home" }
+    readonly property real homeProg: homeGlide.value   // no compasso da tela (FrameClock), nao no relogio do Qt
     // barra lateral esquerda (IA, tradutor): acoplada na borda esquerda, como o Inicio
     property bool leftWide: false
     property real leftW: leftWide ? 760 : 520
     property real panelTip: 0   // quanto a ponta do vidro do painel acoplado passou do lugar agora, em px (FrameSdf): o conteudo vai junto
     Behavior on leftW { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
     readonly property real leftH: 680
-    property real leftRaw: Settings.leftOpen && leftGate && !(leftDockedAll && ((pickerDockedAll && pickerProg > 0.02) || (launcherDockedAll && launcherProg > 0.02) || (homeDockedAll && homeProg > 0.02))) ? 1 : 0
-    Behavior on leftRaw { id: b_leftProg; MotionAnim { use: "home"; out: b_leftProg.targetValue < 0.5 } }
-    readonly property real leftProg: leftRaw
+    readonly property real leftRaw: Settings.leftOpen && leftGate && !(leftDockedAll && ((pickerDockedAll && pickerProg > 0.02) || (launcherDockedAll && launcherProg > 0.02) || (homeDockedAll && homeProg > 0.02))) ? 1 : 0
+    readonly property Glide leftGlide: Glide { to: bs.leftRaw; use: "home" }
+    readonly property real leftProg: leftGlide.value   // no compasso da tela (FrameClock), nao no relogio do Qt
     // notificacoes: quantidade de cartoes (a moldura cresce ate o bloco), progresso e comprimento do bloco ao longo da borda (animados)
     property int notifCount: 0
     property int notifLive: 0   // notificacoes ainda na tela (mesmo se a ilha dinamica mostra no lugar dos cartoes)
-    property real notifRaw: notifCount > 0 ? 1 : 0
-    Behavior on notifRaw { id: b_notifProg; MotionAnim { use: "notifications"; out: b_notifProg.targetValue < 0.5 } }
-    readonly property real notifProg: notifRaw
+    readonly property real notifRaw: notifCount > 0 ? 1 : 0
+    readonly property Glide notifGlide: Glide { to: bs.notifRaw; use: "notifications" }
+    readonly property real notifProg: notifGlide.value   // no compasso da tela (FrameClock), nao no relogio do Qt
     property real notifLen: 0
     // indicador de volume (OSD): progresso; tamanho fixo do conteudo (comprimento ao longo da borda x profundidade)
-    property real osdRaw: Osd.showing && !Settings.islandOsd ? 1 : 0
-    Behavior on osdRaw { id: b_osd; MotionAnim { use: "osd"; out: b_osd.targetValue < 0.5 } }
-    readonly property real osdProg: osdRaw
+    readonly property real osdRaw: Osd.showing && !Settings.islandOsd ? 1 : 0
+    readonly property Glide osdGlide: Glide { to: bs.osdRaw; use: "osd" }
+    readonly property real osdProg: osdGlide.value   // no compasso da tela (FrameClock), nao no relogio do Qt
     readonly property real osdDepth: 46
     function osdLen(vertical: bool): real { return vertical ? 210 : 300 }
     property real notifDepth: 0

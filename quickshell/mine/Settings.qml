@@ -15,9 +15,12 @@ Singleton {
 
     // ---- globais ----
     property alias edge: adapter.edge                   // espessura fina da moldura
-    property alias cornerRadius: adapter.cornerRadius   // cantos internos da tela
-    property alias fillet: adapter.fillet               // curva onde a tira comeca a subir
-    property alias topRadius: adapter.topRadius         // arredondamento do topo de cada barra
+    readonly property int cornerRadius: roundCustom ? adapter.cornerRadius : rs(24)   // cantos internos da tela
+    property alias cornerRadiusRaw: adapter.cornerRadius
+    readonly property int fillet: roundCustom ? adapter.fillet : rs(13)   // curva onde a tira comeca a subir
+    property alias filletRaw: adapter.fillet
+    readonly property int topRadius: roundCustom ? adapter.topRadius : rs(11)   // arredondamento do topo de cada barra
+    property alias topRadiusRaw: adapter.topRadius
     // cores manuais (guardadas) e cores efetivas: com o tema do wallpaper ligado, as efetivas vem da Palette
     property alias userBarColor: adapter.barColor
     property alias userTextColor: adapter.textColor
@@ -75,6 +78,12 @@ Singleton {
     property alias shellBlur: adapter.shellBlur         // desfocar o fundo da moldura
     property alias shellIgnoreAlpha: adapter.shellIgnoreAlpha   // % de opacidade abaixo da qual nao desfoca
     property alias shellGrain: adapter.shellGrain       // grao proprio da moldura (%)
+    // ---- arredondamento: um controle so (ideia do radiusStrength do DankMaterialShell) ----
+    // roundness (%) escala todos os cantos e curvas a partir da base (os valores em uso em 2026-11, ou seja, 100 % = como estava);
+    // a janela do Hyprland fica concentrica (HyprConf.windowRound). roundCustom: cada canto pelo proprio controle (Avancado)
+    property alias roundness: adapter.roundness
+    property alias roundCustom: adapter.roundCustom
+    function rs(base) { return Math.round(base * roundness / 100) }
     property alias glassRim: adapter.glassRim           // brilho de vidro nas bordas (moldura e janelas flutuantes), 0-100
     property alias visAllScreens: adapter.visAllScreens   // visualizador da barra tambem nas telas extras (cada tela dobra o custo)
     property alias frameElastic: adapter.frameElastic   // quanto a moldura estica quando um painel anda, 0-100
@@ -305,8 +314,10 @@ Singleton {
     property alias homeDocked: adapter.homeDocked
     property alias homeSide: adapter.homeSide                   // bottom | top | left | right
     property alias homeOffset: adapter.homeOffset
-    property alias homeFillet: adapter.homeFillet
-    property alias homeRadius: adapter.homeRadius
+    readonly property int homeFillet: roundCustom ? adapter.homeFillet : rs(13)
+    property alias homeFilletRaw: adapter.homeFillet
+    readonly property int homeRadius: roundCustom ? adapter.homeRadius : rs(14)
+    property alias homeRadiusRaw: adapter.homeRadius
     property alias homeToggles: adapter.homeToggles             // botoes rapidos do Inicio (ids do Toggles.qml), na ordem
     property alias homeTodo: adapter.homeTodo                   // tarefas da aba Agenda
     property bool homeOpen: false                               // painel aberto (nao e salvo)
@@ -320,8 +331,10 @@ Singleton {
     property alias notifGroup: adapter.notifGroup               // agrupa avisos do mesmo app num cartao so
     property alias notifMax: adapter.notifMax                   // cartoes visiveis ao mesmo tempo
     property alias notifTimeout: adapter.notifTimeout           // segundos (quando o app nao pede um tempo)
-    property alias notifFillet: adapter.notifFillet
-    property alias notifRadius: adapter.notifRadius
+    readonly property int notifFillet: roundCustom ? adapter.notifFillet : rs(12)
+    property alias notifFilletRaw: adapter.notifFillet
+    readonly property int notifRadius: roundCustom ? adapter.notifRadius : rs(14)
+    property alias notifRadiusRaw: adapter.notifRadius
     property bool notifDnd: false                               // nao perturbe (nao e salvo)
     // ---- indicador de volume / midia (ver Osd.qml e OsdWindow.qml) ----
     property alias osdOn: adapter.osdOn
@@ -332,11 +345,13 @@ Singleton {
     property alias launcherWidth: adapter.launcherWidth
     property alias launcherRows: adapter.launcherRows           // linhas de resultado visiveis
     property alias launcherIcon: adapter.launcherIcon           // tamanho dos icones (px)
-    property alias launcherRadius: adapter.launcherRadius
+    readonly property int launcherRadius: roundCustom ? adapter.launcherRadius : rs(20)
+    property alias launcherRadiusRaw: adapter.launcherRadius
     property alias launcherDocked: adapter.launcherDocked       // acoplado a moldura (sai da borda) ou flutuante
     property alias launcherSide: adapter.launcherSide           // bottom | top | left | right (acoplado)
     property alias launcherOffset: adapter.launcherOffset
-    property alias launcherFillet: adapter.launcherFillet       // curva onde o painel acoplado encontra a moldura
+    readonly property int launcherFillet: roundCustom ? adapter.launcherFillet : rs(33)   // curva onde o painel acoplado encontra a moldura
+    property alias launcherFilletRaw: adapter.launcherFillet
     property bool settingsOpen: false                           // janela de configuracoes aberta (nao e salvo)
     property string settingsPage: "start"                       // pagina aberta nas configuracoes (nao e salvo; ids antigos viram os novos)
     property string settingsSub: ""                             // sub-pagina (ex.: Paineis > launcher; nao e salvo)
@@ -375,8 +390,10 @@ Singleton {
     property alias launcherClipPins: adapter.launcherClipPins   // textos fixados na area de transferencia
     property alias launcherPick: adapter.launcherPick           // emoji e simbolo: copy (copiar) | type (digitar no app)
     property alias wpPickerCount: adapter.wpPickerCount       // quantos wallpapers aparecem no seletor (1, 3 ou 5)
-    property alias wpPickerRadius: adapter.wpPickerRadius     // arredondamento dos cantos do painel (topo)
-    property alias wpPickerFillet: adapter.wpPickerFillet     // curva onde o painel encontra a moldura
+    readonly property int wpPickerRadius: roundCustom ? adapter.wpPickerRadius : rs(21)   // arredondamento dos cantos do painel (topo)
+    property alias wpPickerRadiusRaw: adapter.wpPickerRadius
+    readonly property int wpPickerFillet: roundCustom ? adapter.wpPickerFillet : rs(40)   // curva onde o painel encontra a moldura
+    property alias wpPickerFilletRaw: adapter.wpPickerFillet
     property alias wpSort: adapter.wpSort                     // ordem no seletor: name | time | size | manual
     property alias wpSortRev: adapter.wpSortRev
     property alias wpOrder: adapter.wpOrder                   // ordem manual (wpSort = manual): nomes de arquivo
@@ -385,7 +402,8 @@ Singleton {
     property alias wpSystemDialog: adapter.wpSystemDialog     // super + W abre o navegador de arquivos em vez do carrossel
     property alias whPrefs: adapter.whPrefs                   // filtros do Wallhaven { sorting, topRange, order, ratios, cats, purity, colors }
     property alias whApiKey: adapter.whApiKey                 // chave da API do Wallhaven (sketchy / nsfw)
-    property alias wpCardRadius: adapter.wpCardRadius         // arredondamento das miniaturas
+    readonly property int wpCardRadius: roundCustom ? adapter.wpCardRadius : rs(13)   // arredondamento das miniaturas
+    property alias wpCardRadiusRaw: adapter.wpCardRadius
     property alias wpPickerGap: adapter.wpPickerGap           // distancia da borda quando flutuante (px)
     property bool wpPickerOpen: false                   // seletor aberto (nao e salvo)
     // ---- animacoes nomeadas: lista propria + qual usar em cada lugar (o motor fica em Motion.qml) ----
@@ -851,6 +869,8 @@ Singleton {
             property int shellGrain: 0
             property bool frameSdf: true
             property int glassRim: 55
+            property int roundness: 100
+            property bool roundCustom: false
             property bool visAllScreens: false
             property int frameElastic: 60
             property int animDuration: 260

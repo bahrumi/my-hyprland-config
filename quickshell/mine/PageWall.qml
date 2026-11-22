@@ -467,9 +467,9 @@ SetPage {
             SetRow { sub: true; label: "Fechar ao escolher"; description: "O seletor fecha depois de aplicar uma imagem"; checked: Settings.wpCloseAfter; onToggled: on => Settings.wpCloseAfter = on }
             SetSlider { sub: true; label: "Deslocamento"; from: -1000; to: 1000; step: 10; unit: " px"; def: 0; value: Settings.wpPickerOffset; onMoved: v => Settings.wpPickerOffset = Math.round(v) }
             SetSlider { visible: !Settings.wpPickerDocked; sub: true; label: "Distância da borda"; from: 0; to: 80; unit: " px"; def: 14; value: Settings.wpPickerGap; onMoved: v => Settings.wpPickerGap = Math.round(v) }
-            SetSlider { sub: true; label: "Cantos do painel"; from: 0; to: 40; unit: " px"; def: 11; value: Settings.wpPickerRadius; onMoved: v => Settings.wpPickerRadius = Math.round(v) }
-            SetSlider { visible: Settings.wpPickerDocked; sub: true; label: "Curva na moldura"; from: 0; to: 40; unit: " px"; def: 13; value: Settings.wpPickerFillet; onMoved: v => Settings.wpPickerFillet = Math.round(v) }
-            SetSlider { sub: true; label: "Cantos das miniaturas"; from: 0; to: 40; unit: " px"; def: 14; value: Settings.wpCardRadius; onMoved: v => Settings.wpCardRadius = Math.round(v) }
+            SetSlider { visible: Settings.roundCustom; sub: true; label: "Cantos do painel"; from: 0; to: 40; unit: " px"; def: 11; value: Settings.wpPickerRadius; onMoved: v => Settings.wpPickerRadiusRaw = Math.round(v) }
+            SetSlider { visible: Settings.roundCustom && Settings.wpPickerDocked; sub: true; label: "Curva na moldura"; from: 0; to: 40; unit: " px"; def: 13; value: Settings.wpPickerFillet; onMoved: v => Settings.wpPickerFilletRaw = Math.round(v) }
+            SetSlider { visible: Settings.roundCustom; sub: true; label: "Cantos das miniaturas"; from: 0; to: 40; unit: " px"; def: 14; value: Settings.wpCardRadius; onMoved: v => Settings.wpCardRadiusRaw = Math.round(v) }
             SetRow { sub: true; label: "Usar o navegador de arquivos"; description: "Abre o seletor de arquivos do sistema em vez do carrossel"; checked: Settings.wpSystemDialog; onToggled: on => Settings.wpSystemDialog = on }
             lazy: Component { SetBlock { sub: true; UiLabel { text: "Animação do seletor" } AnimPicker { width: parent.width; target: "picker" } } }
         }

@@ -2,12 +2,14 @@
 
 Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao terminar, escreva uma entrada no topo do registro (modelo no fim do arquivo). O protocolo completo está em `AGENTS.md`.
 
-## Estado atual (2026-11-23)
+## Estado atual (2026-11-22, noite)
 
 ### Moldura
 - **Desenho:** é feita na GPU com SDF: `FrameSdf.qml` e `shaders/frame.frag`. A tela menos o buraco é unida às barras, painéis e avisos por uma mistura cúbica suave (curvatura contínua). O desenho antigo em Shape ainda existe como reserva (`Settings.frameSdf`, ou mais de 8 blocos).
-- **Vidro:** um fio de luz só nas bordas viradas para cima (`up^3`). O controle é `Settings.glassRim` (55), e a cor vem de `Theme.rimLight` (branco tingido pela cor de destaque).
-- **Elástico:** o bloco se alonga com a velocidade só enquanto cresce. Quando a mola volta abaixo de 1, o vidro alarga ("gelatina"), sem nunca ficar menor que o conteúdo. O controle é `Settings.frameElastic` (60, de 0 a 200). A ponta publica `BarState.panelTip` (px), e o conteúdo do Início, do painel esquerdo e do seletor de wallpaper acompanha essa ponta.
+- **Vidro:** um fio de ~1 px colado na beirada, na cor de destaque clara (`Theme.rimLight`, L 0,84). A luz vem de cima e um pouco da esquerda (expoente 1,6), com um reflexo mais forte num trecho da tela. A difusão é curta, por dentro, e por fora há só um halo de ~20 px aditivo. O controle é `Settings.glassRim`.
+- **Elástico:** o bloco se alonga com a velocidade (medida em janelas de 12 ms ou mais, com EMA) só enquanto cresce, com gelatina lateral de 0,8. Na tela principal integra no `FrameClock`. O controle é `Settings.frameElastic`. A ponta publica `BarState.panelTip`.
+- **Painéis dentro da moldura (`FrameHost`):** Início, painel esquerdo, seletor e avisos vivem dentro da janela `mine-frame`, como no Caelestia. Vidro e conteúdo saem no mesmo quadro (antes, um quadro fora de compasso). Cada painel informa `focusMode` e `inputRegion`. O launcher acoplado ainda tem janela própria (pendente).
+- **Arredondamento:** um controle só, `Settings.roundness` (%), escala todos os cantos e curvas a partir da base. A janela do Hyprland fica concêntrica (`HyprConf.windowRound`). `roundCustom` mostra os controles por canto.
 - **Desfoque:** o limite de alfa da moldura acompanha a opacidade do vidro (`HyprSync.frameIgnore` = opacidade − 0,06). Com 0,49 aparecia um fio claro pontilhado na borda.
 
 ### Janelas flutuantes
@@ -24,9 +26,10 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 - **Fonte:** Adwaita Sans, com espaçamento entre letras pelo tamanho, calculado em `UiText` no `onFontChanged`.
 
 ### Animações
+- **Relógio de quadro:** `FrameClock` bate no `afterAnimating` da moldura, no compasso da tela. Com várias janelas, o Qt anima por um timer que escorrega (ver `LEARNINGS.md`). O progresso dos painéis (`BarState.*Prog`) é um `Glide` nesse relógio (curva do Motion, com a cauda exata da mola).
 - **Painéis:** Início, painel esquerdo, notificações e seletor de wallpaper usam a "Mola"; fecham com a "Mola firme".
 - **Abas:** o Início, o painel esquerdo e a barra lateral das configurações têm um destaque único que desliza e estica (as duas pontas em tempos diferentes). O ícone acende conforme a pílula o cobre.
-- **Seletor de wallpaper:** os cards sobem 34 px, ultrapassam o ponto ~18% em 600 ms, com 40 ms por vizinho (no máximo 160 ms). O atraso é guardado na abertura.
+- **Seletor de wallpaper:** a entrada dos cards deriva do progresso do painel (escalonada do centro para fora, sem mola própria).
 
 ### Troca de tema e transições
 - **Paleta:** troca de uma vez depois da transição. Em passos, cada passo custava ~35 ms. A moldura desliza até a cor nova na GPU, em 450 ms.
@@ -43,18 +46,20 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 - O usuário ainda não confirmou que funciona com teclas reais.
 
 ### Desempenho medido
-- Parado, o shell gasta ~4% de CPU. Com música, ~20%: é o visualizador da barra nas duas telas, com o cava a 30 qps.
-- Memória: ~1,07 GB.
-- Início, painel esquerdo e seletor de wallpaper encolhem para 1x1 quando fechados, 1,5 s depois. O menu de energia fica sempre criado.
+- Parado, o shell gasta ~4% de CPU. O visualizador fica só na tela principal, na GPU, e pula quadros iguais.
+- Memória: ~830 MB (EGL só da NVIDIA; 17 janelas). Cada janela custa ~12 MB.
 
 ## Próximos passos (combinados ou propostos)
 
-- [ ] **Arredondamento:** trocar os vários controles de raio soltos por um único "Arredondamento", que gera a escala de cantos (ideia do `radiusStrength` do DankMaterialShell).
 - [ ] **Boas-vindas:** uma tela no primeiro uso (DankMaterialShell e Noctalia têm).
 - [ ] **Combinações que quebram:** testar as de barras e moldura (por exemplo barra solta + sem fundo + dividida em abas) e travar as quebradas.
 - [ ] **Alt+Tab:** o usuário precisa testar com teclas reais.
 - [ ] **Elástico:** o usuário compara com o Caelestia. Ajustar se ainda não estiver bom.
-- [ ] **Memória (proposto, aguarda o usuário):** são 20 janelas, cada uma com contexto GL próprio no NVIDIA, e há Mesa/LLVM carregado (~100 MB) sem uso aparente. Medições em `LEARNINGS.md`, "Para onde vai a memória". A reescrita em C++ foi avaliada e descartada: o JS do QML ocupa só ~20 MB.
+- [ ] **Launcher acoplado para dentro da moldura:** o modo solto precisa continuar como janela própria, por causa da animação do Hyprland, que é preferência do usuário.
+- [ ] **Barras para dentro da moldura?** Elas também ficam um quadro fora de compasso quando empurradas por um painel. Mas na moldura (tela cheia), o relógio e o visualizador forçariam redesenhar a tela inteira e o desfoque. Medir antes.
+- [ ] **Outras animações no FrameClock:** pílula das abas, OSD, Alt+Tab. Ainda usam NumberAnimation (timer do Qt).
+- [ ] **Juntar as janelas pequenas** (volume, popup, Alt+Tab; ~12 MB cada) e decidir sobre um plugin C++. O usuário liberou programas C++ fora do Quickshell, como parte do pacote.
+- [ ] **Transição de wallpaper:** medir de novo as travadas ocasionais.
 
 ## Problemas conhecidos
 
@@ -65,6 +70,23 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 ---
 
 ## Registro (mais recente primeiro)
+
+### 2026-11-22 (noite), Claude Code (Opus) — commit "Painéis dentro da moldura, relógio de quadro…"
+- **Causa real do tremor, medida com wf-recorder a 60 qps e `scripts/anim-track.py`:**
+  - vidro e conteúdo em janelas diferentes ficavam um quadro fora de compasso;
+  - com mais de uma janela, o Qt anima por um timer, não pelo vsync;
+  - a mola cortava com 0,2% faltando e dava um encaixe de ~2 px no fim.
+- **Correções:**
+  - `FrameHost`: os painéis acoplados vivem dentro da `mine-frame` (4 janelas a menos);
+  - `FrameClock` + `Glide`: o progresso dos painéis segue o compasso da tela, e a mola corre a cauda exata;
+  - os cards do seletor derivam do progresso.
+- **Arredondamento único** (`Settings.roundness`, controle em Aparência). Os controles por canto ficam atrás de "Ajustar cada canto".
+- **Medições:**
+  - cada janela custa ~12 MB (5 janelas a mais = +62 MB);
+  - a desaceleração do Início passou de trancos (−9, −5, −11, −6) para liso (−7,3, −8,1, −7,9, −8,7).
+- **Atenção:**
+  - painéis na camada Top (a moldura) ficam escondidos atrás de janelas em tela cheia. Antes ficavam na Overlay, mas sem o vidro;
+  - o `HyprSync` agora usa `HyprConf.applied` (o arredondamento entra lá).
 
 ### 2026-11-22 (tarde), Claude Code (Opus) — commit "Vidro com luz direcional, painéis sem tremor…"
 - **Memória:** o `mine-shell` força o EGL só da NVIDIA (`__EGL_VENDOR_LIBRARY_FILENAMES`). Sem isso, o Mesa e o LLVM eram carregados à toa: ~118 MB a menos de bibliotecas, e as duas telas desenham normal. O loop "basic" do Qt foi testado e descartado: economiza ~170 MB e ~3,5% de CPU parado, mas a transição de wallpaper passa a ter quadros de 70 ms.

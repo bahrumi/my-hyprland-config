@@ -43,38 +43,21 @@ Scope {
     LazyLoader {
         active: true
 
-        PanelWindow {
-
-            screen: Quickshell.screens[0]   // tela principal: a moldura que abre este painel fica nela (sem isso nasceria na tela em foco)
+        // vive dentro da janela da moldura (FrameHost): vidro e conteudo no mesmo quadro (em janela propria os cards ficavam um
+        // quadro atras do vidro e escorregavam dentro dele)
+        Item {
             id: win
-            // sempre mapeada (esconder com visible recriava a janela a cada abertura e travava 1-2 quadros); fechada: nada desenhado
-            Component.onCompleted: contentItem.visible = Qt.binding(() => root.alive || root.warm)   // 'warm': carrega as miniaturas ao iniciar
-            mask: Settings.wpPickerOpen ? null : emptyMask   // escondido/aquecendo: nao pega o mouse
-            Region { id: emptyMask }
-            // fechada: encolhe para 1x1 (tela cheia parada = ~25 MB de buffers na GPU); 1,5 s depois de fechar, como o Inicio
-            property bool big: false
-            readonly property bool wantBig: root.alive || root.warm
-            onWantBigChanged: if (wantBig) { shrinkT.stop(); big = true } else shrinkT.restart()
-            Timer { id: shrinkT; interval: 1500; onTriggered: win.big = false }
-            // portao do BarState: o painel so anima depois do primeiro quadro com a janela ja grande (o quadro do redimensionamento
-            // atrasava bem no comeco, onde o movimento e mais rapido); fecha quando ela volta a 1x1
-            onBigChanged: if (!big) BarState.pickerGate = false
-            Connections {
-                target: win.contentItem.Window.window
-                enabled: win.big && !BarState.pickerGate
-                function onFrameSwapped() { if (win.contentItem.width > 1) BarState.pickerGate = true }
-            }
-            Timer { running: win.big && !BarState.pickerGate; interval: 150; onTriggered: BarState.pickerGate = true }   // garantia
-            anchors { left: true; top: true; right: win.big; bottom: win.big }
-            implicitWidth: 1; implicitHeight: 1
-            // tamanho da tela (nao da janela): a janela fechada e 1x1 e so cresce um instante depois de abrir
+            parent: FrameHost.layer
+            anchors.fill: parent
+            visible: root.alive || root.warm   // 'warm': carrega as miniaturas ao iniciar
+            readonly property var screen: Quickshell.screens[0]
+            readonly property int focusMode: Settings.wpPickerOpen ? 2 : 0
+            readonly property Region inputRegion: Settings.wpPickerOpen ? fullHit : null
+            Region { id: fullHit; item: win }
+            Component.onCompleted: FrameHost.add(win)
+            Component.onDestruction: FrameHost.remove(win)
             readonly property real fw: screen ? screen.width : width
             readonly property real fh: screen ? screen.height : height
-            color: "transparent"
-            exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: Settings.wpPickerOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-            WlrLayershell.namespace: "mine-wallpaper-picker"   // regra do Hyprland: sem animacao propria (a animacao e daqui)
 
             // ---- geometria ----
             readonly property string side: Settings.wpPickerSide
@@ -332,18 +315,11 @@ Scope {
                         readonly property bool applied: !isWh && !isDir && modelData.path === Wallpaper.current
                         width: win.vert ? list.width : win.cellLen
                         height: win.vert ? win.cellLen : list.height
-                        // entrada: os cartoes aparecem em cascata (do centro para fora, 25 ms por vizinho), so um esmaecer com uma subida
-                        // curta e sem passar do ponto. Quem leva o movimento e o painel (uma fonte so): o pulo com mola dos cartoes somava
-                        // outra oscilacao a do vidro e tremia (RULES.md, "Animacao de painel"). O atraso e guardado na abertura
+                        // entrada: os cartoes aparecem em cascata (do centro para fora) derivada do proprio progresso do painel: um so
+                        // relogio (FrameClock, no compasso da tela) move vidro, painel e cartoes; com animacao propria (cronometro do Qt)
+                        // eles escorregavam em relacao ao vidro. Aberto (pp = 1) todos ficam inteiros, seja qual for a selecao
                         readonly property int dist: { const n = list.count, d = Math.abs(index - list.currentIndex); return Math.min(4, Math.min(d, n - d)) }
-                        property real rise: 1
-                        property int riseDelay: 0
-                        Connections { target: root; function onAliveChanged() { if (root.alive && !win.gridMode) { card.riseDelay = card.dist * 25; card.rise = 0; riseA.restart() } } }
-                        SequentialAnimation {
-                            id: riseA
-                            PauseAnimation { duration: card.riseDelay }
-                            NumberAnimation { target: card; property: "rise"; to: 1; duration: 340; easing.type: Easing.OutQuart }
-                        }
+                        readonly property real rise: win.gridMode ? 1 : (t => 1 - Math.pow(1 - t, 3))(Math.max(0, Math.min(1, (win.pp - card.dist * 0.07) / 0.6)))
                         opacity: rise
                         Item {
                             id: tile

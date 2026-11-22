@@ -33,8 +33,8 @@ Column {
         SetExpander {
             icon: "tune"; label: "Avançado"; description: "Cantos, curva da moldura e animação dos avisos"
             summary: Settings.notifRadius + " px · curva " + Settings.notifFillet + " px"
-            SetSlider { sub: true; label: "Arredondamento"; description: "Cantos dos cartões de aviso"; from: 0; to: 30; unit: " px"; def: 14; value: Settings.notifRadius; onMoved: v => Settings.notifRadius = Math.round(v) }
-            SetSlider { sub: true; label: "Curva ao encontrar a moldura"; description: "Suaviza a junção dos avisos com a moldura"; from: 0; to: 30; unit: " px"; def: 12; value: Settings.notifFillet; onMoved: v => Settings.notifFillet = Math.round(v) }
+            SetSlider { visible: Settings.roundCustom; sub: true; label: "Arredondamento"; description: "Cantos dos cartões de aviso"; from: 0; to: 30; unit: " px"; def: 14; value: Settings.notifRadius; onMoved: v => Settings.notifRadiusRaw = Math.round(v) }
+            SetSlider { visible: Settings.roundCustom; sub: true; label: "Curva ao encontrar a moldura"; description: "Suaviza a junção dos avisos com a moldura"; from: 0; to: 30; unit: " px"; def: 12; value: Settings.notifFillet; onMoved: v => Settings.notifFilletRaw = Math.round(v) }
             lazy: Component { SetBlock { sub: true; UiLabel { text: "Animação" } AnimPicker { width: parent.width; target: "notifications" } } }
         }
     }

@@ -37,7 +37,7 @@ ShaderEffect {
             if (publish) BarState.panelTip = 0
             return
         }
-        const now = Date.now(), current = {}
+        const now = clock(), current = {}
         for (const b of bl) {
             let s = phys[b.id]
             if (!s || s.side !== b.s) {
@@ -58,14 +58,17 @@ ShaderEffect {
         lastChange = now
         moving = !integrate(now)
     }
-    FrameAnimation {
-        running: fx.visible && fx.moving
-        onTriggered: {
-            const now = Date.now()
-            if (now - fx.lastChange > 40) for (const k in fx.phys) { fx.phys[k].tg = 1; fx.phys[k].vf = 0 }   // parou de andar: a mola volta ao normal
-            if (fx.integrate(now)) fx.moving = false
-        }
+    // a moldura da tela principal integra no relogio de quadro (FrameClock: compasso da tela, junto com o progresso dos paineis);
+    // as outras telas, no relogio do Qt
+    function clock() { return publish ? FrameClock.now : Date.now() }
+    function step() {
+        const now = clock()
+        if (now - fx.lastChange > 40) for (const k in fx.phys) { fx.phys[k].tg = 1; fx.phys[k].vf = 0 }   // parou de andar: a mola volta ao normal
+        if (fx.integrate(now)) fx.moving = false
     }
+    FrameAnimation { running: !fx.publish && fx.visible && fx.moving; onTriggered: fx.step() }
+    Connections { target: FrameClock; enabled: fx.publish && fx.visible && fx.moving; function onTick() { fx.step(); if (fx.moving) FrameClock.kick() } }
+    onMovingChanged: if (moving && publish) FrameClock.kick()
     function boxOf(b, sn, st) {
         // alonga a profundidade a partir da borda da tela e incha a largura em volta do centro (nunca menos que 1)
         const c = (b.lo + b.hi) / 2, hw = (b.hi - b.lo) / 2 * st

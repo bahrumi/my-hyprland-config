@@ -97,7 +97,7 @@ Singleton {
                 u0 = u1; p0 = p1; d0 = d1
             }
             if (curve.length > 60) console.warn("Motion: spline com mais de 10 trechos (" + curve.length / 6 + ")")
-            r = { duration: Math.round(T * 1000), curve: curve, sample: P, overshoot: inf.overshoot, swings: inf.swings, spring: true }
+            r = { duration: Math.round(T * 1000), curve: curve, sample: P, raw: u => 1 - f.x(u * T), overshoot: inf.overshoot, swings: inf.swings, spring: true }
         } else {
             r = { duration: a.duration ?? 300, curve: [a.x1 / 100, a.y1 / 100, a.x2 / 100, a.y2 / 100, 1, 1], sample: u => bezierY(a, u),
                   overshoot: Math.max(0, Math.max(a.y1, a.y2) - 100), swings: 0, spring: false }
@@ -132,6 +132,11 @@ Singleton {
         return { duration: Math.round(c.duration / speed), curve: c.curve }
     }
     function durationOf(target, out) { return of(target, out).duration }
+    // { duration (ms), sample(u) -> progresso 0..1 (com o que passa do ponto) }: a curva exata, para o Glide calcular no FrameClock
+    function sampler(target, out) {
+        const c = compile(animFor(target, !!out))
+        return { duration: Math.round(c.duration / speed), sample: c.raw || c.sample }   // mola: a funcao exata, tambem depois do fim (cauda)
+    }
 
     // ---------- Hyprland ----------
     // trecho de config Lua de uma animacao (curva com nome proprio + a folha que usa ela)

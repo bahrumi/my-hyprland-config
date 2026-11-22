@@ -120,7 +120,7 @@ Singleton {
 
     readonly property string themeSig: themeActive + "/" + (themeActive ? themeLua() : "")
     // opcoes do Hyprland: mudar aplica ao vivo; tirar um override (restaurar) recarrega a config
-    readonly property string hyprSig: JSON.stringify(Settings.hyprCfg || {}) + HyprConf.monSig + JSON.stringify(Settings.hyprAutostart || [])
+    readonly property string hyprSig: JSON.stringify(HyprConf.applied) + HyprConf.monSig + JSON.stringify(Settings.hyprAutostart || [])
     property var lastHypr: ({ cfg: {}, mon: "" })
     onHyprSigChanged: if (ready) timer.restart()
     property bool lastTheme: false

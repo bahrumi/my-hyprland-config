@@ -78,26 +78,20 @@ Scope {
     LazyLoader {
         active: Settings.notifOn
 
-        PanelWindow {
-
-            screen: Quickshell.screens[0]   // tela principal: a moldura que abre este painel fica nela (sem isso nasceria na tela em foco)
+        // vive dentro da janela da moldura (FrameHost): o cartao e o vidro do bloco saem no mesmo quadro
+        Item {
             id: win
-            // sempre mapeada (mapear trava a interface por 40-60 ms)
-            // parada fica com 1x1 px num canto e cresce ao abrir; encolher custa ~25 ms, entao so depois de um tempo parada
+            parent: FrameHost.layer
+            anchors.fill: parent
+            readonly property var screen: Quickshell.screens[0]
             readonly property bool want: root.alive && !Settings.islandNotifs   // com a ilha dinamica os cartoes seguem vivos, so nao aparecem
-            property bool big: false
-            onWantChanged: if (want) { shrinkT.stop(); big = true } else shrinkT.restart()
-            Timer { id: shrinkT; interval: 1500; onTriggered: win.big = false }
-            anchors { left: true; top: true; right: big; bottom: big }
-            implicitWidth: 1; implicitHeight: 1
-            Component.onCompleted: contentItem.visible = Qt.binding(() => win.want)
-            color: "transparent"
-            exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            WlrLayershell.namespace: "mine-notifications"
+            visible: want
             // so o bloco recebe o mouse; o resto da tela fica livre
-            mask: Region { item: root.alive ? hit : null }
+            readonly property int focusMode: 0
+            readonly property Region inputRegion: root.alive ? blockHit : null
+            Region { id: blockHit; item: hit }
+            Component.onCompleted: FrameHost.add(win)
+            Component.onDestruction: FrameHost.remove(win)
 
             readonly property string side: Settings.notifSide
             readonly property real e: Settings.edge

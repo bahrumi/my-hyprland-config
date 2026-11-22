@@ -24,9 +24,9 @@ Column {
             icon: "tune"; label: "Avançado"; description: "Ícones, cantos, deslocamento, curva da moldura e animação"
             summary: "Ícones " + Settings.launcherIcon + " px · cantos " + Settings.launcherRadius + " px"
             SetSlider { sub: true; label: "Tamanho dos ícones"; description: "Dos aplicativos na lista de resultados"; from: 20; to: 56; unit: " px"; def: 32; value: Settings.launcherIcon; onMoved: v => Settings.launcherIcon = Math.round(v) }
-            SetSlider { sub: true; label: "Arredondamento"; description: "Cantos da janela do launcher"; from: 0; to: 40; unit: " px"; def: 22; value: Settings.launcherRadius; onMoved: v => Settings.launcherRadius = Math.round(v) }
+            SetSlider { visible: Settings.roundCustom; sub: true; label: "Arredondamento"; description: "Cantos da janela do launcher"; from: 0; to: 40; unit: " px"; def: 22; value: Settings.launcherRadius; onMoved: v => Settings.launcherRadiusRaw = Math.round(v) }
             SetSlider { visible: Settings.launcherDocked; sub: true; label: "Deslocamento"; description: "Move o launcher ao longo da borda"; from: -1000; to: 1000; step: 10; unit: " px"; def: 0; value: Settings.launcherOffset; onMoved: v => Settings.launcherOffset = Math.round(v) }
-            SetSlider { visible: Settings.launcherDocked; sub: true; label: "Curva ao encontrar a moldura"; description: "Suaviza a junção com a moldura"; from: 0; to: 40; unit: " px"; def: 13; value: Settings.launcherFillet; onMoved: v => Settings.launcherFillet = Math.round(v) }
+            SetSlider { visible: Settings.roundCustom && Settings.launcherDocked; sub: true; label: "Curva ao encontrar a moldura"; description: "Suaviza a junção com a moldura"; from: 0; to: 40; unit: " px"; def: 13; value: Settings.launcherFillet; onMoved: v => Settings.launcherFilletRaw = Math.round(v) }
             lazy: Component { SetBlock { sub: true; UiLabel { text: "Animação" } AnimPicker { width: parent.width; target: "launcher" } } }
         }
     }

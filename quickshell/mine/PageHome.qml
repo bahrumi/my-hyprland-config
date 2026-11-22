@@ -86,8 +86,8 @@ Column {
         SetExpander {
             icon: "tune"; label: "Avançado"; description: "Deslocamento, cantos, curva da moldura e animação"
             SetSlider { visible: Settings.homeDocked; sub: true; label: "Deslocamento"; description: "Move o painel ao longo da borda"; from: -1000; to: 1000; step: 10; unit: " px"; def: 0; value: Settings.homeOffset; onMoved: v => Settings.homeOffset = Math.round(v) }
-            SetSlider { sub: true; label: "Arredondamento"; description: "Cantos do painel"; from: 0; to: 40; unit: " px"; def: 14; value: Settings.homeRadius; onMoved: v => Settings.homeRadius = Math.round(v) }
-            SetSlider { visible: Settings.homeDocked; sub: true; label: "Curva ao encontrar a moldura"; description: "Suaviza a junção do painel com a moldura"; from: 0; to: 40; unit: " px"; def: 13; value: Settings.homeFillet; onMoved: v => Settings.homeFillet = Math.round(v) }
+            SetSlider { visible: Settings.roundCustom; sub: true; label: "Arredondamento"; description: "Cantos do painel"; from: 0; to: 40; unit: " px"; def: 14; value: Settings.homeRadius; onMoved: v => Settings.homeRadiusRaw = Math.round(v) }
+            SetSlider { visible: Settings.roundCustom && Settings.homeDocked; sub: true; label: "Curva ao encontrar a moldura"; description: "Suaviza a junção do painel com a moldura"; from: 0; to: 40; unit: " px"; def: 13; value: Settings.homeFillet; onMoved: v => Settings.homeFilletRaw = Math.round(v) }
             lazy: Component { SetBlock { sub: true; UiLabel { text: "Animação" } AnimPicker { width: parent.width; target: "home" } } }
         }
     }

@@ -82,9 +82,13 @@ Singleton {
     ]
     function opt(key) { return options.find(o => o.key === key) ?? null }
     readonly property var cfg: Settings.hyprCfg || ({})
+    // canto da janela concentrico com o da moldura (canto - espaco ate a borda), salvo no modo "cada canto" do arredondamento
+    readonly property int windowRound: Math.max(0, Settings.cornerRadius - (Number(value("general:gaps_out")) || 0))
+    readonly property var applied: { const c = Object.assign({}, cfg); if (!Settings.roundCustom) c["decoration:rounding"] = windowRound; return c }
     property var cur: ({})            // valores lidos do Hyprland
     property var monitors: []
     function value(key) {
+        if (key === "decoration:rounding" && !Settings.roundCustom) return windowRound
         if (cfg[key] !== undefined) return cfg[key]
         if (key === "mine:single_gaps_out") return value("general:gaps_out")
         return cur[key]
@@ -112,7 +116,7 @@ Singleton {
         const ser = o => "{ " + Object.keys(o).map(k => k + " = " + (typeof o[k] === "object" ? ser(o[k]) : luaVal(o[k]))).join(", ") + " }"
         return Object.keys(t).length ? ser(t) : ""
     }
-    function configLua() { const t = tableOf(cfg); return t ? "hl.config(" + t + ")" : "" }
+    function configLua() { const t = tableOf(applied); return t ? "hl.config(" + t + ")" : "" }
     // assinatura dos overrides de monitor (o antigo, de um monitor so, e o novo, por monitor)
     readonly property string monSig: JSON.stringify(Settings.hyprMonitor || {}) + JSON.stringify(Settings.hyprMonitors || {})
     readonly property bool monEmpty: monSig === "{}{}"
