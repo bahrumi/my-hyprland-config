@@ -14,6 +14,12 @@ import QtQuick.Effects
 import QtMultimedia
 
 Variants {
+    id: windows
+    readonly property Binding busyBinding: Binding {
+        target: Wallpaper
+        property: "busy"
+        value: windows.instances.some(w => w && w.transitioning)
+    }
     model: Quickshell.screens
 
     delegate: PanelWindow {
@@ -59,13 +65,40 @@ Variants {
         onTargetChanged: go(target)
         Component.onCompleted: go(target)
 
+        readonly property bool transitioning: anim.running || (incoming !== "" && incoming !== shown && newImg.status === Image.Ready)
+
+        function playTo(end) {
+            const start = progress
+            anim.stop()
+            anim.from = start
+            anim.to = end
+            anim.start()
+        }
+
         function go(path) {
-            if (path === "" || path === shown) return
-            if (anim.running) anim.complete()          // termina a transicao anterior
-            if (shown === "" || Settings.wpTransition === "none" || Wallpaper.duration <= 0) { shown = path; return }
+            if (path === "") return
+            if (path === shown) {
+                if (incoming === "" || incoming === shown) return
+                warmFrames = 0
+                if (anim.running && progress > 0) playTo(0)
+                else { anim.stop(); incoming = ""; progress = 0 }
+                return
+            }
+            if (path === incoming) {
+                if (anim.running && anim.to === 0) playTo(1)
+                return
+            }
+            if (anim.running) anim.complete()
+            warmFrames = 0
+            if (shown === "" || Settings.wpTransition === "none" || Wallpaper.duration <= 0) {
+                incoming = ""
+                shown = path
+                return
+            }
             trans = Wallpaper.pickTransition()
+            if (isShader) fx.seed = Math.random() * 10
             progress = 0
-            incoming = path                              // a animacao comeca quando a imagem carregar
+            incoming = path
             if (newImg.status === Image.Ready && newImg.source.toString() === Wallpaper.stillUrl(path)) warmFrames = 2
         }
         // aquecimento: com a imagem pronta, dois quadros com tudo montado (envio da textura para a GPU, camada do circulo,
@@ -73,7 +106,7 @@ Variants {
         property int warmFrames: 0
         FrameAnimation {
             running: win.warmFrames > 0
-            onTriggered: { win.warmFrames--; if (win.warmFrames <= 0 && win.incoming !== "" && !anim.running) anim.restart() }
+            onTriggered: { win.warmFrames--; if (win.warmFrames <= 0 && win.incoming !== "" && win.target === win.incoming && newImg.status === Image.Ready && !anim.running) win.playTo(1) }
         }
 
         NumberAnimation {
@@ -81,15 +114,16 @@ Variants {
             target: win
             property: "progress"
             from: 0; to: 1
-            duration: Wallpaper.duration
+            duration: Math.max(1, Math.round(Wallpaper.duration * Math.abs(to - from)))
             easing.type: Easing.BezierSpline
             // circulo: sai ja em movimento e assenta suave. Com a curva lenta no comeco (a "Wallpaper", 0.4,0,0.2,1) o circulo
             // ficava pequeno e quase parado no meio por ~100 ms antes de crescer
             easing.bezierCurve: win.trans === "circle" ? [0.22, 0.75, 0.25, 1, 1, 1] : Wallpaper.curve
-            onRunningChanged: Wallpaper.busy = running
-            onStarted: if (win.isShader) fx.seed = Math.random() * 10
             // a de baixo carrega em segundo plano; a camada nova so some quando ela estiver pronta (sem decodificar na hora e travar)
-            onFinished: { win.shown = win.incoming; win.settle() }
+            onFinished: {
+                if (to === 0) win.incoming = ""
+                else { win.shown = win.incoming; win.settle() }
+            }
         }
         function settle() {
             if (baseImg.status === Image.Ready && baseImg.source.toString() === Wallpaper.stillUrl(shown)) incoming = ""
@@ -213,7 +247,7 @@ Variants {
                 sourceSize: Qt.size(win.width, win.height)
                 asynchronous: true
                 smooth: true
-                onStatusChanged: if (status === Image.Ready && win.incoming !== "" && !anim.running) win.warmFrames = 2
+                onStatusChanged: if (status === Image.Ready && win.target === win.incoming && win.incoming !== "" && win.shown !== win.incoming && !anim.running) win.warmFrames = 2
             }
             // cortina: a imagem nova tambem anda na direcao da cortina, mais devagar que a borda (deslocamento o)
             readonly property real ox: win.trans === "wipe" ? -(1 - win.progress) * win.newK * win.dx : 0

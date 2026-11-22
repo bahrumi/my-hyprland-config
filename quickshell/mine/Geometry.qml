@@ -15,6 +15,7 @@ Singleton {
         return Math.min(n * (vertical ? 142 : 256) + 12 + 2 * pickerPad, (vertical ? H : W) - 140)
     }
     readonly property real pickerPad: 14
+    readonly property int maxSdfBlocks: 8  // uniforms b0..b7 do shader
 
     readonly property var order: ["top", "right", "bottom", "left"]
 
@@ -200,10 +201,7 @@ Singleton {
         }
 
         const res = new Array(bars.length).fill(null)
-        let extra = ""
-        let detBorder = "", detShadow = ""   // contorno / sombra das barras soltas (opcoes border / shadow)
-        let d = "M0 0 L0 " + H + " L" + W + " " + H + " L" + W + " 0 Z "
-        const sdf = []   // as mesmas formas em caixas de tela, para o desenho na GPU (FrameSdf.qml)   // retangulo da tela em sentido anti-horario (o buraco e horario; fill WindingFill)
+        const sdf = []
 
         // ---- passo 1: posicao das barras de cada lado ----
         // barras do usuario: largura e posicao em % do lado (pos 0 = encostada no inicio, 50 = centro, 100 = no fim).
@@ -307,16 +305,9 @@ Singleton {
             SIDE[s] = { L: L, rev: rev, items: items, main: hole, dets: items.filter(it => !it.hidden && it.det), startDepth: aS ? aS.te : null, endDepth: aE ? aE.te : null }
         }
 
-        // ---- passo 2: caminho do buraco ----
-        for (let k = 0; k < 4; k++) {
-            const s = order[k], prev = order[(k + 3) % 4], next = order[(k + 1) % 4]
-            const S = SIDE[s], L = S.L, rev = S.rev
-            const base = inset[s]
-            // profundidade nos dois cantos deste lado (topo da barra encostada, ou a linha da moldura)
-            const vStart = S.startDepth ?? base, vEnd = S.endDepth ?? base
-            const prevEnd = SIDE[prev].endDepth ?? inset[prev], nextStart = SIDE[next].startDepth ?? inset[next]
-            const startU = prevEnd + r, endU = L - nextStart - r
-            const items = S.items, main = S.main
+        // Caixas para posicionar o conteúdo e desenhar a moldura na GPU.
+        for (const s of order) {
+            const S = SIDE[s], items = S.items, main = S.main, base = inset[s]
             // caixas em coordenadas de tela (va..vb = profundidade a partir da borda deste lado); k = raio da mistura suave com a moldura.
             // a mistura cubica tem curvatura continua; 1.76x o raio do arco da a mesma profundidade da curva antiga
             const sbox = (lo, hi, va, vb) => s === "top" ? [lo, va, hi, vb] : s === "bottom" ? [lo, H - vb, hi, H - va] : s === "left" ? [va, lo, vb, hi] : [W - vb, lo, W - va, hi]
@@ -339,9 +330,16 @@ Singleton {
                 res[it.i] = { side: s, rect: rect, lo: it.lo, hi: it.hi, zero: it.zero, vertical: !(s === "top" || s === "bottom"), t: t, cover: cover[it.i], fade: exitSet[it.i] ? Math.min(1, qv * 2.2) : 0, corner: it.att,
                               hidden: it.hidden, detached: it.det, v0: it.det ? base + it.lift + gapOf(it.i) : 0, th: it.det ? thOf(it.i) : 0, overlap: (pRange && s === pSide && it.sep) ? Math.max(0, Math.min(1, (Math.min(it.hi, pRange[1]) - Math.max(it.lo, pRange[0])) / Math.max(1, it.hi - it.lo))) : 0 }
             }
+        }
 
-            const ul = main.map(it => ({ it: it, a: rev ? L - it.hi : it.lo, b: rev ? L - it.lo : it.hi }))
-            ul.sort((x, y) => x.a - y.a)
+        // O caminho completo só alimenta o renderizador alternativo e a máscara de grão.
+        // As barras soltas ainda podem pedir um contorno ou uma sombra no modo GPU.
+        const drawPath = !Settings.frameSdf || sdf.length > maxSdfBlocks || (!plainScr && Settings.shellGrain > 0)
+        let d = drawPath ? "M0 0 L0 " + H + " L" + W + " " + H + " L" + W + " 0 Z " : ""
+        let extra = "", detBorder = "", detShadow = ""
+        for (let k = 0; k < order.length; k++) {
+            const s = order[k], S = SIDE[s], L = S.L, rev = S.rev, base = inset[s]
+            if (!drawPath && (plainScr || !S.dets.some(it => bars[it.i].border || bars[it.i].shadow))) continue
             const P = (u, v) => pt(s, u, v, W, H)
             // cantos de curvatura continua (como os da Apple): uma cubica com as alcas puxadas para o vertice entra suave na reta,
             // sem o "degrau" de curvatura do arco de circulo. su: chegando pelo eixo u (vertice em (u, va)); sv: pelo eixo v (vertice em (ua, v))
@@ -349,27 +347,40 @@ Singleton {
             const cub = (rad, ua, va, cu, cv, u, v) => rad > 0.01 ? "C" + P(ua + (cu - ua) * K, va + (cv - va) * K) + " " + P(u + (cu - u) * K, v + (cv - v) * K) + " " + P(u, v) + " " : "L" + P(u, v) + " "
             const su = (rad, ua, va, u, v) => cub(rad, ua, va, u, va, u, v)
             const sv = (rad, ua, va, u, v) => cub(rad, ua, va, ua, v, u, v)
-            d += (k === 0 ? "M" : "L") + P(startU, vStart) + " "
-            for (const e of ul) {
-                const f = e.it.fe, g = e.it.ge, t = e.it.te
-                if (e.it.attU >= 0 && !e.it.both) {   // ponta de baixo (u menor): curva da moldura + arredondamento do topo
-                    d += "L" + P(e.a - f, base) + " " + su(f, e.a - f, base, e.a, base + f)
-                    d += "L" + P(e.a, t - g) + " " + sv(g, e.a, t - g, e.a + g, t)
+            if (drawPath) {
+                const prev = order[(k + 3) % 4], next = order[(k + 1) % 4]
+                const vStart = S.startDepth ?? base, vEnd = S.endDepth ?? base
+                const startU = (SIDE[prev].endDepth ?? inset[prev]) + r
+                const nextStart = SIDE[next].startDepth ?? inset[next], endU = L - nextStart - r
+                const ul = S.main.map(it => ({ it: it, a: rev ? L - it.hi : it.lo, b: rev ? L - it.lo : it.hi }))
+                ul.sort((x, y) => x.a - y.a)
+                d += (k === 0 ? "M" : "L") + P(startU, vStart) + " "
+                for (const e of ul) {
+                    const f = e.it.fe, g = e.it.ge, t = e.it.te
+                    if (e.it.attU >= 0 && !e.it.both) {   // ponta de baixo (u menor): curva da moldura + arredondamento do topo
+                        d += "L" + P(e.a - f, base) + " " + su(f, e.a - f, base, e.a, base + f)
+                        d += "L" + P(e.a, t - g) + " " + sv(g, e.a, t - g, e.a + g, t)
+                    }
+                    if (e.it.attU <= 0 && !e.it.both) {   // ponta de cima
+                        d += "L" + P(e.b - g, t) + " " + su(g, e.b - g, t, e.b, t - g)
+                        d += "L" + P(e.b, base + f) + " " + sv(f, e.b, base + f, e.b + f, base)
+                    }
                 }
-                if (e.it.attU <= 0 && !e.it.both) {   // ponta de cima
-                    d += "L" + P(e.b - g, t) + " " + su(g, e.b - g, t, e.b, t - g)
-                    d += "L" + P(e.b, base + f) + " " + sv(f, e.b, base + f, e.b + f, base)
+                d += "L" + P(endU, vEnd) + " "
+                for (const it of S.items.filter(x => x.sep && !x.det && x.te - base > 1.5)) {   // sem fiapos quando ja quase sumiu
+                    const a = rev ? L - it.hi : it.lo, b = rev ? L - it.lo : it.hi
+                    const f = it.fe, g = it.ge, t = it.te
+                    extra += "M" + P(a - f, base) + " " + su(f, a - f, base, a, base + f) + "L" + P(a, t - g) + " " + sv(g, a, t - g, a + g, t)
+                        + "L" + P(b - g, t) + " " + su(g, b - g, t, b, t - g) + "L" + P(b, base + f) + " " + sv(f, b, base + f, b + f, base) + "Z "
                 }
-            }
-            d += "L" + P(endU, vEnd) + " "
-            for (const it of items.filter(x => x.sep && !x.det && x.te - base > 1.5)) {   // sem fiapos quando ja quase sumiu
-                const a = rev ? L - it.hi : it.lo, b = rev ? L - it.lo : it.hi
-                const f = it.fe, g = it.ge, t = it.te
-                extra += "M" + P(a - f, base) + " " + su(f, a - f, base, a, base + f) + "L" + P(a, t - g) + " " + sv(g, a, t - g, a + g, t)
-                    + "L" + P(b - g, t) + " " + su(g, b - g, t, b, t - g) + "L" + P(b, base + f) + " " + sv(f, b, base + f, b + f, base) + "Z "
+                // canto ate o inicio do proximo lado (sai do topo da barra encostada, se houver)
+                const nx = (u, v) => pt(next, u, v, W, H)
+                const q = nx(vEnd + r, nextStart)
+                d += r > 0.01 ? "A" + r + " " + r + " 0 0 1 " + q + " " : "L" + q + " "
             }
             // barras soltas: retangulos arredondados afastados da moldura (entram/saem deslizando pela borda)
             for (const it of S.dets) {
+                if (!drawPath && !bars[it.i].border && !bars[it.i].shadow) continue
                 const a = rev ? L - it.hi : it.lo, b = rev ? L - it.lo : it.hi
                 const th = thOf(it.i), v1f = base + it.lift + gapOf(it.i) + th
                 const v1 = v1f - (1 - it.p) * (v1f + 6)   // p > 1 (curva elastica) passa um pouco do lugar
@@ -379,16 +390,12 @@ Singleton {
                 const rp = "M" + P(a + rr, v0) + " L" + P(b - rr, v0) + " " + su(rr, b - rr, v0, b, v0 + rr)
                     + "L" + P(b, v1 - rr) + " " + sv(rr, b, v1 - rr, b - rr, v1) + "L" + P(a + rr, v1) + " " + su(rr, a + rr, v1, a, v1 - rr)
                     + "L" + P(a, v0 + rr) + " " + sv(rr, a, v0 + rr, a + rr, v0) + "Z "
-                extra += rp
+                if (drawPath) extra += rp
                 if (bars[it.i].border) detBorder += rp
                 if (bars[it.i].shadow) detShadow += rp
             }
-            // canto ate o inicio do proximo lado (sai do topo da barra encostada, se houver)
-            const nx = (u, v) => pt(next, u, v, W, H)
-            const q = nx(vEnd + r, nextStart)
-            d += r > 0.01 ? "A" + r + " " + r + " 0 0 1 " + q + " " : "L" + q + " "
         }
-        d += "Z"
-        return { sdf: { blocks: sdf, hole: [inset.left, inset.top, W - inset.right, H - inset.bottom], r: r }, path: d + extra, detBorder: detBorder !== "" ? detBorder : "M0 0", detShadow: detShadow !== "" ? detShadow : "M0 0", extra: extra !== "" ? extra : "M0 0", bars: res, zone: zone, inset: inset, notif: nIdx >= 0 ? res[nIdx] : null, osd: oIdx >= 0 ? res[oIdx] : null, picker: panel && panel.kind === "picker" ? res[pIdx] : null, launcher: panel && panel.kind === "launcher" ? res[pIdx] : null, home: panel && panel.kind === "home" ? res[pIdx] : null, left: panel && panel.kind === "left" ? res[pIdx] : null }
+        if (drawPath) d += "Z"
+        return { sdf: { blocks: sdf, hole: [inset.left, inset.top, W - inset.right, H - inset.bottom], r: r }, path: drawPath ? d + extra : "M0 0", detBorder: detBorder !== "" ? detBorder : "M0 0", detShadow: detShadow !== "" ? detShadow : "M0 0", extra: extra !== "" ? extra : "M0 0", bars: res, zone: zone, inset: inset, notif: nIdx >= 0 ? res[nIdx] : null, osd: oIdx >= 0 ? res[oIdx] : null, picker: panel && panel.kind === "picker" ? res[pIdx] : null, launcher: panel && panel.kind === "launcher" ? res[pIdx] : null, home: panel && panel.kind === "home" ? res[pIdx] : null, left: panel && panel.kind === "left" ? res[pIdx] : null }
     }
 }
