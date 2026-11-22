@@ -1,4 +1,4 @@
-// Frequencias do audio tocando (cava em modo "raw": 64 faixas de 0 a 1000 por linha, ~60 por segundo).
+// Frequencias do audio tocando (cava em modo "raw": 64 faixas de 0 a 1000 por linha, 30 por segundo: com a barra nas duas telas, 50 qps custavam ~18 % de CPU; a suavizacao do cava mantem o movimento fluido).
 // So roda enquanto alguem usa (Cava.use()/release()). Sem o cava instalado: available = false.
 pragma Singleton
 
@@ -19,7 +19,7 @@ Singleton {
     Process {
         id: probe
         running: true
-        command: ["sh", "-c", "command -v cava >/dev/null && mkdir -p \"$(dirname \"$1\")\" && printf '%s\\n' '[general]' 'bars = 64' 'framerate = 50' 'sleep_timer = 2' '[input]' 'method = pipewire' '[output]' 'method = raw' 'raw_target = /dev/stdout' 'data_format = ascii' 'ascii_max_range = 1000' 'bar_delimiter = 59' 'frame_delimiter = 10' '[smoothing]' 'noise_reduction = 66' > \"$1\" && echo ok", "sh", root.conf]
+        command: ["sh", "-c", "command -v cava >/dev/null && mkdir -p \"$(dirname \"$1\")\" && printf '%s\\n' '[general]' 'bars = 64' 'framerate = 30' 'sleep_timer = 2' '[input]' 'method = pipewire' '[output]' 'method = raw' 'raw_target = /dev/stdout' 'data_format = ascii' 'ascii_max_range = 1000' 'bar_delimiter = 59' 'frame_delimiter = 10' '[smoothing]' 'noise_reduction = 66' > \"$1\" && echo ok", "sh", root.conf]
         stdout: StdioCollector { onStreamFinished: root.available = text.trim() === "ok" }
     }
     Process {

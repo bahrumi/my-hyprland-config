@@ -21,13 +21,22 @@ Scope {
         mask: Region {}
         WlrLayershell.namespace: "mine-frame"   // a regra de blur do Hyprland casa com este nome
         readonly property var geo: Geometry.compute(width, height, root.p, true)
+        readonly property color fillC: Qt.rgba(Settings.barColor.r, Settings.barColor.g, Settings.barColor.b, Settings.glass ? Settings.glassOpacityEff / 100 : 1)
+        FrameSdf {
+            id: sdfFrame
+            anchors.fill: parent
+            visible: Settings.frameSdf && fits
+            geo: frame.geo
+            fill: frame.fillC
+        }
         Shape {
             anchors.fill: parent
+            visible: !sdfFrame.visible
             preferredRendererType: Shape.GeometryRenderer
-            layer.enabled: true
+            layer.enabled: visible
             layer.samples: 4   // multisample na GPU em vez da textura em 2x
             ShapePath {
-                fillColor: Qt.rgba(Settings.barColor.r, Settings.barColor.g, Settings.barColor.b, Settings.glass ? Settings.glassOpacityEff / 100 : 1)
+                fillColor: frame.fillC
                 strokeColor: "transparent"
                 fillRule: ShapePath.WindingFill
                 PathSvg { path: frame.geo.path }

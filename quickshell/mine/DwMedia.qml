@@ -131,8 +131,8 @@ Item {
                 Rectangle {
                     width: parent.width; height: 4; radius: 2
                     color: Qt.rgba(w.tfg.r, w.tfg.g, w.tfg.b, 0.18)
-                    Rectangle { width: parent.width * w.prog; height: parent.height; radius: 2; color: w.ac
-                        Behavior on width { enabled: w.visible; NumberAnimation { duration: 900 } } }
+                    // sem animacao: avancar 900 ms a cada segundo redesenhava a area de trabalho inteira a 60 qps enquanto tocava (~9 % de CPU)
+                    Rectangle { width: parent.width * w.prog; height: parent.height; radius: 2; color: w.ac }
                 }
                 Item { width: 1; height: 4 }
                 Row {

@@ -175,11 +175,21 @@ ShellRoot {
                 PathSvg { path: frame.geo.detShadow }
             }
         }
+        // moldura na GPU (padrao): uniao suave das formas num shader, antialias analitico
+        FrameSdf {
+            id: frameSdf
+            anchors.fill: parent
+            visible: Settings.frameSdf && fits
+            geo: frame.geo
+            fill: shell.fillColor
+        }
+        // desenho antigo (opcao desligada ou mais de 8 blocos)
         Shape {
             anchors.fill: parent
+            visible: !frameSdf.visible
             // GeometryRenderer + camada em 2x: o CurveRenderer (mais leve) gera artefatos onde as formas se sobrepoem
             preferredRendererType: Shape.GeometryRenderer
-            layer.enabled: true      // suaviza as bordas (o GeometryRenderer nao tem antialias proprio)
+            layer.enabled: visible   // suaviza as bordas (o GeometryRenderer nao tem antialias proprio)
             layer.samples: 4         // multisample na GPU: bordas lisas sem a textura de tela cheia em 2x (era 4x mais pixels por quadro)
             ShapePath {
                 fillColor: shell.fillColor

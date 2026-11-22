@@ -63,8 +63,7 @@ Item {
             height: 3; radius: 1.5
             color: Qt.rgba(host.fg.r, host.fg.g, host.fg.b, 0.14)
             Rectangle {
-                width: parent.width * host.prog; height: parent.height; radius: 1.5; color: host.fg
-                Behavior on width { NumberAnimation { duration: 900 } }
+                width: parent.width * host.prog; height: parent.height; radius: 1.5; color: host.fg   // sem animacao: redesenhava a 60 qps o tempo todo
             }
         }
         Row {

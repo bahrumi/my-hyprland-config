@@ -202,7 +202,8 @@ Singleton {
         const res = new Array(bars.length).fill(null)
         let extra = ""
         let detBorder = "", detShadow = ""   // contorno / sombra das barras soltas (opcoes border / shadow)
-        let d = "M0 0 L0 " + H + " L" + W + " " + H + " L" + W + " 0 Z "   // retangulo da tela em sentido anti-horario (o buraco e horario; fill WindingFill)
+        let d = "M0 0 L0 " + H + " L" + W + " " + H + " L" + W + " 0 Z "
+        const sdf = []   // as mesmas formas em caixas de tela, para o desenho na GPU (FrameSdf.qml)   // retangulo da tela em sentido anti-horario (o buraco e horario; fill WindingFill)
 
         // ---- passo 1: posicao das barras de cada lado ----
         // barras do usuario: largura e posicao em % do lado (pos 0 = encostada no inicio, 50 = centro, 100 = no fim).
@@ -316,6 +317,16 @@ Singleton {
             const prevEnd = SIDE[prev].endDepth ?? inset[prev], nextStart = SIDE[next].startDepth ?? inset[next]
             const startU = prevEnd + r, endU = L - nextStart - r
             const items = S.items, main = S.main
+            // caixas em coordenadas de tela (va..vb = profundidade a partir da borda deste lado); k = raio da mistura suave com a moldura.
+            // a mistura cubica tem curvatura continua; 1.76x o raio do arco da a mesma profundidade da curva antiga
+            const sbox = (lo, hi, va, vb) => s === "top" ? [lo, va, hi, vb] : s === "bottom" ? [lo, H - vb, hi, H - va] : s === "left" ? [va, lo, vb, hi] : [W - vb, lo, W - va, hi]
+            for (const it of main) if (it.te - base > 0.5) sdf.push({ b: sbox(it.lo, it.hi, -60, it.te), g: it.ge, k: (it.att ? Math.max(r, it.fe) : it.fe) * 1.76 })
+            for (const it of items) if (it.sep && !it.det && it.te - base > 1.5) sdf.push({ b: sbox(it.lo, it.hi, -60, it.te), g: it.ge, k: it.fe * 1.76 })
+            for (const it of S.dets) {
+                if (bars[it.i].noBg) continue
+                const th = thOf(it.i), v1f = base + it.lift + gapOf(it.i) + th, v1 = v1f - (1 - it.p) * (v1f + 6)
+                if (v1 > 0.5) sdf.push({ b: sbox(it.lo, it.hi, v1 - th, v1), g: Math.min(th / 2, bars[it.i].radius ?? 14), k: 2 * gapOf(it.i) })   // solta: so encosta (sem ponte) parada; liquida ao passar pela moldura
+            }
             for (const it of items) {
                 const t = it.t
                 const rect = s === "top" ? { x: it.lo, y: 0, w: it.hi - it.lo, h: t }
@@ -375,6 +386,6 @@ Singleton {
             d += r > 0.01 ? "A" + r + " " + r + " 0 0 1 " + q + " " : "L" + q + " "
         }
         d += "Z"
-        return { path: d + extra, detBorder: detBorder !== "" ? detBorder : "M0 0", detShadow: detShadow !== "" ? detShadow : "M0 0", extra: extra !== "" ? extra : "M0 0", bars: res, zone: zone, inset: inset, notif: nIdx >= 0 ? res[nIdx] : null, osd: oIdx >= 0 ? res[oIdx] : null, picker: panel && panel.kind === "picker" ? res[pIdx] : null, launcher: panel && panel.kind === "launcher" ? res[pIdx] : null, home: panel && panel.kind === "home" ? res[pIdx] : null, left: panel && panel.kind === "left" ? res[pIdx] : null }
+        return { sdf: { blocks: sdf, hole: [inset.left, inset.top, W - inset.right, H - inset.bottom], r: r }, path: d + extra, detBorder: detBorder !== "" ? detBorder : "M0 0", detShadow: detShadow !== "" ? detShadow : "M0 0", extra: extra !== "" ? extra : "M0 0", bars: res, zone: zone, inset: inset, notif: nIdx >= 0 ? res[nIdx] : null, osd: oIdx >= 0 ? res[oIdx] : null, picker: panel && panel.kind === "picker" ? res[pIdx] : null, launcher: panel && panel.kind === "launcher" ? res[pIdx] : null, home: panel && panel.kind === "home" ? res[pIdx] : null, left: panel && panel.kind === "left" ? res[pIdx] : null }
     }
 }
