@@ -81,9 +81,11 @@ ShaderEffect {
             s.v = (s.v - 200 * (s.x - s.tg) * dt) / (1 + 16 * dt)
             s.x += s.v * dt
             if (Math.abs(s.x - 1) > 0.001 || Math.abs(s.v) > 0.02 || s.tg > 1.001) rest = false
-            const sn = Math.max(1, s.x), st = 1 + (sn - 1) * 0.5
+            // gelatina (como o caelestia): acima de 1 o vidro alonga; quando a mola volta abaixo de 1, em vez de encolher (o
+            // conteudo vazaria) ele alarga. Alterna alongar/alargar ate assentar, sem nunca ficar menor que o conteudo
+            const sn = Math.max(1, s.x), st = s.x >= 1 ? 1 + (s.x - 1) * 0.25 : 1 + (1 - s.x) * 1.4
             if (b.panel) ps = Math.max(ps, b.vb * (sn - 1))
-            if (sn > 1.0005) {
+            if (sn > 1.0005 || st > 1.0005) {
                 if (!out) out = bl.slice()
                 out[i] = { b: boxOf(b, sn, st), g: b.g, k: b.k }
             }

@@ -22,7 +22,7 @@ void main() {
     float ins = -d / gl;
     float stroke = smoothstep(-0.2, 0.8, ins) * (1.0 - smoothstep(1.2, 2.2, ins));
     float glow = 1.0 - smoothstep(0.0, 12.0, ins);
-    float lit = max(dot(n, vec2(-0.243, -0.970)), 0.0);
+    float up = max(-n.y, 0.0), lit = up * up * up;   // so o topo (as laterais ficavam com um fio claro)
     float cov = clamp(0.5 - d / gl, 0.0, 1.0);   // antialias do limite de fora (sem isto o fio cortava seco: serrilhado)
     float a = clamp((stroke * (0.10 + 0.90 * lit) + glow * lit * 0.08) * rimA, 0.0, 1.0) * cov * rimCol.a * qt_Opacity;
     fragColor = vec4(rimCol.rgb * a, a);

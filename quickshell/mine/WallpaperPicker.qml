@@ -323,17 +323,17 @@ Scope {
                         readonly property bool applied: !isWh && !isDir && modelData.path === Wallpaper.current
                         width: win.vert ? list.width : win.cellLen
                         height: win.vert ? win.cellLen : list.height
-                        // entrada: sobem de perto da moldura em cascata a partir do central, com UMA passada leve do ponto (~8 %)
-                        // em vez de oscilar (o OutElastic de 64 px ficou bruto). 35 ms por vizinho, no maximo 140 ms. O atraso e
+                        // entrada: sobem da moldura em cascata a partir do central, com um quique visivel mas uma passada so (~18 %)
+                        // (o OutElastic de 64 px ficou bruto; 8 % ninguem via). 40 ms por vizinho, no maximo 160 ms. O atraso e
                         // guardado na abertura e a animacao so desloca/escala o cartao pronto: trocar a selecao no meio nao interrompe
                         readonly property int dist: { const n = list.count, d = Math.abs(index - list.currentIndex); return Math.min(4, Math.min(d, n - d)) }
                         property real rise: 1
                         property int riseDelay: 0
-                        Connections { target: root; function onAliveChanged() { if (root.alive && !win.gridMode) { card.riseDelay = card.dist * 35; card.rise = 0; riseA.restart() } } }
+                        Connections { target: root; function onAliveChanged() { if (root.alive && !win.gridMode) { card.riseDelay = card.dist * 40; card.rise = 0; riseA.restart() } } }
                         SequentialAnimation {
                             id: riseA
                             PauseAnimation { duration: card.riseDelay }
-                            NumberAnimation { target: card; property: "rise"; to: 1; duration: 520; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.34, 1.32, 0.64, 1, 1, 1] }
+                            NumberAnimation { target: card; property: "rise"; to: 1; duration: 600; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.3, 1.7, 0.5, 0.95, 1, 1] }
                         }
                         opacity: Math.max(0, Math.min(1, rise * 2.2))
                         Item {
@@ -342,7 +342,7 @@ Scope {
                             width: height * 16 / 9; height: list.thumbHeight
                             transform: [
                                 Translate {
-                                    readonly property real o: (1 - card.rise) * 24
+                                    readonly property real o: (1 - card.rise) * 34
                                     x: win.side === "left" ? -o : win.side === "right" ? o : 0
                                     y: win.side === "bottom" ? o : win.side === "top" ? -o : 0
                                 },

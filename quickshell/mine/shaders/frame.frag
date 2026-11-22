@@ -68,10 +68,11 @@ void main() {
         float ins = -d / gl;                               // px para dentro da borda
         float stroke = smoothstep(-0.2, 0.8, ins) * (1.0 - smoothstep(1.3, 2.3, ins));
         float glow = 1.0 - smoothstep(0.0, 10.0, ins);
-        float lit = max(dot(n, vec2(-0.243, -0.970)), 0.0);    // borda virada para cima (e um pouco para a esquerda)
+        // so borda virada de verdade para cima (topo das barras e cartoes); as laterais ficavam com um fio claro (parecia defeito)
+        float up = max(-n.y, 0.0), lit = up * up * up;
         float shade = max(dot(n, vec2(0.243, 0.970)), 0.0);    // virada para baixo
         // so a borda que olha para cima pega luz (um contorno claro uniforme virava linha dupla com a borda das janelas)
-        float hl = stroke * (0.05 + 0.95 * lit) + glow * lit * 0.18;
+        float hl = stroke * lit + glow * lit * 0.18;
         col = mix(col, rimCol.rgb, clamp(hl * rimA, 0.0, 1.0));
         col *= 1.0 - glow * shade * 0.22 * rimA;
         a = mix(a, 1.0, clamp(stroke * rimA * 0.5 * lit, 0.0, 1.0));
