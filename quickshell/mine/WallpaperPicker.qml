@@ -303,9 +303,25 @@ Scope {
                         readonly property bool applied: !isWh && !isDir && modelData.path === Wallpaper.current
                         width: win.vert ? list.width : win.cellLen
                         height: win.vert ? win.cellLen : list.height
+                        // entrada: os cartoes sobem da moldura em cascata a partir do central, com um quique curto. 30 ms por
+                        // vizinho e no maximo 120 ms (mais que isso o shell parece lento); so ao abrir, fechar vai junto com o painel
+                        readonly property int dist: { const n = list.count, d = Math.abs(index - list.currentIndex); return Math.min(4, Math.min(d, n - d)) }
+                        property real rise: 1
+                        Connections { target: root; function onAliveChanged() { if (root.alive) { card.rise = 0; riseA.restart() } } }
+                        SequentialAnimation {
+                            id: riseA
+                            PauseAnimation { duration: card.dist * 30 }
+                            NumberAnimation { target: card; property: "rise"; to: 1; duration: 420; easing.type: Easing.OutBack; easing.overshoot: 1.5 }
+                        }
 
                         Item {
                             id: tile
+                            // sobe (ou desce/vem do lado) a partir da borda de onde o seletor sai; mover a camada pronta e de graca na GPU
+                            transform: Translate {
+                                readonly property real o: (1 - card.rise) * 64
+                                x: win.side === "left" ? -o : win.side === "right" ? o : 0
+                                y: win.side === "bottom" ? o : win.side === "top" ? -o : 0
+                            }
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: (parent.height - height) / 2
                             width: 240; height: 135
@@ -317,7 +333,7 @@ Scope {
                             layer.enabled: true
                             layer.smooth: true
                             layer.textureSize: Qt.size(width * 2, height * 2)
-                            opacity: card.cur ? 1 : (cm.containsMouse ? 0.92 : 0.7)
+                            opacity: (card.cur ? 1 : (cm.containsMouse ? 0.92 : 0.7)) * Math.min(1, card.rise * 2)
                             Behavior on opacity { NumberAnimation { duration: 220 } }
 
                             Image {

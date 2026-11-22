@@ -367,8 +367,8 @@ Scope {
                     onTargetChanged: { if (!ready) { a = target; b = target + 38; ready = true; return } down = target > a; a = target; b = target + 38 }
                     readonly property var lead: [0.2, 0.9, 0.3, 1, 1, 1]
                     readonly property var trail: [0.6, 0, 0.25, 1, 1, 1]
-                    Behavior on a { enabled: navSel.ready && root.open; NumberAnimation { duration: navSel.down ? 460 : 220; easing.type: Easing.BezierSpline; easing.bezierCurve: navSel.down ? navSel.trail : navSel.lead } }
-                    Behavior on b { enabled: navSel.ready && root.open; NumberAnimation { duration: navSel.down ? 220 : 460; easing.type: Easing.BezierSpline; easing.bezierCurve: navSel.down ? navSel.lead : navSel.trail } }
+                    Behavior on a { enabled: navSel.ready && root.open; NumberAnimation { duration: navSel.down ? 280 : 150; easing.type: Easing.BezierSpline; easing.bezierCurve: navSel.down ? navSel.trail : navSel.lead } }
+                    Behavior on b { enabled: navSel.ready && root.open; NumberAnimation { duration: navSel.down ? 150 : 280; easing.type: Easing.BezierSpline; easing.bezierCurve: navSel.down ? navSel.lead : navSel.trail } }
                     visible: root.query === ""
                     x: 0; y: a; width: navCol.width; height: b - a; radius: 11
                     color: Theme.tint(0.18)
@@ -425,7 +425,7 @@ Scope {
                                     elide: Text.ElideRight
                                     text: nav.modelData.label
                                     color: Qt.tint(Theme.muted, Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, nav.cover))
-                                    font.pixelSize: 14; font.weight: nav.cover > 0.5 ? Font.DemiBold : Font.Medium
+                                    font.pixelSize: 14; font.weight: Font.Medium   // peso fixo: trocar o peso alargava o texto e cortava o fim
                                 }
                                 MouseArea {
                                     id: navMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

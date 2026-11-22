@@ -66,7 +66,14 @@ Variants {
             trans = Wallpaper.pickTransition()
             progress = 0
             incoming = path                              // a animacao comeca quando a imagem carregar
-            if (newImg.status === Image.Ready && newImg.source.toString() === Wallpaper.stillUrl(path)) anim.restart()
+            if (newImg.status === Image.Ready && newImg.source.toString() === Wallpaper.stillUrl(path)) warmFrames = 2
+        }
+        // aquecimento: com a imagem pronta, dois quadros com tudo montado (envio da textura para a GPU, camada do circulo,
+        // shader da transicao) antes de soltar o relogio; sem isso o primeiro quadro da animacao travava com ela ja andando
+        property int warmFrames: 0
+        FrameAnimation {
+            running: win.warmFrames > 0
+            onTriggered: { win.warmFrames--; if (win.warmFrames <= 0 && win.incoming !== "" && !anim.running) anim.restart() }
         }
 
         NumberAnimation {
@@ -160,9 +167,10 @@ Variants {
             layer.enabled: win.blurV > 0.002
             layer.effect: win.splitOn ? splitFx : fullFx
 
-            // pre-carga da proxima imagem provavel (mantem a imagem decodificada no cache)
+            // pre-carga da proxima imagem provavel: decodificada no cache E ja enviada para a GPU (desenhada num pixel quase
+            // transparente; a textura e compartilhada com a camada nova, entao a transicao comeca sem envio na hora)
             Image {
-                visible: false
+                width: 1; height: 1; opacity: 0.01
                 source: Wallpaper.preload !== "" ? Wallpaper.stillUrl(Wallpaper.preload) : ""
                 sourceSize: Qt.size(win.width, win.height)
                 asynchronous: true
@@ -203,7 +211,7 @@ Variants {
                 sourceSize: Qt.size(win.width, win.height)
                 asynchronous: true
                 smooth: true
-                onStatusChanged: if (status === Image.Ready && win.incoming !== "" && !anim.running) anim.restart()
+                onStatusChanged: if (status === Image.Ready && win.incoming !== "" && !anim.running) win.warmFrames = 2
             }
             // cortina: a imagem nova tambem anda na direcao da cortina, mais devagar que a borda (deslocamento o)
             readonly property real ox: win.trans === "wipe" ? -(1 - win.progress) * win.newK * win.dx : 0

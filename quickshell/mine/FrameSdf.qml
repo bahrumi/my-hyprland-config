@@ -10,8 +10,8 @@ ShaderEffect {
     id: fx
     required property var geo
     property color fill: "black"
-    // troca de tema: a paleta muda em passos (~20 por segundo); a moldura, a maior superficie, desliza entre eles na GPU
-    Behavior on fill { ColorAnimation { duration: 90 } }
+    // troca de tema: a paleta muda de uma vez; a moldura, a maior superficie, desliza ate a cor nova na GPU (so o uniform muda)
+    Behavior on fill { ColorAnimation { duration: 450; easing.type: Easing.OutCubic } }
     readonly property var bl: geo && geo.sdf ? geo.sdf.blocks : []
     readonly property bool fits: bl.length <= 8
     readonly property real elastic: Settings.frameElastic / 100

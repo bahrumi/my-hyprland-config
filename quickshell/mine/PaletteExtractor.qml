@@ -101,8 +101,13 @@ Item {
     }
     property var fromL: ({})
     property var toL: ({})
+    // troca de uma vez (um recalculo so, depois da transicao do wallpaper): os passos de ~20 por segundo custavam ~35 ms cada
+    // (todas as cores de todas as janelas + os Canvas repintando) e engasgavam doze vezes seguidas. As superficies grandes
+    // deslizam sozinhas na GPU (FrameSdf.fill) e os componentes com Behavior de cor fazem a propria transicao
+    readonly property bool stepped: false
     function startFade() {
         pending = false
+        if (!stepped) { ThemeColors.t = toT; mix = 1; return }
         // Lab de cada papel calculado uma vez por troca (os passos so interpolam numeros)
         const fl = {}, tl = {}
         for (const k in toT) { fl[k] = toLab(Qt.color(fromT[k] ?? toT[k])); tl[k] = toLab(Qt.color(toT[k])) }
