@@ -116,9 +116,9 @@ Variants {
             from: 0; to: 1
             duration: Math.max(1, Math.round(Wallpaper.duration * Math.abs(to - from)))
             easing.type: Easing.BezierSpline
-            // circulo: sai ja em movimento e assenta suave. Com a curva lenta no comeco (a "Wallpaper", 0.4,0,0.2,1) o circulo
+            // circulos (o simples e os com shader): saem ja em movimento e assentam suave. Com a curva lenta no comeco (a "Wallpaper", 0.4,0,0.2,1) o circulo
             // ficava pequeno e quase parado no meio por ~100 ms antes de crescer
-            easing.bezierCurve: win.trans === "circle" ? [0.22, 0.75, 0.25, 1, 1, 1] : Wallpaper.curve
+            easing.bezierCurve: win.trans === "circle" || win.trans === "circlepit" || win.trans === "circleselect" ? [0.22, 0.75, 0.25, 1, 1, 1] : Wallpaper.curve
             // a de baixo carrega em segundo plano; a camada nova so some quando ela estiver pronta (sem decodificar na hora e travar)
             onFinished: {
                 if (to === 0) win.incoming = ""
