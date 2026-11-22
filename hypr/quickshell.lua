@@ -43,8 +43,10 @@ local keys = {
     { id = "emoji",      key = "SUPER + Period",      cmd = "qs -c mine ipc call launcher search ':'",    desc = "Emojis", grp = "Painéis" },
     { id = "notif_clear", key = "CTRL + ALT + C",     cmd = "qs -c mine ipc call notifications clear",    desc = "Limpar notificações", grp = "Painéis" },
     { id = "close",      key = "SUPER + Q",           cmd = "$HOME/.local/bin/qs-close-or-kill",          desc = "Fechar o painel do shell aberto ou a janela ativa", grp = "Painéis" },
-    -- apps
-    { id = "terminal",   key = "SUPER + Return",      cmd = "sh -c 'qs -c mine ipc call apps terminal || kitty'", desc = "Abrir o terminal padrão", grp = "Apps" },
+    -- janelas: alternador visual (Alt+Tab segurado mostra as janelas; soltar o Alt vai ate a escolhida)
+    { id = "switch_next", key = "ALT + TAB",          cmd = "qs -c mine ipc call switcher next",          desc = "Alternar janelas (segure Alt; Tab avança)", grp = "Janelas" },
+    { id = "switch_prev", key = "SHIFT + ALT + TAB",  cmd = "qs -c mine ipc call switcher prev",          desc = "Alternar janelas para trás", grp = "Janelas" },
+    { id = "switch_go",   key = { "ALT + ALT_L", "SHIFT + ALT + ALT_L" }, cmd = "qs -c mine ipc call switcher commit", desc = "Soltar Alt: ir até a janela escolhida", grp = "Janelas", release = true },
     -- barras
     { id = "bar_down",   key = "SUPER_L",             cmd = "qs -c mine ipc call bar superdown",          desc = "Segurar Super: mostra barras escondidas e números dos workspaces", grp = "Barras" },
     { id = "bar_up",     key = "SUPER + SUPER_L",     cmd = "qs -c mine ipc call bar superup",            desc = "Soltar Super: esconde de novo", grp = "Barras", release = true },

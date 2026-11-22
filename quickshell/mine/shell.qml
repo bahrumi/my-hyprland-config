@@ -123,6 +123,7 @@ ShellRoot {
     Timer { id: benchT; onTriggered: benchFA.running = false }
 
     WallpaperWindow {}
+    Switcher {}
     WallpaperPicker { geo: shell.geo }
     SettingsWindow { id: settingsWin; geo: shell.geo }
     AppsWindow {}
