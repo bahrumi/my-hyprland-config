@@ -248,7 +248,7 @@ Singleton {
                 const sc = (f + g) > 0 ? Math.min(1, dr / (f + g)) : 1
                 const pri = i >= nUser ? -1000 + i : i   // menor = mais importante
                 // pescoco liquido: enquanto o painel anda, a curva onde ele encontra a moldura alarga (como um liquido sendo puxado) e volta ao normal parado
-                const neck = b.picker && p > 0.001 && p < 0.999 ? 1 + 0.5 * Math.sin(Math.PI * p) : 1
+                const neck = b.picker && (!panel || panel.opening) && p > 0.001 && p < 0.999 ? 1 + 0.5 * Math.sin(Math.PI * p) : 1   // so abrindo
                 items.push({ i: i, f: f, g: g, t: t, fe: f * sc * neck, ge: g * sc, te: te, p: p, sep: !!sepSet[i], det: det, full: full,
                              lo: lo, hi: lo + bw, bw: bw, zero: zero, att: 0, attU: 0, both: false, pri: pri, hidden: false, lift: 0 })
             }

@@ -83,7 +83,9 @@ Variants {
             from: 0; to: 1
             duration: Wallpaper.duration
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: Wallpaper.curve
+            // circulo: sai ja em movimento e assenta suave. Com a curva lenta no comeco (a "Wallpaper", 0.4,0,0.2,1) o circulo
+            // ficava pequeno e quase parado no meio por ~100 ms antes de crescer
+            easing.bezierCurve: win.trans === "circle" ? [0.22, 0.75, 0.25, 1, 1, 1] : Wallpaper.curve
             onRunningChanged: Wallpaper.busy = running
             onStarted: if (win.isShader) fx.seed = Math.random() * 10
             // a de baixo carrega em segundo plano; a camada nova so some quando ela estiver pronta (sem decodificar na hora e travar)

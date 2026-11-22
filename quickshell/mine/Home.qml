@@ -214,7 +214,8 @@ Scope {
             readonly property rect fbox: Qt.rect((fw - cw) / 2, (fh - ch) / 2 + (1 - pp) * 18, cw, ch)
             readonly property rect box: docked ? dbox : fbox
             readonly property real fullDepth: docked && pk ? pk.t : 0
-            readonly property real vis: docked ? Math.max(0, e + (fullDepth - e) * pp) : 0
+            // + a ponta do vidro elastico (BarState.panelTip): o conteudo vai junto quando o vidro passa do lugar e volta com ele
+            readonly property real vis: docked ? Math.max(0, e + (fullDepth - e) * pp) + (pk && pp > 0.01 ? BarState.panelTip : 0) : 0
             readonly property rect clipR: !docked || !pk ? Qt.rect(0, 0, 0, 0)
                 : side === "top" ? Qt.rect(pk.rect.x, 0, pk.rect.w, vis)
                 : side === "bottom" ? Qt.rect(pk.rect.x, fh - vis, pk.rect.w, vis)

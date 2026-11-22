@@ -15,7 +15,7 @@ ShaderEffect {
     readonly property var bl: geo && geo.sdf ? geo.sdf.blocks : []
     readonly property bool fits: bl.length <= 8
     readonly property real elastic: Settings.frameElastic / 100
-    property bool publish: false   // so a moldura da tela principal conta ao BarState quanto o painel esticou
+    property bool publish: false   // so a moldura da tela principal conta ao BarState quanto a ponta do painel passou (px)
 
     // ---- fisica da deformacao (por bloco, pela chave id) ----
     // a velocidade sai de cada mudanca da geometria (no mesmo instante, sem atrasar um quadro); o relogio (FrameAnimation)
@@ -31,7 +31,8 @@ ShaderEffect {
             let s = p[b.id]
             if (!s || s.side !== b.s) { s = p[b.id] = { side: b.s, d: b.vb, t: now, ti: now, x: 1, v: 0, tg: 1 }; continue }
             const dt = Math.max(0.008, (now - s.t) / 1000)
-            s.tg = 1 + Math.min(Math.abs(b.vb - s.d) / dt * b.amt * elastic, 0.25)
+            const vel = (b.vb - s.d) / dt   // so estica crescendo: ao recolher o vidro alongado ficava alem do conteudo (feio)
+            s.tg = vel > 0 ? 1 + Math.min(vel * b.amt * elastic, 0.25) : 1
             s.d = b.vb; s.t = now
         }
         lastChange = now
@@ -43,7 +44,7 @@ ShaderEffect {
         onTriggered: {
             const now = Date.now()
             if (now - fx.lastChange > 40) for (const k in fx.phys) fx.phys[k].tg = 1   // parou de andar: a mola volta ao normal
-            if (fx.integrate(now) && now - fx.lastChange > 40) { fx.moving = false; fx.dbl = fx.bl; if (fx.publish) BarState.panelStretch = 0 }
+            if (fx.integrate(now) && now - fx.lastChange > 40) { fx.moving = false; fx.dbl = fx.bl; if (fx.publish) BarState.panelTip = 0 }
         }
     }
     function boxOf(b, sn, st) {
@@ -66,11 +67,11 @@ ShaderEffect {
             s.x += s.v * dt
             if (Math.abs(s.x - 1) > 0.001 || Math.abs(s.v) > 0.02 || s.tg > 1.001) rest = false
             const sn = Math.max(1, s.x), st = 1 + (sn - 1) * 0.5
-            if (b.panel) ps = Math.max(ps, sn - 1)
+            if (b.panel) ps = Math.max(ps, b.vb * (sn - 1))
             out.push(sn > 1.0005 ? { b: boxOf(b, sn, st), g: b.g, k: b.k } : b)
         }
         dbl = out
-        if (publish && Math.abs(BarState.panelStretch - ps) > 0.0004) BarState.panelStretch = ps
+        if (publish && Math.abs(BarState.panelTip - ps) > 0.05) BarState.panelTip = ps
         return rest
     }
 

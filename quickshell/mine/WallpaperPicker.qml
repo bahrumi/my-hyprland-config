@@ -116,7 +116,8 @@ Scope {
 
             // docked: parte visivel do painel (cresce da borda) -> recorta o conteudo; ele tambem sobe junto
             readonly property real fullDepth: docked && pk ? pk.t : 0
-            readonly property real vis: docked ? Math.max(0, e + (fullDepth - e) * pp) : 0
+            // + a ponta do vidro elastico (BarState.panelTip): o conteudo vai junto quando o vidro passa do lugar e volta com ele
+            readonly property real vis: docked ? Math.max(0, e + (fullDepth - e) * pp) + (pk && pp > 0.01 ? BarState.panelTip : 0) : 0
             readonly property rect clipR: !docked || !pk ? Qt.rect(0, 0, 0, 0)
                 : side === "top" ? Qt.rect(pk.rect.x, 0, pk.rect.w, vis)
                 : side === "bottom" ? Qt.rect(pk.rect.x, fh - vis, pk.rect.w, vis)
@@ -303,15 +304,17 @@ Scope {
                         readonly property bool applied: !isWh && !isDir && modelData.path === Wallpaper.current
                         width: win.vert ? list.width : win.cellLen
                         height: win.vert ? win.cellLen : list.height
-                        // entrada: os cartoes sobem da moldura em cascata a partir do central, com um quique curto. 30 ms por
-                        // vizinho e no maximo 120 ms (mais que isso o shell parece lento); so ao abrir, fechar vai junto com o painel
+                        // entrada: os cartoes sobem da moldura em cascata a partir do central, com elastico. 45 ms por vizinho e
+                        // no maximo 180 ms (mais que isso o shell parece lento). O atraso e guardado na abertura: trocar a selecao no
+                        // meio nao mexe na animacao (ela e so um deslocamento, separado da escala da selecao)
                         readonly property int dist: { const n = list.count, d = Math.abs(index - list.currentIndex); return Math.min(4, Math.min(d, n - d)) }
                         property real rise: 1
-                        Connections { target: root; function onAliveChanged() { if (root.alive) { card.rise = 0; riseA.restart() } } }
+                        property int riseDelay: 0
+                        Connections { target: root; function onAliveChanged() { if (root.alive) { card.riseDelay = card.dist * 45; card.rise = 0; riseA.restart() } } }
                         SequentialAnimation {
                             id: riseA
-                            PauseAnimation { duration: card.dist * 30 }
-                            NumberAnimation { target: card; property: "rise"; to: 1; duration: 420; easing.type: Easing.OutBack; easing.overshoot: 1.5 }
+                            PauseAnimation { duration: card.riseDelay }
+                            NumberAnimation { target: card; property: "rise"; to: 1; duration: 700; easing.type: Easing.OutElastic; easing.amplitude: 1.0; easing.period: 0.42 }
                         }
 
                         Item {
@@ -333,7 +336,7 @@ Scope {
                             layer.enabled: true
                             layer.smooth: true
                             layer.textureSize: Qt.size(width * 2, height * 2)
-                            opacity: (card.cur ? 1 : (cm.containsMouse ? 0.92 : 0.7)) * Math.min(1, card.rise * 2)
+                            opacity: (card.cur ? 1 : (cm.containsMouse ? 0.92 : 0.7)) * Math.max(0, Math.min(1, card.rise * 2))
                             Behavior on opacity { NumberAnimation { duration: 220 } }
 
                             Image {

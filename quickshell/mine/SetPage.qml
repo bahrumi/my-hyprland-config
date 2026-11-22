@@ -18,7 +18,7 @@ Column {
     property alias preview: prevBox.data
     default property alias sections: body.data
     // atalhos "Nesta pagina" (a janela desenha; aqui so se guarda o lugar deles, sob o titulo)
-    property bool hasNav: false
+    property bool hasNav: true   // comeca reservado (as pilulas chegam um instante depois e empurravam a pagina)
     readonly property real navY: head.height - SetK.lg - 32
 
     width: parent ? parent.width : SetK.maxWidth

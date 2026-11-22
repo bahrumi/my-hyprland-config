@@ -83,7 +83,7 @@ Singleton {
     // barra lateral esquerda (IA, tradutor): acoplada na borda esquerda, como o Inicio
     property bool leftWide: false
     property real leftW: leftWide ? 760 : 520
-    property real panelStretch: 0   // quanto o vidro do painel acoplado esta esticado agora (FrameSdf); o conteudo acompanha
+    property real panelTip: 0   // quanto a ponta do vidro do painel acoplado passou do lugar agora, em px (FrameSdf): o conteudo vai junto
     Behavior on leftW { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
     readonly property real leftH: 680
     property real leftRaw: Settings.leftOpen && !(leftDockedAll && ((pickerDockedAll && pickerProg > 0.02) || (launcherDockedAll && launcherProg > 0.02) || (homeDockedAll && homeProg > 0.02))) ? 1 : 0

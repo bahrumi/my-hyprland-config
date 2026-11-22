@@ -179,6 +179,7 @@ ShellRoot {
         FrameSdf {
             id: frameSdf
             anchors.fill: parent
+            publish: true
             visible: Settings.frameSdf && fits
             geo: frame.geo
             fill: shell.fillColor

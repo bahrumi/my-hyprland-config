@@ -568,7 +568,11 @@ Scope {
                 x: content.colX
                 y: 24
                 width: content.colW
-                height: visible ? 50 + (jumps.visible ? 44 : 0) : 0
+                // o lugar das pilulas fica reservado desde a entrada da pagina (elas sao montadas um instante depois e empurravam
+                // tudo para baixo); jumpSeen lembra quais paginas nao tem pilulas, para essas so ajustar na primeira visita
+                property var jumpSeen: ({})
+                readonly property bool reserveJumps: root.query === "" && (jumps.cards.length >= 3 || (jumpSeen[root.curId] ?? true))
+                height: visible ? 50 + (reserveJumps ? 44 : 0) : 0
                 Column {
                     anchors { left: parent.left; right: parent.right; rightMargin: 40; top: parent.top }
                     spacing: 3
@@ -580,16 +584,22 @@ Scope {
                 }
                 Timer {
                     id: jumpT
-                    interval: 250
+                    interval: 60
+                    property int pass: 0   // so a segunda passada (pagina ja montada) pode dizer que a pagina nao tem pilulas
                     onTriggered: {
                         const out = [], page = pageLoader.item
-                        if (!page) { jumps.cards = []; return }
+                        if (!page || pageLoader.status !== Loader.Ready) { jumps.cards = []; restart(); return }
+                        pass++
                         const find = o => { if (!o) return; if (typeof o.title === "string" && o.title !== "" && o.subtitle !== undefined && o.visible) { if (!out.some(e => e.item === o)) out.push({ title: o.title, icon: o.icon ?? "", item: o }); return } for (const ch of (o.item ? [o.item] : []).concat(Array.from(o.children ?? []))) find(ch) }
                         if (page.kitPage) for (const ch of Array.from(page.children)) find(ch)   // a propria pagina tambem tem title/subtitle
                         else find(page)
                         jumps.cards = out
                         jumps.contentX = 0
-                        if (page.kitPage) page.hasNav = out.length >= 3
+                        const has = out.length >= 3
+                        if ((has || pass >= 2) && (header.jumpSeen[root.curId] ?? true) !== has) { const js = Object.assign({}, header.jumpSeen); js[root.curId] = has; header.jumpSeen = js }
+                        if (!has && pass < 2) { interval = 350; restart() } else interval = 60
+                        // pagina do kit: o lugar das pilulas ja vem reservado; so some quando a pagina pronta confirma que nao tem
+                        if (page.kitPage) { const hn = out.length >= 3 || (pass < 2 && (header.jumpSeen[root.curId] ?? true)); if (page.hasNav !== hn) page.hasNav = hn }
                         jumps.spy()
                     }
                 }
@@ -615,7 +625,7 @@ Scope {
                     width: content.colW
                     sourceComponent: root.comps[root.curId] ?? startC
                     visible: root.query === ""
-                    onSourceComponentChanged: { jumps.cards = []; pageFlick.contentY = 0; pageIn.restart(); jumpT.restart() }
+                    onSourceComponentChanged: { jumps.cards = []; pageFlick.contentY = 0; pageIn.restart(); jumpT.pass = 0; jumpT.interval = 60; jumpT.restart() }
                     onLoaded: jumpT.restart()
                     // troca de pagina: entra subindo um pouco e aparecendo (curto: e navegacao frequente)
                     property real shift: 0
@@ -653,6 +663,8 @@ Scope {
                 readonly property real homeY: content.kit ? pageLoader.y + ((pageLoader.item && pageLoader.item.navY) || 0) - pageFlick.contentY : header.y + header.height - height
                 readonly property bool stuck: visible && content.kit && homeY < 14
                 visible: root.query === "" && cards.length >= 3
+                opacity: visible ? 1 : 0   // entram com um fade curto no lugar ja reservado
+                Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                 x: content.colX
                 y: content.kit ? Math.max(14, homeY) : homeY
                 z: 7
