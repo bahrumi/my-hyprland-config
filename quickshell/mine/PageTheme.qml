@@ -60,7 +60,7 @@ SetPage {
             width: Math.min(300, parent.width * 0.44); height: parent.height - 44 - 34
             radius: 16
             color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, page.paneAlpha)
-            border.width: 1; border.color: Theme.border
+            border.width: 0
             Column {
                 anchors { fill: parent; margins: 14 }
                 spacing: 10
@@ -317,7 +317,7 @@ SetPage {
                                 required property var modelData
                                 width: 64
                                 spacing: 4
-                                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 28; height: 28; radius: 14; color: ThemeColors.of(modelData.id); border.width: 1; border.color: Theme.border }
+                                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 28; height: 28; radius: 14; color: ThemeColors.of(modelData.id); border.width: 0 }
                                 UiText { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: modelData.label; color: Theme.muted; font.pixelSize: 10 }
                             }
                         }

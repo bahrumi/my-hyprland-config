@@ -47,14 +47,14 @@ Item {
         Rectangle {
             id: sb
             anchors { left: parent.left; right: sw.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
-            height: 32; radius: 10; color: tab.pick === "src" ? Theme.cardHi : Theme.track; border.width: 1; border.color: Theme.border
+            height: 32; radius: 10; color: tab.pick === "src" ? Theme.cardHi : Theme.track; border.width: 0
             UiText { anchors.centerIn: parent; text: tab.nameOf(Settings.trSource); color: Theme.text; font.pixelSize: 13 }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: tab.pick = tab.pick === "src" ? "" : "src" }
         }
         UiButton { id: sw; anchors.centerIn: parent; icon: "swap_horizontal"; kind: "ghost"; enabled: Settings.trSource !== "auto"; onClicked: tab.swap() }
         Rectangle {
             anchors { left: sw.right; leftMargin: 6; right: parent.right; verticalCenter: parent.verticalCenter }
-            height: 32; radius: 10; color: tab.pick === "tgt" ? Theme.cardHi : Theme.track; border.width: 1; border.color: Theme.border
+            height: 32; radius: 10; color: tab.pick === "tgt" ? Theme.cardHi : Theme.track; border.width: 0
             UiText { anchors.centerIn: parent; text: tab.nameOf(Settings.trTarget); color: Theme.text; font.pixelSize: 13 }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: tab.pick = tab.pick === "tgt" ? "" : "tgt" }
         }
@@ -95,7 +95,7 @@ Item {
     Rectangle {
         id: outBox
         anchors { left: parent.left; right: parent.right; top: inBox.bottom; topMargin: 8; bottom: eng.top; bottomMargin: 8 }
-        radius: 14; color: Theme.glc(Theme.card, 1.15); border.width: 1; border.color: Theme.border
+        radius: 14; color: Theme.glc(Theme.card, 1.15); border.width: 0
         Flickable {
             anchors { fill: parent; margins: 12; bottomMargin: 34 }
             contentHeight: ot.implicitHeight; clip: true

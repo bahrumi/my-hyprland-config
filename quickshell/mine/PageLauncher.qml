@@ -124,7 +124,7 @@ Column {
                             delegate: Rectangle {
                                 required property string modelData
                                 readonly property var e: DesktopEntries.byId(modelData)
-                                height: 34; width: fr.implicitWidth + 20; radius: 17; color: Theme.track; border.width: 1; border.color: Theme.border
+                                height: 34; width: fr.implicitWidth + 20; radius: 17; color: Theme.track; border.width: 0
                                 Row {
                                     id: fr
                                     anchors.centerIn: parent
@@ -167,7 +167,7 @@ Column {
                             delegate: Rectangle {
                                 required property string modelData
                                 readonly property var e: DesktopEntries.byId(modelData)
-                                height: 34; width: hr.implicitWidth + 20; radius: 17; color: Theme.track; border.width: 1; border.color: Theme.border
+                                height: 34; width: hr.implicitWidth + 20; radius: 17; color: Theme.track; border.width: 0
                                 Row {
                                     id: hr
                                     anchors.centerIn: parent

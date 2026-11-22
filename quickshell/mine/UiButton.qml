@@ -18,8 +18,8 @@ Rectangle {
     color: hot ? Theme.accent
         : kind === "danger" ? Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, mouse.containsMouse ? 0.22 : 0.12)
         : kind === "ghost" ? (mouse.containsMouse ? Theme.cardHi : "transparent")
-        : (mouse.containsMouse ? Theme.cardHi : Theme.track)
-    border.width: kind === "ghost" ? 0 : 1
+        : (mouse.containsMouse ? Theme.fillHi : Theme.fill)
+    border.width: 0   // tom em vez de contorno
     border.color: hot ? Theme.accent : (kind === "danger" ? Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, 0.5) : Theme.border)
     opacity: mouse.pressed ? 0.8 : (enabled ? 1 : 0.45)
     scale: mouse.pressed ? 0.97 : 1

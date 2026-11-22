@@ -16,7 +16,7 @@ TextField {
     background: Rectangle {
         radius: 10
         color: Theme.track
-        border.width: 1
-        border.color: f.activeFocus ? Theme.accent : Theme.border
+        border.width: f.activeFocus ? 1.5 : 0   // campo rebaixado (escuro); a borda so marca o foco
+        border.color: Theme.accent
     }
 }

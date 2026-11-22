@@ -133,7 +133,7 @@ SetPage {
                     Item {
                         id: ed
                         width: parent.width; height: Math.min(240, width * 9 / 16)
-                        Rectangle { anchors.fill: parent; radius: 10; color: Theme.track; border.width: 1; border.color: Theme.border }
+                        Rectangle { anchors.fill: parent; radius: 10; color: Theme.track; border.width: 0 }
                         Repeater {
                             model: Collage.leafRects
                             delegate: Rectangle {

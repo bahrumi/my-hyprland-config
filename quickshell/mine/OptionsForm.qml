@@ -132,7 +132,7 @@ Column {
                         z: 5
                         anchors { right: parent.left; rightMargin: 4; verticalCenter: parent.verticalCenter }
                         width: rt.implicitWidth + 14; height: 22; radius: 7
-                        color: Theme.card; border.width: 1; border.color: Theme.border
+                        color: Theme.card; border.width: 0
                         UiText { id: rt; anchors.centerIn: parent; text: "Voltar ao padrão"; color: Theme.text; font.pixelSize: 11 }
                     }
                     MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: form.doReset(row.modelData) }
@@ -176,7 +176,7 @@ Column {
                         readonly property bool on: sc.vv === modelData[0]
                         height: 30; width: chip.implicitWidth + 22; radius: 10
                         color: on ? Theme.accent : (cm.containsMouse ? Theme.cardHi : Theme.track)
-                        border.width: 1; border.color: on ? Theme.accent : Theme.border
+                        border.width: 0
                         Behavior on color { ColorAnimation { duration: 120 } }
                         Row {
                             id: chip
@@ -422,7 +422,7 @@ Column {
                             z: 5
                             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: 6 }
                             width: tt.implicitWidth + 14; height: 22; radius: 7
-                            color: Theme.card; border.width: 1; border.color: Theme.border
+                            color: Theme.card; border.width: 0
                             UiText { id: tt; anchors.centerIn: parent; text: form.roleNames[sw.modelData] ?? sw.modelData; color: Theme.text; font.pixelSize: 11 }
                         }
                         MouseArea { id: swm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: form.set(rc.dd.key, sw.modelData) }
@@ -448,7 +448,7 @@ Column {
                 id: ith
                 width: 68; height: 48; radius: 10; color: Theme.track; clip: true
                 anchors.verticalCenter: parent.verticalCenter
-                border.width: 1; border.color: Theme.border
+                border.width: 0
                 Image { anchors.fill: parent; source: ic.vv ? "file://" + ic.vv : ""; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(136, 96); asynchronous: true }
                 UiIcon { visible: !ic.vv; anchors.centerIn: parent; name: "image"; size: 18; color: Theme.muted }
             }

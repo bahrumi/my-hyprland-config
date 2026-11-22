@@ -33,7 +33,7 @@ Item {
         height: Math.min(g.height - 80, gs.y + g.maxRows * 206 + 14)
         radius: 22
         color: Theme.gl(Theme.bg, 1)   // segue o Vidro (Aparencia); o blur vem da regra da camada mine-desktop
-        border.width: 1; border.color: Theme.border
+        border.width: 0
         opacity: g.k
         scale: 0.97 + 0.03 * g.k
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
@@ -91,7 +91,7 @@ Item {
                         readonly property var c: DeskState.info(modelData)
                         width: flow.tw; height: 112 + 82; radius: 16
                         color: tm.containsMouse ? Theme.cardHi : Theme.track
-                        border.width: 1; border.color: Theme.border
+                        border.width: 0
                         scale: tm.pressed ? 0.97 : 1
                         Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                         Behavior on color { ColorAnimation { duration: 140 } }

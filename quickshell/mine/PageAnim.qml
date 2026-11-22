@@ -49,7 +49,7 @@ SetPage {
             Rectangle {   // CSS (curvas) ou resumo da mola, no canto
                 anchors { right: parent.right; top: parent.top; margins: 10 }
                 width: cssT.implicitWidth + 16; height: 24; radius: 8
-                color: Theme.card; border.width: 1; border.color: Theme.border
+                color: Theme.card; border.width: 0
                 UiText {
                     id: cssT; anchors.centerIn: parent; color: Theme.muted; font.pixelSize: 11; font.family: Theme.mono
                     text: page.isSpring ? "massa " + (page.cur.mass ?? 1) + " · rigidez " + (page.cur.stiffness ?? 0) + " · amort. " + (page.cur.dampening ?? 0) : page.css
@@ -65,7 +65,7 @@ SetPage {
             readonly property real t: ed.t
             Rectangle {   // deslizar
                 width: parent.width; height: demos.bh; radius: 12
-                color: Theme.card; border.width: 1; border.color: Theme.border; clip: true
+                color: Theme.card; border.width: 0; clip: true
                 UiText { x: 12; y: 8; text: "Deslizar"; color: Theme.muted; font.pixelSize: 11; font.weight: Font.DemiBold }
                 Rectangle { x: 16; width: parent.width - 32; y: parent.height * 0.62; height: 4; radius: 2; color: Theme.cardHi }
                 Rectangle { width: 24; height: 24; radius: 8; y: parent.height * 0.62 - 10; x: 16 + demos.t * (parent.width - 32 - width); color: "transparent"; border.width: 1.5; border.color: Qt.rgba(1, 1, 1, 0.25) }
@@ -73,7 +73,7 @@ SetPage {
             }
             Rectangle {   // crescer
                 width: parent.width; height: demos.bh; radius: 12
-                color: Theme.card; border.width: 1; border.color: Theme.border; clip: true
+                color: Theme.card; border.width: 0; clip: true
                 UiText { x: 12; y: 8; text: "Crescer"; color: Theme.muted; font.pixelSize: 11; font.weight: Font.DemiBold }
                 Rectangle { anchors.centerIn: parent; anchors.verticalCenterOffset: 8; width: 46; height: 46; radius: 12; color: "transparent"; border.width: 1.5; border.color: Qt.rgba(1, 1, 1, 0.18); scale: 0.3 + 0.7 * demos.t }
                 Rectangle {
@@ -85,7 +85,7 @@ SetPage {
             }
             Rectangle {   // painel da moldura
                 width: parent.width; height: demos.bh; radius: 12
-                color: Theme.card; border.width: 1; border.color: Theme.border; clip: true
+                color: Theme.card; border.width: 0; clip: true
                 UiText { x: 12; y: 8; text: "Painel"; color: Theme.muted; font.pixelSize: 11; font.weight: Font.DemiBold }
                 Item {
                     id: scr
@@ -190,7 +190,7 @@ SetPage {
                         id: stat
                         required property var modelData
                         height: 40; width: sc.implicitWidth + 24; radius: 10
-                        color: Theme.track; border.width: 1; border.color: Theme.border
+                        color: Theme.track; border.width: 0
                         Row {
                             id: sc
                             anchors.centerIn: parent

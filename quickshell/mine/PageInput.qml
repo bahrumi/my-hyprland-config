@@ -24,7 +24,7 @@ SetPage {
                     readonly property bool have: SysTheme.installed.indexOf(modelData.pkg) >= 0
                     width: (dl.width - SetK.textX - SetK.pad - SetK.sm) / 2; height: 54; radius: 12
                     color: pm.containsMouse && !have ? Theme.cardHi : "transparent"
-                    border.width: 1; border.color: Theme.border
+                    border.width: 0
                     Column {
                         anchors { left: parent.left; leftMargin: 12; right: pb.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                         spacing: 2
@@ -201,7 +201,7 @@ SetPage {
                                 property bool have: SysTheme.hasFont(modelData.family)
                                 width: (parent.width - SetK.sm) / 2; height: 60; radius: 12
                                 color: fm.containsMouse && !have ? Theme.cardHi : Theme.track
-                                border.width: 1; border.color: have ? Theme.tint(0.5) : Theme.border
+                                border.width: 0
                                 Column {
                                     anchors { left: parent.left; leftMargin: 12; right: act.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                                     spacing: 2

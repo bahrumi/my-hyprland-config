@@ -56,7 +56,7 @@ SetRow {
             Rectangle {
                 anchors.centerIn: parent; width: 22; height: 22; radius: 7
                 color: sc.mode === "hex" ? sc.value : "transparent"
-                border.width: 1; border.color: Theme.border
+                border.width: 0
                 UiIcon { anchors.centerIn: parent; name: "eyedropper"; size: 12; color: Theme.accentText; style: Text.Outline; styleColor: Qt.rgba(0, 0, 0, 0.4) }
             }
             MouseArea {

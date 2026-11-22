@@ -12,7 +12,7 @@ Rectangle {
 
     radius: 14
     color: Theme.glc(Theme.card, 1.15)
-    border.width: 1
+    border.width: 0   // o tom separa (sem contorno)
     border.color: Theme.border
 
     Item {

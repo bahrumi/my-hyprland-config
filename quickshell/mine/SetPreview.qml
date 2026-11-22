@@ -13,7 +13,7 @@ Rectangle {
     height: 200
     radius: SetK.boxRadius + 4
     color: Theme.track
-    border.width: 1
+    border.width: 0   // caixa rebaixada: o tom basta
     border.color: Theme.border
     clip: true
     HoverHandler { id: hh }

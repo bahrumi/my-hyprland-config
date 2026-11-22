@@ -169,7 +169,9 @@ Singleton {
             + '    hl.dispatch(hl.dsp.window.center({ window = w }))\n'
             + 'end)'
     }
-    function lua() { return [configLua(), opacityLua(), gapsLua(), floatLua(), monitorLua(), autostartLua()].filter(x => x).join("\n") }
+    // sombra das janelas: a cor padrao do Hyprland (ee1a1a1a) e pesada; uma sombra preta bem translucida da profundidade sem sujar (como em end4/caelestia)
+    function shadowLua() { return cfg["decoration:shadow:enabled"] === true ? 'hl.config({ decoration = { shadow = { color = "rgba(00000040)", color_inactive = "rgba(00000024)" } } })' : "" }
+    function lua() { return [configLua(), shadowLua(), opacityLua(), gapsLua(), floatLua(), monitorLua(), autostartLua()].filter(x => x).join("\n") }
 
     // ---- leitura dos valores atuais ----
     readonly property string script: Qt.resolvedUrl("scripts/hyprget.py").toString().replace("file://", "")

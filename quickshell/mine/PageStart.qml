@@ -46,7 +46,7 @@ SetPage {
                     spacing: 6
                     Repeater {
                         model: ["primary", "secondary", "tertiary", "primaryContainer", "secondaryContainer", "tertiaryContainer"]
-                        delegate: Rectangle { required property string modelData; width: 26; height: 26; radius: 13; color: Theme.role(modelData); border.width: 1; border.color: Theme.border }
+                        delegate: Rectangle { required property string modelData; width: 26; height: 26; radius: 13; color: Theme.role(modelData); border.width: 0 }
                     }
                 }
                 UiSeg {
@@ -98,7 +98,7 @@ SetPage {
                     width: qg.tw; height: 60; radius: 16
                     opacity: avail ? 1 : 0.55
                     color: on ? Theme.accent : (qm.containsMouse ? Theme.cardHi : Theme.glc(Theme.card, 1))
-                    border.width: 1; border.color: on ? Theme.accent : Theme.border
+                    border.width: 0
                     scale: qm.pressed ? 0.97 : 1
                     Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                     Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: SetK.fast } }
@@ -154,8 +154,8 @@ SetPage {
                     height: 30; width: scr.implicitWidth + 22; radius: 15
                     scale: scm.pressed ? 0.97 : 1
                     Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                    color: scm.containsMouse ? Theme.tint(0.16) : Theme.track
-                    border.width: 1; border.color: scm.containsMouse ? Theme.tint(0.5) : Theme.border
+                    color: scm.containsMouse ? Theme.tint(0.16) : Theme.fill
+                    border.width: 0
                     Row {
                         id: scr
                         anchors.centerIn: parent
@@ -209,7 +209,7 @@ SetPage {
                     Rectangle {
                         width: parent.width; height: width * 9 / 16 + 4; radius: 12
                         color: allm.containsMouse ? Theme.cardHi : Theme.track
-                        border.width: 1; border.color: allm.containsMouse ? Theme.tint(0.5) : Theme.border
+                        border.width: 0
                         UiIcon { anchors.centerIn: parent; name: Looks.list.length ? "chevRight" : "plus"; size: 22; color: Theme.accent }
                         MouseArea { id: allm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Settings.settingsPage = "looks" }
                     }

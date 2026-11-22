@@ -23,8 +23,7 @@ Rectangle {
     scale: ma.pressed && !editing ? 0.97 : 1
     Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     color: on ? Theme.tint(ma.pressed ? 0.38 : ma.containsMouse ? 0.30 : 0.22) : (ma.containsMouse && t.avail ? Theme.cardHi : Theme.glc(Theme.card, 1.15))
-    border.width: 1
-    border.color: on ? Theme.tint(0.55) : Theme.border
+    border.width: 0   // o tom (e a tinta quando ligado) ja separa
     Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: 140 } }
 
     Rectangle {

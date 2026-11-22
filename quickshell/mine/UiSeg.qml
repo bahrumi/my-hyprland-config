@@ -13,9 +13,8 @@ Rectangle {
     width: fill && parent ? parent.width : row.implicitWidth + 8
     height: 36
     radius: 10
-    color: Theme.track
-    border.width: 1
-    border.color: Theme.border
+    color: Theme.fill
+    border.width: 0
 
     Rectangle {
         id: pill

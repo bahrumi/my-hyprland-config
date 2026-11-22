@@ -150,7 +150,7 @@ SetPage {
                 UiText { id: mlbl; anchors.verticalCenter: parent.verticalCenter; text: meter.fail ? "Medidor indisponível (precisa do pw-cat, do pipewire)" : meter.on ? "Nível ao vivo" : "Microfone mudo"; color: Theme.muted; font.pixelSize: SetK.fDesc }
                 Rectangle {
                     anchors { left: mlbl.right; leftMargin: SetK.md; right: parent.right; verticalCenter: parent.verticalCenter }
-                    height: 8; radius: 4; color: Theme.track; border.width: 1; border.color: Theme.border
+                    height: 8; radius: 4; color: Theme.track; border.width: 0
                     Rectangle {
                         width: parent.width * meter.level / 100; height: parent.height; radius: 4
                         color: meter.level > 85 ? Theme.danger : Theme.accent

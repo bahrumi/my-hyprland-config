@@ -174,7 +174,7 @@ SetPage {
                             readonly property bool on: page.pick.indexOf(modelData.id) >= 0
                             height: 32; width: gr.implicitWidth + 22; radius: 16
                             color: on ? Theme.tint(0.2) : (gm.containsMouse ? Theme.cardHi : Theme.track)
-                            border.width: 1; border.color: on ? Theme.accent : Theme.border
+                            border.width: 0
                             Row {
                                 id: gr
                                 anchors.centerIn: parent

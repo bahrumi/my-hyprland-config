@@ -128,14 +128,14 @@ SetPage {
                 Rectangle {
                     width: 54; height: 54; radius: 14
                     color: am.containsMouse ? Theme.cardHi : "transparent"
-                    border.width: 1; border.color: Theme.border
+                    border.width: 0
                     UiIcon { anchors.centerIn: parent; name: "plus"; size: 20; color: Theme.accent }
                     MouseArea { id: am; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Settings.addBar("top"); page.cur = Settings.bars.length - 1 } }
                 }
                 Rectangle {
                     width: 54; height: 54; radius: 14
                     color: dkm.containsMouse ? Theme.cardHi : "transparent"
-                    border.width: 1; border.color: Theme.border
+                    border.width: 0
                     UiIcon { anchors.centerIn: parent; name: "dock"; size: 20; color: Theme.accent }
                     MouseArea { id: dkm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Settings.addDock(); page.cur = Settings.bars.length - 1 } }
                 }

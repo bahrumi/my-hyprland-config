@@ -319,7 +319,7 @@ Scope {
                     visible: body.collapsed
                     width: parent.width; height: 36; radius: 10
                     color: sM.containsMouse ? Theme.cardHi : Theme.track
-                    border.width: 1; border.color: Theme.border
+                    border.width: 0
                     UiIcon { anchors.centerIn: parent; name: "search"; size: 16; color: Theme.muted }
                     MouseArea { id: sM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: body.focusSearch() }
                 }
@@ -487,7 +487,7 @@ Scope {
             x: side.width + 10
             y: Math.max(10, Math.min(body.height - height - 10, tools.mapToItem(body, 0, 0).y - 8))
             width: 300; height: rcCol.implicitHeight + 28; radius: 14
-            color: Theme.cardHi; border.width: 1; border.color: Theme.border
+            color: Theme.cardHi; border.width: 1; border.color: Theme.border   // flutua: contorno
             MouseArea { anchors.fill: parent }
             Column {
                 id: rcCol
@@ -674,8 +674,8 @@ Scope {
                             height: 30; width: jr.implicitWidth + 22; radius: 15
                             scale: jm.pressed ? 0.97 : 1
                             Behavior on scale { enabled: root.open; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                            color: on ? Theme.cardHi : jm.containsMouse ? Theme.tint(0.16) : Theme.track
-                            border.width: 1; border.color: jm.containsMouse && !on ? Theme.tint(0.5) : Theme.border
+                            color: on ? Theme.tint(0.22) : jm.containsMouse ? Theme.fillHi : Theme.fill   // tom, sem contorno
+                            border.width: 0
                             Behavior on color { enabled: root.open && !ThemeColors.fading; ColorAnimation { duration: SetK.fast } }
                             Row {
                                 id: jr
@@ -714,8 +714,8 @@ Scope {
                         required property var modelData
                         required property int index
                         width: parent.width; height: 54; radius: 12
-                        color: rrm.containsMouse || (index === 0) ? Theme.cardHi : Theme.track
-                        border.width: 1; border.color: index === 0 ? Theme.tint(0.45) : Theme.border
+                        color: index === 0 ? Theme.tint(0.16) : rrm.containsMouse ? Theme.fillHi : Theme.fill   // primeiro resultado (Enter) com a tinta do acento
+                        border.width: 0
                         Item {
                             id: rrIc
                             x: 14; anchors.verticalCenter: parent.verticalCenter

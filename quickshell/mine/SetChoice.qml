@@ -54,9 +54,9 @@ SetRow {
                     id: frame
                     width: parent.width; height: c.thumbHeight
                     radius: 12
-                    color: tile.on ? Theme.tint(0.16) : Theme.track
-                    border.width: tile.on ? 2 : 1
-                    border.color: tile.on ? Theme.accent : (tm.containsMouse ? Theme.tint(0.5) : Theme.border)
+                    // escolhida: tinta do acento + selo; as outras: preenchimento neutro (sem contorno)
+                    color: tile.on ? Theme.tint(0.2) : (tm.containsMouse ? Theme.fillHi : Theme.fill)
+                    border.width: 0
                     clip: true
                     scale: tm.pressed ? 0.97 : 1
                     Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }

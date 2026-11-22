@@ -92,6 +92,10 @@ Singleton {
 
     // fundo rebaixado (trilhos, campos, seletores) dentro de um cartao
     readonly property color track: Qt.rgba(bg.r, bg.g, bg.b, 0.55)
+    // preenchimento de controles (botao, segmentos, opcoes): a cor do texto bem translucida, funciona sobre qualquer superficie.
+    // O sistema separa por tom, nao por linha: borda so para foco, destaque e erro (end4, caelestia, DankMaterialShell, Apple)
+    readonly property color fill: Qt.rgba(text.r, text.g, text.b, 0.07)
+    readonly property color fillHi: Qt.rgba(text.r, text.g, text.b, 0.12)
     // destaque translucido (fundo de item selecionado)
     function tint(a: real): color { return Qt.rgba(accent.r, accent.g, accent.b, a) }
 

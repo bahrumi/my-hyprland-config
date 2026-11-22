@@ -189,7 +189,7 @@ SetPage {
                                 readonly property bool on: Settings.list(Settings.desktopMenuHidden).indexOf(modelData.type) < 0
                                 height: 30; width: mr.implicitWidth + 22; radius: 10
                                 color: on ? Theme.tint(0.16) : (mm.containsMouse ? Theme.cardHi : "transparent")
-                                border.width: 1; border.color: on ? Theme.accent : Theme.border
+                                border.width: 0
                                 opacity: on ? 1 : 0.6
                                 Row {
                                     id: mr

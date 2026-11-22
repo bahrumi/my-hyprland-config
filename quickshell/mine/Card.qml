@@ -13,7 +13,7 @@ Rectangle {
     height: implicitHeight
     radius: 16
     color: Theme.glc(Theme.card, 1)
-    border.width: 1 + glow
+    border.width: glow > 0.01 ? 1 + glow : 0   // separa pelo tom; a borda so aparece no destaque
     border.color: glow > 0.01 ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35 + 0.65 * glow) : Theme.border
     // acende a borda por um instante (a busca das configuracoes usa ao abrir um resultado)
     property real glow: 0

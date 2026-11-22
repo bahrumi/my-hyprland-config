@@ -52,7 +52,7 @@ Column {
                 id: fr
                 required property var modelData
                 height: 3 * 11 + 22; width: frow.implicitWidth + 12; radius: 10
-                color: Theme.track; border.width: 1; border.color: Theme.border
+                color: Theme.track; border.width: 0
                 Column {
                     id: frow
                     anchors.centerIn: parent

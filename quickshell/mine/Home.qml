@@ -290,9 +290,11 @@ Scope {
                                         required property var modelData
                                         readonly property bool on: root.tab === modelData.id
                                         width: 42; height: 42; radius: 12
-                                        color: !on && rtm.containsMouse ? Theme.cardHi : "transparent"   // a aba atual fica sobre o destaque deslizante
+                                        color: cover < 0.5 && rtm.containsMouse ? Theme.cardHi : "transparent"   // a aba atual fica sobre o destaque deslizante
                                         Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: 140 } }
-                                        UiIcon { anchors.centerIn: parent; name: rt.modelData.icon; size: 20; color: rt.on ? Theme.accentText : (rtm.containsMouse ? Theme.text : Theme.muted) }
+                                        // o icone acende conforme o destaque passa por cima dele (quanto da pilula o cobre), nao na hora do clique
+                                        readonly property real cover: Math.max(0, Math.min(1, (Math.min(railSel.b, 7 + y + 42) - Math.max(railSel.a, 7 + y)) / 42))
+                                        UiIcon { anchors.centerIn: parent; name: rt.modelData.icon; size: 20; color: Qt.tint(rtm.containsMouse ? Theme.text : Theme.muted, Qt.rgba(Theme.accentText.r, Theme.accentText.g, Theme.accentText.b, rt.cover)) }
                                         MouseArea { id: rtm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.tab = rt.modelData.id }
                                         Rectangle {   // nome da aba ao passar o mouse
                                             id: rtTip
@@ -361,7 +363,7 @@ Scope {
                                 width: Math.min(parent.width - 24, 440); height: Math.min(parent.height - 16, dlgItem.implicitHeight)
                                 radius: 16; clip: true
                                 color: Theme.bg
-                                border.width: 1; border.color: Theme.border
+                                border.width: 0
                                 MouseArea { anchors.fill: parent }
                                 NightDialog { id: dlgItem; visible: root.dialog === "night"; anchors.fill: parent; onCloseRequested: root.dialog = "" }
                             }

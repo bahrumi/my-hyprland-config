@@ -17,7 +17,7 @@ Item {
         height: 34
         Rectangle {
             anchors { left: parent.left; right: tools.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-            height: 30; radius: 10; color: Theme.track; border.width: 1; border.color: Theme.border
+            height: 30; radius: 10; color: Theme.track; border.width: 0
             UiText {
                 anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
                 verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
@@ -132,7 +132,7 @@ Item {
         id: sugBox
         anchors { left: parent.left; right: parent.right; bottom: inBox.top; bottomMargin: tab.sugg.length ? 6 : 0 }
         height: tab.sugg.length ? sugCol.implicitHeight + 8 : 0
-        visible: height > 0; radius: 10; color: Theme.card; border.width: 1; border.color: Theme.border
+        visible: height > 0; radius: 10; color: Theme.card; border.width: 0
         Column {
             id: sugCol
             x: 4; y: 4; width: parent.width - 8
