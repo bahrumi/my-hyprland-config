@@ -90,7 +90,8 @@ Scope {
                 width: win.sz.width; height: win.sz.height
                 radius: win.kind === "tip" ? 12 : 20
                 color: Theme.gl(Theme.bg, 1.25)
-                border.width: 1; border.color: Theme.border
+                border.width: 0   // a borda de vidro (ultimo filho) faz o contorno
+                GlassRim { anchors.fill: parent; z: 100; radius: parent.radius }
                 opacity: Math.min(1, root.k * 1.4)
                 scale: 0.96 + 0.04 * Math.min(1, root.k)
                 transformOrigin: win.side === "bottom" ? Item.Bottom : win.side === "top" ? Item.Top : win.side === "left" ? Item.Left : Item.Right

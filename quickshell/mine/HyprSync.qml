@@ -24,7 +24,7 @@ Singleton {
     }
     // blur da moldura e das janelas de vidro do shell (configuracoes, launcher, senha do polkit, editor de foto); o launcher tambem sem animacao propria do Hyprland
     function ruleLine(): string {
-        const tail = ", blur = " + Settings.shellBlur + ", ignore_alpha = " + (Settings.shellIgnoreAlpha / 100).toFixed(2) + " })"
+        const tail = ", blur = " + Settings.shellBlur + ", ignore_alpha = " + root.frameIgnore.toFixed(2) + " })"
         return ["mine-frame", "mine-settings", "mine-launcher", "mine-launcher-docked", "mine-polkit", "mine-photo"].map(n => 'hl.layer_rule({ match = { namespace = "' + n + '" }' + tail).join("\n")
             + '\nhl.layer_rule({ match = { namespace = "mine-launcher-docked" }, no_anim = true })'
             + '\nhl.layer_rule({ match = { namespace = "mine-notifications" }, no_anim = true })'
@@ -105,7 +105,10 @@ Singleton {
     onCursorSigChanged: if (ready) timer.restart()
 
     // mudancas que exigem recarregar a config (regra de camada) x mudancas ao vivo
-    readonly property string ruleSig: Settings.shellBlur + "/" + Settings.shellIgnoreAlpha + "/" + Settings.blurManaged + "/" + floatRules() + "/" + Settings.desktopBlur + "/" + HyprConf.floatLua()   // desligar o controle tambem recarrega (volta aos valores do HyprMod)
+    // limite de alfa do blur da moldura: logo abaixo da opacidade do vidro. Com 0.49 os pixels da borda (antialias, 50-85 %)
+    // eram desfocados mas deixavam passar mais do fundo clareado pelo blur que o miolo: um fio claro pontilhado na borda
+    readonly property real frameIgnore: Settings.glass ? Math.max(Settings.shellIgnoreAlpha / 100, Settings.glassOpacityEff / 100 - 0.06) : Settings.shellIgnoreAlpha / 100
+    readonly property string ruleSig: Settings.shellBlur + "/" + frameIgnore.toFixed(2) + "/" + Settings.blurManaged + "/" + floatRules() + "/" + Settings.desktopBlur + "/" + HyprConf.floatLua()   // desligar o controle tambem recarrega (volta aos valores do HyprMod)
     readonly property string blurSig: Settings.blurManaged + "/" + blurTable()
     property string lastRule: ""
     property bool ready: false

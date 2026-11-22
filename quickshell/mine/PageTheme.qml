@@ -345,8 +345,13 @@ SetPage {
         SetSlider {
             visible: Settings.glass && !Settings.glassAuto
             icon: "opacity"; label: Settings.glassSplit ? "Opacidade do fundo" : "Opacidade do vidro"; description: "Quanto menor, mais se vê o que está atrás"
-            from: 10; to: 100; step: 5; unit: " %"; def: 60
+            from: 50; to: 100; step: 5; unit: " %"; def: 60   // abaixo de 50 o texto dos paineis perde contraste e o desfoque some
             value: Settings.glassOpacity; onMoved: v => Settings.glassOpacity = Math.round(v)
+        }
+        SetSlider {
+            icon: "sparkle"; label: "Brilho do vidro"; description: "Um fio de luz no topo das barras, painéis e janelas flutuantes (0 = sem)"
+            from: 0; to: 100; step: 5; unit: " %"; def: 55
+            value: Settings.glassRim; onMoved: v => Settings.glassRim = Math.round(v)
         }
         SetRow {
             icon: "night"; label: "Fundo OLED"; description: "Fundos pretos puros; economizam energia em telas OLED"

@@ -1,22 +1,85 @@
 // Moldura desenhada na GPU (shaders/frame.frag): recebe as caixas que o Geometry.compute calcula e une tudo
 // com uma mistura suave. Sem triangulacao na CPU nem camada com multisample a cada quadro da animacao.
 // Ate 8 blocos (barras, paineis, avisos); com mais, quem usa cai no desenho antigo (ver 'fits').
+// Vidro: brilho por dentro da borda (rimA, Settings.glassRim). Elastico: cada bloco que anda se alonga na direcao em que cresce
+// e incha um pouco, proporcional a velocidade, e volta numa mola ao parar (ideia da deformacao do caelestia; aqui o vidro so
+// cresce, nunca fica menor que o conteudo, que tem tamanho fixo). A fisica so roda enquanto algo se mexe.
 import QtQuick
 
 ShaderEffect {
     id: fx
     required property var geo
     property color fill: "black"
+    // troca de tema: a paleta muda em passos (~20 por segundo); a moldura, a maior superficie, desliza entre eles na GPU
+    Behavior on fill { ColorAnimation { duration: 90 } }
     readonly property var bl: geo && geo.sdf ? geo.sdf.blocks : []
     readonly property bool fits: bl.length <= 8
+    readonly property real elastic: Settings.frameElastic / 100
 
-    function bx(i) { const b = bl[i]; return b ? Qt.vector4d(b.b[0], b.b[1], b.b[2], b.b[3]) : Qt.vector4d(-9, -9, -9, -9) }
-    function bp(i) { const b = bl[i]; return b ? Qt.vector4d(b.g, b.k, 0, 0) : Qt.vector4d(0, 0, 0, 0) }
+    // ---- fisica da deformacao (por bloco, pela chave id) ----
+    // a velocidade sai de cada mudanca da geometria (no mesmo instante, sem atrasar um quadro); o relogio (FrameAnimation)
+    // so integra a mola depois que a geometria para de mudar
+    property var phys: ({})
+    property var dbl: bl          // blocos ja deformados (o que vai para o shader)
+    property bool moving: false
+    property double lastChange: 0
+    onBlChanged: {
+        if (elastic <= 0.001) { dbl = bl; return }
+        const now = Date.now(), p = phys
+        for (const b of bl) {
+            let s = p[b.id]
+            if (!s || s.side !== b.s) { s = p[b.id] = { side: b.s, d: b.vb, t: now, ti: now, x: 1, v: 0, tg: 1 }; continue }
+            const dt = Math.max(0.008, (now - s.t) / 1000)
+            s.tg = 1 + Math.min(Math.abs(b.vb - s.d) / dt * b.amt * elastic, 0.25)
+            s.d = b.vb; s.t = now
+        }
+        lastChange = now
+        integrate(now)
+        moving = true
+    }
+    FrameAnimation {
+        running: fx.visible && fx.moving
+        onTriggered: {
+            const now = Date.now()
+            if (now - fx.lastChange > 40) for (const k in fx.phys) fx.phys[k].tg = 1   // parou de andar: a mola volta ao normal
+            if (fx.integrate(now) && now - fx.lastChange > 40) { fx.moving = false; fx.dbl = fx.bl }
+        }
+    }
+    function boxOf(b, sn, st) {
+        // alonga a profundidade a partir da borda da tela e incha a largura em volta do centro (nunca menos que 1)
+        const c = (b.lo + b.hi) / 2, hw = (b.hi - b.lo) / 2 * st
+        const vb = b.det ? b.vb : b.vb * sn, va = b.va
+        const W = fx.width, H = fx.height, lo = c - hw, hi = c + hw
+        return b.s === "top" ? [lo, va, hi, vb] : b.s === "bottom" ? [lo, H - vb, hi, H - va] : b.s === "left" ? [va, lo, vb, hi] : [W - vb, lo, W - va, hi]
+    }
+    // integra a mola de cada bloco ate agora e monta as caixas; devolve true se tudo ja esta parado
+    function integrate(now) {
+        const out = [], p = phys
+        let rest = true
+        for (const b of bl) {
+            const s = p[b.id]
+            if (!s) { out.push(b); continue }
+            const dt = Math.max(0, Math.min(0.05, (now - s.ti) / 1000)); s.ti = now
+            // mola subamortecida com amortecimento implicito (estavel mesmo com quadro lento): k 200, c 16 como no caelestia
+            s.v = (s.v - 200 * (s.x - s.tg) * dt) / (1 + 16 * dt)
+            s.x += s.v * dt
+            if (Math.abs(s.x - 1) > 0.001 || Math.abs(s.v) > 0.02 || s.tg > 1.001) rest = false
+            const sn = Math.max(1, s.x), st = 1 + (sn - 1) * 0.5
+            out.push(sn > 1.0005 ? { b: boxOf(b, sn, st), g: b.g, k: b.k } : b)
+        }
+        dbl = out
+        return rest
+    }
+
+    function bx(i) { const b = dbl[i]; return b ? Qt.vector4d(b.b[0], b.b[1], b.b[2], b.b[3]) : Qt.vector4d(-9, -9, -9, -9) }
+    function bp(i) { const b = dbl[i]; return b ? Qt.vector4d(b.g, b.k, 0, 0) : Qt.vector4d(0, 0, 0, 0) }
 
     readonly property vector2d res: Qt.vector2d(width, height)
     readonly property vector4d hole: geo && geo.sdf ? Qt.vector4d(geo.sdf.hole[0], geo.sdf.hole[1], geo.sdf.hole[2], geo.sdf.hole[3]) : Qt.vector4d(0, 0, width, height)
     readonly property real holeR: geo && geo.sdf ? geo.sdf.r : 0
-    readonly property int count: Math.min(8, bl.length)
+    readonly property int count: Math.min(8, dbl.length)
+    readonly property real rimA: Settings.glass ? Settings.glassRim / 100 : Settings.glassRim / 250
+    readonly property color rimCol: Theme.rimLight
     readonly property vector4d b0: bx(0)
     readonly property vector4d b1: bx(1)
     readonly property vector4d b2: bx(2)

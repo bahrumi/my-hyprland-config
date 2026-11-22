@@ -14,7 +14,9 @@ Singleton {
     readonly property color muted: Settings.themeOn ? ThemeColors.muted : "#8f8a99"
     readonly property color accent: Settings.accent
     // fontes (Aparencia > Fontes): vazio = a do sistema
-    readonly property string sysFont: Qt.application.font.family
+    // fonte padrao: Adwaita Sans (a da interface do GNOME, derivada da Inter: desenho limpo, numeros tabulares, varios pesos);
+    // sem ela instalada, a do sistema
+    readonly property string sysFont: Qt.fontFamilies().indexOf("Adwaita Sans") >= 0 ? "Adwaita Sans" : Qt.application.font.family
     readonly property string font: Settings.fontUi !== "" ? Settings.fontUi : sysFont
     // papeis de fonte (Aparencia > Fontes): vazio = a da interface
     readonly property string fontNumbers: Settings.fontNumbers !== "" ? Settings.fontNumbers : font      // relogios e numeros grandes
@@ -95,6 +97,7 @@ Singleton {
     // preenchimento de controles (botao, segmentos, opcoes): a cor do texto bem translucida, funciona sobre qualquer superficie.
     // O sistema separa por tom, nao por linha: borda so para foco, destaque e erro (end4, caelestia, DankMaterialShell, Apple)
     readonly property color fill: Qt.rgba(text.r, text.g, text.b, 0.07)
+    readonly property color rimLight: Qt.rgba(1, 1, 1, 0.9)   // luz da borda de vidro (moldura e janelas flutuantes)
     readonly property color fillHi: Qt.rgba(text.r, text.g, text.b, 0.12)
     // destaque translucido (fundo de item selecionado)
     function tint(a: real): color { return Qt.rgba(accent.r, accent.g, accent.b, a) }

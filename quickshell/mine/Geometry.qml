@@ -320,12 +320,15 @@ Singleton {
             // caixas em coordenadas de tela (va..vb = profundidade a partir da borda deste lado); k = raio da mistura suave com a moldura.
             // a mistura cubica tem curvatura continua; 1.76x o raio do arco da a mesma profundidade da curva antiga
             const sbox = (lo, hi, va, vb) => s === "top" ? [lo, va, hi, vb] : s === "bottom" ? [lo, H - vb, hi, H - va] : s === "left" ? [va, lo, vb, hi] : [W - vb, lo, W - va, hi]
-            for (const it of main) if (it.te - base > 0.5) sdf.push({ b: sbox(it.lo, it.hi, -60, it.te), g: it.ge, k: (it.att ? Math.max(r, it.fe) : it.fe) * 1.76 })
-            for (const it of items) if (it.sep && !it.det && it.te - base > 1.5) sdf.push({ b: sbox(it.lo, it.hi, -60, it.te), g: it.ge, k: it.fe * 1.76 })
+            // amt: quanto o bloco estica por px/s no elastico do FrameSdf (grande deforma pouco: "material mais grosso")
+            const amtOf = i => bars[i].picker ? 1.4e-5 : bars[i].notif ? 3e-5 : i === oIdx ? 6e-5 : 2e-5
+            const blk = (it, va, vb, g, k, det) => ({ b: sbox(it.lo, it.hi, va, vb), g: g, k: k, s: s, lo: it.lo, hi: it.hi, va: va, vb: vb, det: det, id: it.i + (it.sep ? "s" : "") + (det ? "d" : ""), amt: amtOf(it.i) })
+            for (const it of main) if (it.te - base > 0.5) sdf.push(blk(it, -60, it.te, it.ge, (it.att ? Math.max(r, it.fe) : it.fe) * 1.76, false))
+            for (const it of items) if (it.sep && !it.det && it.te - base > 1.5) sdf.push(blk(it, -60, it.te, it.ge, it.fe * 1.76, false))
             for (const it of S.dets) {
                 if (bars[it.i].noBg) continue
                 const th = thOf(it.i), v1f = base + it.lift + gapOf(it.i) + th, v1 = v1f - (1 - it.p) * (v1f + 6)
-                if (v1 > 0.5) sdf.push({ b: sbox(it.lo, it.hi, v1 - th, v1), g: Math.min(th / 2, bars[it.i].radius ?? 14), k: 2 * gapOf(it.i) })   // solta: so encosta (sem ponte) parada; liquida ao passar pela moldura
+                if (v1 > 0.5) sdf.push(blk(it, v1 - th, v1, Math.min(th / 2, bars[it.i].radius ?? 14), 2 * gapOf(it.i), true))   // solta: so encosta (sem ponte) parada; liquida ao passar pela moldura
             }
             for (const it of items) {
                 const t = it.t

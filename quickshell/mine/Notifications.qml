@@ -194,7 +194,8 @@ Scope {
                                 radius: Settings.notifRadius
                                 color: win.docked ? Qt.rgba(Theme.cardHi.r, Theme.cardHi.g, Theme.cardHi.b, 0.92) : Theme.gl(Settings.barColor, 1)
                                 // acoplado, o tom ja separa o cartao do bloco (como em caelestia e end4); a borda fica para o aviso critico
-                                border.width: win.docked && !card.critical ? 0 : 1
+                                border.width: card.critical ? 1 : 0   // solto: a borda de vidro; acoplado: o tom separa
+                                GlassRim { anchors.fill: parent; z: 100; visible: !win.docked && !card.critical && strength > 0.01; radius: parent.radius }
                                 border.color: card.critical ? Theme.danger : Theme.border
                                 scale: hover.hovered ? 1.015 : 1
                                 Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }

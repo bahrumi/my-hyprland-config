@@ -455,9 +455,10 @@ Scope {
                         width: win.box.width; height: win.box.height
                         radius: win.docked ? 0 : Settings.launcherRadius
                         color: win.docked ? "transparent" : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, Settings.glass ? Math.min(1, Settings.glassOpacityEff / 100 + 0.08) : 1)
-                        border.width: win.docked ? 0 : 1; border.color: Theme.border
+                        border.width: 0   // solto: a borda de vidro (abaixo) faz o contorno
                         clip: true
                         MouseArea { anchors.fill: parent }
+                        GlassRim { anchors.fill: parent; z: 100; visible: !win.docked && strength > 0.01; radius: parent.radius }
 
                         // ---- campo de busca ----
                         Item {

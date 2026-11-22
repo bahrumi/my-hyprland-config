@@ -75,6 +75,8 @@ Singleton {
     property alias shellBlur: adapter.shellBlur         // desfocar o fundo da moldura
     property alias shellIgnoreAlpha: adapter.shellIgnoreAlpha   // % de opacidade abaixo da qual nao desfoca
     property alias shellGrain: adapter.shellGrain       // grao proprio da moldura (%)
+    property alias glassRim: adapter.glassRim           // brilho de vidro nas bordas (moldura e janelas flutuantes), 0-100
+    property alias frameElastic: adapter.frameElastic   // quanto a moldura estica quando um painel anda, 0-100
     property alias frameSdf: adapter.frameSdf           // moldura desenhada na GPU (campos de distancia); false = desenho antigo (Shape)
     // ---- animacao de mostrar/esconder as barras (curva de bezier cubica: x1,y1,x2,y2 em centesimos) ----
     property alias animDuration: adapter.animDuration   // ms
@@ -847,6 +849,8 @@ Singleton {
             property int shellIgnoreAlpha: 5
             property int shellGrain: 0
             property bool frameSdf: true
+            property int glassRim: 55
+            property int frameElastic: 60
             property int animDuration: 260
             property int animX1: 5
             property int animY1: 70

@@ -202,7 +202,7 @@ SetPage {
             id: wSl
             visible: page.bar ? !page.bar.full && !page.bar.fit : false
             readonly property real sideLen: page.bar && (page.bar.side === "left" || page.bar.side === "right") ? (Quickshell.screens[0] ? Quickshell.screens[0].height : 1080) : (Quickshell.screens[0] ? Quickshell.screens[0].width : 1920)
-            icon: "swap_horizontal"; label: "Comprimento"; description: "Em % do lado da tela"; from: 3; to: 100; unit: " %"
+            icon: "swap_horizontal"; label: "Comprimento"; description: "Em % do lado da tela"; from: 10; to: 100; unit: " %"
             value: page.bar ? Math.round(Settings.barSize(page.bar, sideLen)) : 30; onMoved: v => page.setBar("size", Math.round(v))
         }
         SetSlider {
@@ -218,7 +218,7 @@ SetPage {
             UiButton { icon: "alignCenter"; kind: "ghost"; onClicked: { page.setBar("pos", 50); page.setBar("corner", "") } }
             UiButton { icon: pSl.vert ? "arrowDown" : "arrow_right"; kind: "ghost"; onClicked: { page.setBar("pos", 100); page.setBar("corner", "") } }
         }
-        SetSlider { icon: "bars"; label: "Espessura"; from: 24; to: 90; unit: " px"; value: page.bar ? page.bar.height : 0; onMoved: v => page.setBar("height", Math.round(v)) }
+        SetSlider { icon: "bars"; label: "Espessura"; from: 32; to: 72; unit: " px"; value: page.bar ? page.bar.height : 0; onMoved: v => page.setBar("height", Math.round(v)) }
         SetExpander {
             icon: "eye"; label: "Esconder automaticamente"; description: "Some e reaparece quando o mouse encosta na borda"
             checked: page.bar ? !!page.bar.autoHide : false
@@ -240,12 +240,12 @@ SetPage {
             icon: "tune"; label: "Avançado"; description: "Ajuste ao conteúdo, sem fundo, curvas, barra solta e divisão em abas"
             SetRow { visible: page.bar ? !page.bar.full : true; sub: true; label: "Ajustar ao conteúdo"; description: "A barra cresce e encolhe conforme os módulos (bom para o dock)"; checked: page.bar ? !!page.bar.fit : false; onToggled: on => page.setBar("fit", on) }
             SetRow { sub: true; label: "Sem fundo"; description: "Mostra só os módulos, soltos na tela (combine com pílulas)"; checked: page.bar ? !!page.bar.noBg : false; onToggled: on => page.setBar("noBg", on) }
-            SetSlider { visible: page.bar ? !!page.bar.detached : false; sub: true; label: "Distância da moldura"; from: 0; to: 40; unit: " px"; def: 8; value: page.bar ? (page.bar.gap ?? 8) : 8; onMoved: v => page.setBar("gap", Math.round(v)) }
+            SetSlider { visible: page.bar ? !!page.bar.detached : false; sub: true; label: "Distância da moldura"; from: 4; to: 24; unit: " px"; def: 8; value: page.bar ? (page.bar.gap ?? 8) : 8; onMoved: v => page.setBar("gap", Math.round(v)) }
             SetSlider { visible: page.bar ? !!page.bar.detached : false; sub: true; label: "Arredondamento"; from: 0; to: 40; unit: " px"; def: 14; value: page.bar ? (page.bar.radius ?? 14) : 14; onMoved: v => page.setBar("radius", Math.round(v)) }
             SetRow { visible: page.bar ? !!page.bar.detached : false; sub: true; label: "Contorno fino"; checked: page.bar ? !!page.bar.border : false; onToggled: on => page.setBar("border", on) }
             SetRow { visible: page.bar ? !!page.bar.detached : false; sub: true; label: "Sombra"; checked: page.bar ? !!page.bar.shadow : false; onToggled: on => page.setBar("shadow", on) }
-            SetSlider { visible: page.bar ? !page.bar.detached && !page.bar.full : false; sub: true; label: "Curva da subida"; description: "Sem mexer, vale a da moldura"; from: 0; to: 30; unit: " px"; value: page.bar ? (page.bar.fillet ?? Settings.fillet) : 0; onMoved: v => page.setBar("fillet", Math.round(v)) }
-            SetSlider { visible: page.bar ? !page.bar.detached && !page.bar.full : false; sub: true; label: "Cantos do topo"; description: "Sem mexer, valem os da moldura"; from: 0; to: 30; unit: " px"; value: page.bar ? (page.bar.topRadius ?? Settings.topRadius) : 0; onMoved: v => page.setBar("topRadius", Math.round(v)) }
+            SetSlider { visible: page.bar ? !page.bar.detached && !page.bar.full : false; sub: true; label: "Curva da subida"; description: "Sem mexer, vale a da moldura"; from: 6; to: 24; unit: " px"; value: page.bar ? (page.bar.fillet ?? Settings.fillet) : 0; onMoved: v => page.setBar("fillet", Math.round(v)) }
+            SetSlider { visible: page.bar ? !page.bar.detached && !page.bar.full : false; sub: true; label: "Cantos do topo"; description: "Sem mexer, valem os da moldura"; from: 6; to: 20; unit: " px"; value: page.bar ? (page.bar.topRadius ?? Settings.topRadius) : 0; onMoved: v => page.setBar("topRadius", Math.round(v)) }
             SetRow {
                 visible: page.bar ? !page.bar.detached && !page.bar.full : false
                 sub: true; label: "Formas prontas"; description: "Retangular tira as duas curvas; Da moldura volta a usar as dela"
@@ -298,7 +298,7 @@ SetPage {
             SetChoice { sub: true; label: "Alinhar os módulos"; iconsOnly: true; options: [["start", "Início", "alignLeft"], ["center", "Centro", "alignCenter"], ["end", "Fim", "alignRight"]]; value: page.secObj ? (page.secObj.align ?? "center") : "center"; onPicked: v => page.setSec("align", v) }
             SetSlider { sub: true; label: "Largura"; from: 0; to: 3000; step: 10; unit: " px"; zeroLabel: "Automática"; def: 0; value: page.secObj ? (page.secObj.width ?? 0) : 0; onMoved: v => page.setSec("width", Math.round(v)) }
             SetSlider { sub: true; label: "Deslocamento"; from: -1500; to: 1500; step: 10; unit: " px"; def: 0; value: page.secObj ? (page.secObj.offset ?? 0) : 0; onMoved: v => page.setSec("offset", Math.round(v)) }
-            SetSlider { sub: true; label: "Espaço entre módulos"; from: 0; to: 40; unit: " px"; def: 14; value: page.secObj ? (page.secObj.spacing ?? 14) : 14; onMoved: v => page.setSec("spacing", Math.round(v)) }
+            SetSlider { sub: true; label: "Espaço entre módulos"; from: 2; to: 24; unit: " px"; def: 14; value: page.secObj ? (page.secObj.spacing ?? 14) : 14; onMoved: v => page.setSec("spacing", Math.round(v)) }
             SetChoice { sub: true; label: "Estilo do grupo"; options: [["section", "Uma pílula", "circleOutline"], ["pills", "Uma por módulo", "dotsGrid"], ["segmented", "Segmentado", "view_column"]]; value: page.secObj ? (page.secObj.groupStyle ?? "section") : "section"; onPicked: v => page.setSec("groupStyle", v) }
             SetRow { visible: (page.secObj ? (page.secObj.groupStyle ?? "section") : "section") === "section"; sub: true; label: "Fundo em pílula"; description: "Um fundo arredondado atrás dos módulos"; checked: page.secObj ? !!page.secObj.bg : false; onToggled: on => page.setSec("bg", on) }
             SetColor {
@@ -306,7 +306,7 @@ SetPage {
                 sub: true; label: "Cor do fundo"; allowNone: true; note: ""
                 value: page.secObj ? (page.secObj.bgRole ?? "") : ""; onPicked: v => page.setSec("bgRole", v)
             }
-            SetSlider { visible: page.secObj ? (!!page.secObj.bg || (page.secObj.groupStyle ?? "section") !== "section") : false; sub: true; label: "Opacidade do fundo"; from: 4; to: 100; unit: " %"; def: 10; value: page.secObj ? (page.secObj.bgAlpha ?? 10) : 10; onMoved: v => page.setSec("bgAlpha", Math.round(v)) }
+            SetSlider { visible: page.secObj ? (!!page.secObj.bg || (page.secObj.groupStyle ?? "section") !== "section") : false; sub: true; label: "Opacidade do fundo"; from: 30; to: 100; unit: " %"; def: 10; value: page.secObj ? (page.secObj.bgAlpha ?? 10) : 10; onMoved: v => page.setSec("bgAlpha", Math.round(v)) }
             SetRow { visible: page.secObj ? (!!page.secObj.bg || (page.secObj.groupStyle ?? "section") !== "section") : false; sub: true; label: "Contorno na cor de destaque"; checked: page.secObj ? !!page.secObj.bgBorder : false; onToggled: on => page.setSec("bgBorder", on) }
             SetRow { visible: page.secs.length > 1; sub: true; label: "Remover esta seção"; UiButton { icon: "trash"; text: "Remover seção"; kind: "danger"; onClicked: { Settings.removeSection(page.idx, page.sec); page.curSec = 0; page.openMod = -1 } } }
         }
@@ -358,7 +358,7 @@ SetPage {
                             width: parent.width
                             SetRow { sub: true; label: "Pílula própria"; description: "Um fundo só deste módulo"; checked: mrow.mod.group ?? ((page.secObj.groupStyle ?? "section") === "pills"); onToggled: on => mrow.set("group", on) }
                             SetColor { sub: true; label: "Cor da pílula"; allowNone: true; value: mrow.mod.bgRole ?? ""; onPicked: v => mrow.set("bgRole", v) }
-                            SetSlider { sub: true; label: "Opacidade"; from: 4; to: 100; unit: " %"; value: mrow.mod.bgAlpha ?? (page.secObj.bgAlpha ?? 14); onMoved: v => mrow.set("bgAlpha", Math.round(v)) }
+                            SetSlider { sub: true; label: "Opacidade"; from: 30; to: 100; unit: " %"; value: mrow.mod.bgAlpha ?? (page.secObj.bgAlpha ?? 14); onMoved: v => mrow.set("bgAlpha", Math.round(v)) }
                             SetSlider { sub: true; label: "Folga nas laterais"; from: 2; to: 24; unit: " px"; def: 9; value: mrow.mod.bgPad ?? 9; onMoved: v => mrow.set("bgPad", Math.round(v)) }
                             SetSlider { sub: true; label: "Arredondamento"; from: 0; to: 24; unit: " px"; zeroLabel: "Redonda"; def: 0; value: mrow.mod.bgRadius ?? 0; onMoved: v => mrow.set("bgRadius", v > 0 ? Math.round(v) : undefined) }
                             SetRow { sub: true; label: "Contorno"; checked: !!mrow.mod.bgBorder; onToggled: on => mrow.set("bgBorder", on) }
@@ -530,10 +530,11 @@ SetPage {
         }
         SetExpander {
             icon: "tune"; label: "Avançado"; description: "Espessura, cantos, curvas, comportamento com painéis e janela de configurações"
-            SetSlider { sub: true; label: "Espessura do contorno"; description: "A faixa da moldura em volta da tela"; from: 2; to: 16; unit: " px"; def: 6; value: Settings.edge; onMoved: v => Settings.edge = Math.round(v) }
-            SetSlider { sub: true; label: "Arredondamento dos cantos da tela"; description: "O quanto a moldura arredonda os cantos da tela"; from: 0; to: 40; unit: " px"; def: 16; value: Settings.cornerRadius; onMoved: v => Settings.cornerRadius = Math.round(v) }
-            SetSlider { sub: true; label: "Curva da subida"; description: "Como a faixa sobe até cada barra acoplada"; from: 0; to: 30; unit: " px"; def: 10; value: Settings.fillet; onMoved: v => Settings.fillet = Math.round(v) }
-            SetSlider { sub: true; label: "Cantos do topo das barras"; description: "Arredondamento da ponta das barras que saem da moldura"; from: 0; to: 30; unit: " px"; def: 12; value: Settings.topRadius; onMoved: v => Settings.topRadius = Math.round(v) }
+            SetSlider { sub: true; label: "Espessura do contorno"; description: "A faixa da moldura em volta da tela"; from: 4; to: 14; unit: " px"; def: 6; value: Settings.edge; onMoved: v => Settings.edge = Math.round(v) }
+            SetSlider { sub: true; label: "Arredondamento dos cantos da tela"; description: "O quanto a moldura arredonda os cantos da tela"; from: 8; to: 32; unit: " px"; def: 16; value: Settings.cornerRadius; onMoved: v => Settings.cornerRadius = Math.round(v) }
+            SetSlider { sub: true; label: "Curva da subida"; description: "Como a faixa sobe até cada barra acoplada"; from: 6; to: 24; unit: " px"; def: 10; value: Settings.fillet; onMoved: v => Settings.fillet = Math.round(v) }
+            SetSlider { sub: true; label: "Elástico da moldura"; description: "Quanto a moldura estica e volta quando um painel ou aviso se move (0 = rígida)"; from: 0; to: 100; step: 5; unit: " %"; def: 60; value: Settings.frameElastic; onMoved: v => Settings.frameElastic = Math.round(v) }
+            SetSlider { sub: true; label: "Cantos do topo das barras"; description: "Arredondamento da ponta das barras que saem da moldura"; from: 6; to: 20; unit: " px"; def: 12; value: Settings.topRadius; onMoved: v => Settings.topRadius = Math.round(v) }
             SetChoice {
                 icon: "dock"; label: "Quando um painel abre"; description: "O que as barras do mesmo lado fazem: abrir espaço, sair ou recolher"
                 options: [["push", "Abrir espaço", "swap_horizontal"], ["out", "Sair", "arrow_right"], ["sink", "Recolher", "arrowDown"]]

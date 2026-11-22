@@ -162,8 +162,9 @@ Scope {
                                     radius: 26
                                     color: cell.waiting ? Qt.rgba(cell.tone.r, cell.tone.g, cell.tone.b, 0.28)
                                         : (cell.cur || cm.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.07))
-                                    border.width: cell.cur || cell.waiting ? 2 : 1
-                                    border.color: cell.cur || cell.waiting ? cell.tone : Qt.rgba(1, 1, 1, 0.12)
+                                    border.width: cell.cur || cell.waiting ? 2 : 0
+                                    border.color: cell.tone
+                                    GlassRim { anchors.fill: parent; z: 100; visible: !cell.cur && !cell.waiting && strength > 0.01; radius: parent.radius }
                                     Behavior on color { ColorAnimation { duration: 140 } }
 
                                     // icone (com o anel da contagem em volta)

@@ -262,7 +262,8 @@ Scope {
         }
 
         // contorno desenhado por cima de tudo (senao a barra lateral cobre a borda)
-        Rectangle { visible: !root.windowed; anchors.fill: parent; radius: 22; color: "transparent"; border.width: 1; border.color: Theme.border; z: 100 }
+        // borda de vidro por cima de tudo (a mesma luz da moldura); na janela do Hyprland segue o arredondamento dele
+        GlassRim { anchors.fill: parent; z: 100; radius: root.windowed ? (Settings.hyprCfg["decoration:rounding"] ?? 8) : 22; strength: Settings.glassRim / 100 * (root.windowed ? 0.6 : 1) }
 
         // ---- barra lateral: icone + nome; em janela estreita recolhe para so os icones (o botao do topo abre por cima) ----
         readonly property bool narrow: width < 1000
@@ -354,6 +355,23 @@ Scope {
                 contentHeight: navCol.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
+                // destaque da pagina atual: um so, desliza ate ela e estica no caminho (o mesmo gesto das abas do Inicio)
+                Rectangle {
+                    id: navSel
+                    property real target: 0
+                    property real a: 0
+                    property real b: 38
+                    property bool down: false
+                    property bool ready: false
+                    onTargetChanged: { if (!ready) { a = target; b = target + 38; ready = true; return } down = target > a; a = target; b = target + 38 }
+                    readonly property var lead: [0.2, 0.9, 0.3, 1, 1, 1]
+                    readonly property var trail: [0.6, 0, 0.25, 1, 1, 1]
+                    Behavior on a { enabled: navSel.ready && root.open; NumberAnimation { duration: navSel.down ? 460 : 220; easing.type: Easing.BezierSpline; easing.bezierCurve: navSel.down ? navSel.trail : navSel.lead } }
+                    Behavior on b { enabled: navSel.ready && root.open; NumberAnimation { duration: navSel.down ? 220 : 460; easing.type: Easing.BezierSpline; easing.bezierCurve: navSel.down ? navSel.lead : navSel.trail } }
+                    visible: root.query === ""
+                    x: 0; y: a; width: navCol.width; height: b - a; radius: 11
+                    color: Theme.tint(0.18)
+                }
                 Column {
                     id: navCol
                     width: navFlick.width
@@ -381,32 +399,32 @@ Scope {
                                 id: nav
                                 required property var modelData
                                 readonly property bool on: root.query === "" && root.curId === modelData.id
+                                // posicao na coluna (para o destaque) e quanto o destaque cobre este item agora
+                                readonly property real ny: { navCol.height; grp.y; return nav.mapToItem(navCol, 0, 0).y }
+                                readonly property real cover: Math.max(0, Math.min(1, (Math.min(navSel.b, ny + 38) - Math.max(navSel.a, ny)) / 38))
+                                onOnChanged: if (on) navSel.target = ny
+                                onNyChanged: if (on) navSel.target = ny
+                                Component.onCompleted: if (on) navSel.target = ny
                                 width: grp.width; height: 38; radius: 11
-                                color: on ? Theme.cardHi : (navMouse.containsMouse ? Theme.card : "transparent")
+                                color: !on && navMouse.containsMouse ? Theme.fill : "transparent"
                                 Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: 120 } }
                                 scale: navMouse.pressed ? 0.97 : 1
                                 Behavior on scale { enabled: root.open; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                                Rectangle {
-                                    visible: nav.on
-                                    anchors { left: parent.left; leftMargin: 2; verticalCenter: parent.verticalCenter }
-                                    width: 3; height: 16; radius: 2
-                                    color: Theme.accent
-                                }
                                 UiIcon {
                                     id: navIc
                                     x: body.collapsed ? (parent.width - width) / 2 : 12
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 20
                                     name: nav.modelData.icon; size: 18
-                                    color: nav.on ? Theme.accent : Theme.muted
+                                    color: Qt.tint(Theme.muted, Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, nav.cover))   // acende quando o destaque chega
                                 }
                                 UiText {
                                     visible: !body.collapsed
                                     anchors { left: navIc.right; leftMargin: 12; right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
                                     elide: Text.ElideRight
                                     text: nav.modelData.label
-                                    color: nav.on ? Theme.text : Theme.muted
-                                    font.pixelSize: 14; font.weight: nav.on ? Font.DemiBold : Font.Medium
+                                    color: Qt.tint(Theme.muted, Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, nav.cover))
+                                    font.pixelSize: 14; font.weight: nav.cover > 0.5 ? Font.DemiBold : Font.Medium
                                 }
                                 MouseArea {
                                     id: navMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
