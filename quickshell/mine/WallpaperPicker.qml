@@ -51,7 +51,16 @@ Scope {
             Component.onCompleted: contentItem.visible = Qt.binding(() => root.alive || root.warm)   // 'warm': carrega as miniaturas ao iniciar
             mask: root.alive ? null : emptyMask   // escondido/aquecendo: nao pega o mouse
             Region { id: emptyMask }
-            anchors { left: true; right: true; top: true; bottom: true }
+            // fechada: encolhe para 1x1 (tela cheia parada = ~25 MB de buffers na GPU); 1,5 s depois de fechar, como o Inicio
+            property bool big: false
+            readonly property bool wantBig: root.alive || root.warm
+            onWantBigChanged: if (wantBig) { shrinkT.stop(); big = true } else shrinkT.restart()
+            Timer { id: shrinkT; interval: 1500; onTriggered: win.big = false }
+            anchors { left: true; top: true; right: win.big; bottom: win.big }
+            implicitWidth: 1; implicitHeight: 1
+            // tamanho da tela (nao da janela): a janela fechada e 1x1 e so cresce um instante depois de abrir
+            readonly property real fw: screen ? screen.width : width
+            readonly property real fh: screen ? screen.height : height
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
@@ -81,8 +90,8 @@ Scope {
             readonly property real e: Settings.edge                       // espessura da moldura
             readonly property real cellLen: vert ? 142 : 256              // tamanho de um item ao longo da fila
             readonly property real contentDepth: Geometry.pickerDepth(vert)   // profundidade do conteudo
-            readonly property real len: Geometry.pickerLen(vert, width, height)
-            readonly property real total: vert ? height : width
+            readonly property real len: Geometry.pickerLen(vert, fw, fh)
+            readonly property real total: vert ? fh : fw
             readonly property bool gridMode: Settings.wpLayout === "grid"
             readonly property var items: root.src === "wh" ? Wallhaven.results : Wallpaper.entries
             function focusView() { if (gridMode) gv.forceActiveFocus(); else list.forceActiveFocus() }
@@ -94,9 +103,9 @@ Scope {
             readonly property real fcenter: Math.max(len / 2 + 20, Math.min(total - len / 2 - 20, total / 2 + Settings.wpPickerOffset))
             readonly property real v0: e + Settings.wpPickerGap
             readonly property rect fbox: side === "top" ? Qt.rect(fcenter - len / 2, v0, len, contentDepth)
-                : side === "bottom" ? Qt.rect(fcenter - len / 2, height - v0 - contentDepth, len, contentDepth)
+                : side === "bottom" ? Qt.rect(fcenter - len / 2, fh - v0 - contentDepth, len, contentDepth)
                 : side === "left" ? Qt.rect(v0, fcenter - len / 2, contentDepth, len)
-                : Qt.rect(width - v0 - contentDepth, fcenter - len / 2, contentDepth, len)
+                : Qt.rect(fw - v0 - contentDepth, fcenter - len / 2, contentDepth, len)
 
             // retangulo do conteudo (tela)
             readonly property rect box: docked && pk ? (
@@ -110,9 +119,9 @@ Scope {
             readonly property real vis: docked ? Math.max(0, e + (fullDepth - e) * pp) : 0
             readonly property rect clipR: !docked || !pk ? Qt.rect(0, 0, 0, 0)
                 : side === "top" ? Qt.rect(pk.rect.x, 0, pk.rect.w, vis)
-                : side === "bottom" ? Qt.rect(pk.rect.x, height - vis, pk.rect.w, vis)
+                : side === "bottom" ? Qt.rect(pk.rect.x, fh - vis, pk.rect.w, vis)
                 : side === "left" ? Qt.rect(0, pk.rect.y, vis, pk.rect.h)
-                : Qt.rect(width - vis, pk.rect.y, vis, pk.rect.h)
+                : Qt.rect(fw - vis, pk.rect.y, vis, pk.rect.h)
             // quanto o conteudo ainda esta deslocado em direcao a borda
             readonly property real lag: docked ? fullDepth - vis : (1 - pp) * (e + Settings.wpPickerGap + contentDepth + 40)
 
@@ -146,8 +155,8 @@ Scope {
                 id: holder
                 x: win.docked ? win.clipR.x : 0
                 y: win.docked ? win.clipR.y : 0
-                width: win.docked ? win.clipR.width : win.width
-                height: win.docked ? win.clipR.height : win.height
+                width: win.docked ? win.clipR.width : win.fw
+                height: win.docked ? win.clipR.height : win.fh
                 clip: win.docked
 
                 MouseArea { anchors.fill: parent; visible: win.docked }   // clique no painel nao fecha
@@ -157,7 +166,7 @@ Scope {
                     // coordenadas da tela: o conteudo fica no lugar final e sobe junto com a moldura
                     x: -holder.x + (win.side === "left" ? -win.lag : (win.side === "right" ? win.lag : 0))
                     y: -holder.y + (win.side === "top" ? -win.lag : (win.side === "bottom" ? win.lag : 0))
-                    width: win.width; height: win.height
+                    width: win.fw; height: win.fh
                     opacity: Math.max(0, Math.min(1, win.pp * 4))
 
                 // ---- barra de ferramentas: fonte, pastas, ordem, tema, busca ----
