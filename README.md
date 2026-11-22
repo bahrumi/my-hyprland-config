@@ -113,6 +113,7 @@ A tabela abaixo (e [docs/ATALHOS.md](docs/ATALHOS.md)) é gerada de `hypr/quicks
 | `Ctrl + Super + =` ou `XF86AudioNext` | Próxima faixa (funciona com a tela bloqueada) |
 | `Ctrl + Super + -` ou `XF86AudioPrev` | Faixa anterior (funciona com a tela bloqueada) |
 | `Ctrl + Super + Backspace` ou `XF86AudioStop` | Parar a mídia (funciona com a tela bloqueada) |
+| `Super + Return` | Abrir o terminal padrão |
 <!-- ATALHOS:FIM -->
 
 ## Problemas comuns

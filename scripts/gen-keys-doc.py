@@ -55,7 +55,9 @@ def main():
     t = open(rp, encoding="utf-8").read()
     a, b = "<!-- ATALHOS:INICIO -->", "<!-- ATALHOS:FIM -->"
     if a in t and b in t:
-        table = "\n".join(["| Atalho | Ação |", "| --- | --- |"] + [r.rsplit(" | `", 1)[0] + " |" for r in rows(entries)])
+        # atalhos que o install.sh cria fora da tabela do shell (ficavam escritos a mao aqui e sumiam a cada geracao)
+        fora = ["| `Super + Return` | Abrir o terminal padrão |"]
+        table = "\n".join(["| Atalho | Ação |", "| --- | --- |"] + [r.rsplit(" | `", 1)[0] + " |" for r in rows(entries)] + fora)
         t = t[:t.index(a) + len(a)] + "\n" + table + "\n" + t[t.index(b):]
         open(rp, "w", encoding="utf-8").write(t)
     print("docs/ATALHOS.md atualizado" + (" e tabela do README" if a in t else " (README sem marcadores)"))
