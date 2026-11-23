@@ -574,7 +574,8 @@ Scope {
                                 width: ListView.view.width
                                 height: root.rowH
                                 radius: Math.max(8, Settings.launcherRadius - 8)
-                                color: cur ? Theme.cardHi : "transparent"
+                                color: cur && !Settings.glass ? Theme.cardHi : "transparent"
+                                Frost { anchors.fill: parent; visible: row.cur && Settings.glass; radius: row.radius; sheen: 0.6; upper: Theme.frostPillTop; lower: Theme.frostPillBot }
                                 Rectangle {
                                     visible: row.cur
                                     anchors { left: parent.left; leftMargin: 5; verticalCenter: parent.verticalCenter }

@@ -372,7 +372,9 @@ Scope {
                     Behavior on b { enabled: navSel.ready && root.open; NumberAnimation { duration: navSel.down ? 150 : 280; easing.type: Easing.BezierSpline; easing.bezierCurve: navSel.down ? navSel.lead : navSel.trail } }
                     visible: root.query === ""
                     x: 0; y: a; width: navCol.width; height: b - a; radius: 11
-                    color: Theme.tint(0.18)
+                    color: Settings.glass ? "transparent" : Theme.tint(0.18)
+                    // no vidro: pilula fosca com a borda de luz (como a lateral do Arquivos)
+                    Frost { anchors.fill: parent; visible: Settings.glass; radius: 11; sheen: 0.6; upper: Theme.frostPillTop; lower: Theme.frostPillBot }
                 }
                 Column {
                     id: navCol

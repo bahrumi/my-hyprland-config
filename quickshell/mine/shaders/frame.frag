@@ -46,6 +46,21 @@ float add(float d, vec2 px, vec4 b, vec4 p) {
     return smin(d, sdBox(px, b, p.x), p.y);
 }
 
+// reflexo (vidro fosco): o ponto da borda de um bloco (barra, pilula, painel) virado para a luz; mancha alongada ao longo
+// da borda e estreita para dentro. Se aquele lado estiver colado na moldura, a borda ali nao existe e o reflexo nao aparece
+float spark(vec2 px, vec4 b, vec2 lamp) {
+    vec2 c = (b.xy + b.zw) * 0.5, h = max((b.zw - b.xy) * 0.5, vec2(1.0));
+    vec2 L = normalize(lamp - c + vec2(0.0, 0.001));
+    float tx = h.x / max(abs(L.x), 1e-4), ty = h.y / max(abs(L.y), 1e-4);
+    vec2 spot = c + L * min(tx, ty);
+    vec2 nrm = ty < tx ? vec2(0.0, sign(L.y)) : vec2(sign(L.x), 0.0);
+    vec2 dq = px - spot;
+    float across = dot(dq, nrm);
+    vec2 along = dq - nrm * across;
+    float sA = clamp(length(h) * 0.45, 14.0, 90.0), sN = clamp(min(h.x, h.y) * 0.6, 8.0, 40.0);
+    return exp(-dot(along, along) / (sA * sA) - across * across / (sN * sN));
+}
+
 void main() {
     vec2 px = qt_TexCoord0 * res;
     float d = -sdBox(px, hole, holeR);   // moldura = fora do buraco
@@ -70,15 +85,40 @@ void main() {
     // e mais forte num trecho e cai nas pontas, como o reflexo de uma janela no vidro (um fio uniforme parecia neon)
     // expoente baixo: a luz contorna as curvas e some aos poucos (com 3 ela apagava no meio da curva e a beirada escura aparecia)
     float lit = pow(max(dot(n, vec2(-0.33, -0.944)), 0.0), 1.6);
-    float sx = (px.x / res.x - 0.32) / 0.42;
-    lit *= 0.5 + 0.5 * exp(-sx * sx);
+    // vidro fosco: no lugar do fio continuo nas bordas viradas para cima, um reflexo por bloco (e um na borda de cima do buraco),
+    // no ponto virado para a luz. A luz fica dentro da tela, no alto (a luz da sala na frente do monitor): assim as barras
+    // coladas na moldura tambem brilham na borda que aparece. So perto da borda (a conta e cara)
+    float hot = 0.0;
+    if (rimA > 0.001 && d > -14.0 * gl && d < 10.0 * gl) {
+        vec2 lamp = vec2(res.x * 0.38, res.y * 0.28);
+        // bordas do buraco (a beirada de dentro da moldura): um ponto em cada uma, alinhado com a luz, mais forte na mais perto
+        vec2 hc = clamp(lamp, hole.xy + holeR, hole.zw - holeR);
+        float fall = 0.55 * min(res.x, res.y), top = exp(-(lamp.y - hole.y) / fall);
+        vec2 q = px - vec2(hc.x, hole.y);
+        hot = exp(-q.x * q.x / 8100.0 - q.y * q.y / 144.0);
+        q = px - vec2(hc.x, hole.w);
+        hot = max(hot, exp(-(hole.w - lamp.y) / fall) / top * exp(-q.x * q.x / 8100.0 - q.y * q.y / 144.0));
+        q = px - vec2(hole.x, hc.y);
+        hot = max(hot, exp(-(lamp.x - hole.x) / fall) / top * exp(-q.y * q.y / 8100.0 - q.x * q.x / 144.0));
+        q = px - vec2(hole.z, hc.y);
+        hot = max(hot, exp(-(hole.z - lamp.x) / fall) / top * exp(-q.y * q.y / 8100.0 - q.x * q.x / 144.0));
+        if (count > 0) hot = max(hot, spark(px, b0, lamp));
+        if (count > 1) hot = max(hot, spark(px, b1, lamp));
+        if (count > 2) hot = max(hot, spark(px, b2, lamp));
+        if (count > 3) hot = max(hot, spark(px, b3, lamp));
+        if (count > 4) hot = max(hot, spark(px, b4, lamp));
+        if (count > 5) hot = max(hot, spark(px, b5, lamp));
+        if (count > 6) hot = max(hot, spark(px, b6, lamp));
+        if (count > 7) hot = max(hot, spark(px, b7, lamp));
+        hot *= 0.85;
+    }
     if (cov <= 0.0) {
         // por fora so um halo curto e discreto: o fundo daqui e desconhecido (wallpaper claro, app escuro) e luz so aparece no escuro;
         // grande, sumia no claro e exagerava no escuro. A difusao de verdade fica dentro do vidro (fundo conhecido, igual sempre).
         // Quase toda aditiva (alfa baixo): soma luz em vez de cobrir com cor (e fica abaixo do limite do desfoque do Hyprland)
         float o = d / gl;
-        if (rimA <= 0.001 || lit <= 0.001) { fragColor = vec4(0.0); return; }
-        float h = (0.3 * exp(-o * 0.8) + 0.14 * exp(-o * 0.22)) * lit * rimA * qt_Opacity;
+        if (rimA <= 0.001 || hot <= 0.001) { fragColor = vec4(0.0); return; }
+        float h = (0.3 * exp(-o * 0.8) + 0.1 * exp(-o * 0.3)) * hot * rimA * qt_Opacity;
         fragColor = vec4(rimCol.rgb * h, h * 0.3);
         return;
     }
@@ -92,9 +132,9 @@ void main() {
         // do conteudo (a busca do seletor, a ~20 px do topo, ficava num degrade estranho)
         float glow = exp(-ins * 0.22);
         float shade = max(dot(n, vec2(0.243, 0.970)), 0.0);    // virada para baixo
-        // vidro fosco: o fio corre a borda toda (fraco onde nao bate luz) e acende no trecho virado para a luz
-        float edge = 0.22 + 0.78 * lit;
-        col = mix(col, rimCol.rgb, clamp(glow * lit * rimA * 0.3, 0.0, 0.4));
+        // vidro fosco: um fio bem fraco na borda toda e o reflexo onde a borda olha para a luz
+        float edge = 0.12 + 0.12 * lit + 0.9 * hot;
+        col = mix(col, rimCol.rgb, clamp(glow * hot * rimA * 0.5, 0.0, 0.4));
         col = mix(col, rimCol.rgb, clamp(stroke * edge * rimA * 1.6, 0.0, 0.9));
         col *= 1.0 - (1.0 - smoothstep(0.0, 10.0, ins)) * shade * 0.08 * rimA;
         a = mix(a, 1.0, clamp(stroke * rimA * 0.45 * edge, 0.0, 1.0));

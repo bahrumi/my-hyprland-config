@@ -22,9 +22,12 @@ Rectangle {
     Behavior on radius { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
     scale: ma.pressed && !editing ? 0.97 : 1
     Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-    color: on ? Theme.tint(ma.pressed ? 0.38 : ma.containsMouse ? 0.30 : 0.22) : (ma.containsMouse && t.avail ? Theme.cardHi : Theme.glc(Theme.card, 1.15))
+    readonly property color tone: on ? Theme.tint(ma.pressed ? 0.38 : ma.containsMouse ? 0.30 : 0.22) : (ma.containsMouse && t.avail ? Theme.cardHi : Theme.glc(Theme.card, 1.15))
     border.width: 0   // o tom (e a tinta quando ligado) ja separa
+    color: Settings.glass ? "transparent" : tone
     Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: 140 } }
+    // no vidro: o tom vira vidro fosco (mais claro em cima, borda de luz e reflexo)
+    Frost { anchors.fill: parent; visible: Settings.glass; radius: t.radius; sheen: 0.7; upper: Theme.wash(t.tone, 0.08); lower: t.tone }
 
     Rectangle {
         id: dot

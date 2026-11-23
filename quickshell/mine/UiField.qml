@@ -15,8 +15,10 @@ TextField {
     selectByMouse: true
     background: Rectangle {
         radius: 10
-        color: Theme.track
+        color: Settings.glass ? "transparent" : Theme.track
         border.width: f.activeFocus ? 1.5 : 0   // campo rebaixado (escuro); a borda so marca o foco
         border.color: Theme.accent
+        // no vidro: capsula fosca (como a busca do Arquivos)
+        Frost { anchors.fill: parent; z: -1; visible: Settings.glass; radius: parent.radius; sheen: 0.4; upper: Theme.frostCapTop; lower: Theme.frostCapBot }
     }
 }

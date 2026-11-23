@@ -13,8 +13,9 @@ Rectangle {
     width: fill && parent ? parent.width : row.implicitWidth + 8
     height: 36
     radius: 10
-    color: Theme.fill
+    color: Settings.glass ? "transparent" : Theme.fill
     border.width: 0
+    Frost { anchors.fill: parent; visible: Settings.glass; radius: s.radius; sheen: 0.4; upper: Theme.frostCapTop; lower: Theme.frostCapBot }
 
     Rectangle {
         id: pill
@@ -23,7 +24,8 @@ Rectangle {
         x: it ? row.x + it.x : 4
         width: it ? it.width : 0
         y: 4; height: parent.height - 8; radius: 7
-        color: Theme.accent
+        color: Settings.glass ? "transparent" : Theme.accent
+        Frost { anchors.fill: parent; visible: Settings.glass; radius: 7; sheen: 0.6; upper: Theme.frostPillTop; lower: Theme.frostPillBot }
         Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
         Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
     }
@@ -52,7 +54,7 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         name: opt.modelData[2] ?? ""
                         size: 16
-                        color: opt.on ? Theme.accentText : (ma.containsMouse ? Theme.text : Theme.muted)
+                        color: opt.on ? (Settings.glass ? Theme.accent : Theme.accentText) : (ma.containsMouse ? Theme.text : Theme.muted)
                     }
                     UiText {
                         visible: String(opt.modelData[1]) !== ""
@@ -60,7 +62,7 @@ Rectangle {
                         text: opt.modelData[1]
                         font.pixelSize: 13
                         font.weight: opt.on ? Font.DemiBold : Font.Medium
-                        color: opt.on ? Theme.accentText : (ma.containsMouse ? Theme.text : Theme.muted)
+                        color: opt.on ? (Settings.glass ? Theme.accent : Theme.accentText) : (ma.containsMouse ? Theme.text : Theme.muted)
                     }
                 }
                 MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: s.picked(opt.modelData[0]) }
