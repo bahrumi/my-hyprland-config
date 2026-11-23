@@ -111,7 +111,8 @@ ShaderEffect {
     readonly property real holeR: geo && geo.sdf ? geo.sdf.r : 0
     readonly property int count: Math.min(Geometry.maxSdfBlocks, dbl.length)
     readonly property real rimA: Settings.glass ? Settings.glassRim / 100 : Settings.glassRim / 250
-    readonly property color rimCol: Theme.rimLight
+    readonly property color rimCol: Theme.frostRim
+    readonly property real frostK: Settings.glass ? 0.06 : 0   // vidro fosco: preenchimento um pouco leitoso
     readonly property vector4d b0: bx(0)
     readonly property vector4d b1: bx(1)
     readonly property vector4d b2: bx(2)

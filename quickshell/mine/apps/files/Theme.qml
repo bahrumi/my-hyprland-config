@@ -65,4 +65,17 @@ Singleton {
     readonly property color line: Qt.rgba(text.r, text.g, text.b, 0.08)
     function tint(a: real): color { return Qt.rgba(accent.r, accent.g, accent.b, a) }
     readonly property int radius: Math.round(10 * v("roundness", 100) / 100)
+
+    // ---- previa "vidro fosco": superficies claras e translucidas sobre o desfoque do Hyprland, borda de luz em volta toda ----
+    function wash(c: color, k: real, a: real): color { return Qt.rgba(c.r + (1 - c.r) * k, c.g + (1 - c.g) * k, c.b + (1 - c.b) * k, a) }
+    readonly property color winTop: wash(Qt.tint(bg, Qt.rgba(accent.r, accent.g, accent.b, 0.14)), light ? 0.5 : 0.11, light ? 0.5 : 0.42)
+    readonly property color winBot: wash(bg, light ? 0.4 : 0.04, light ? 0.6 : 0.5)
+    readonly property color paneTop: Qt.rgba(1, 1, 1, light ? 0.32 : 0.10)
+    readonly property color paneBot: Qt.rgba(1, 1, 1, light ? 0.22 : 0.045)
+    readonly property color pillTop: Qt.rgba(1, 1, 1, light ? 0.55 : 0.20)
+    readonly property color pillBot: Qt.rgba(1, 1, 1, light ? 0.42 : 0.12)
+    readonly property color rimHi: Qt.rgba(1, 1, 1, light ? 0.7 : 0.40)
+    readonly property color rimLo: Qt.rgba(1, 1, 1, light ? 0.24 : 0.09)
+    readonly property color hover: Qt.rgba(1, 1, 1, light ? 0.25 : 0.06)
+    readonly property int frostR: Math.round(16 * v("roundness", 100) / 100)
 }

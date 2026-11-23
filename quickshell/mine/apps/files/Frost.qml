@@ -1,0 +1,47 @@
+// Painel de vidro fosco (previa do estilo do print): degrade claro e translucido, brilho de cima, borda de luz de 1 px
+// em volta toda, um reflexo virado para a luz da janela e sombra macia (shaders/pane.frag, um quad so). A sombra sai para fora sem mudar o tamanho do item.
+import QtQuick
+
+Item {
+    id: pn
+    property real radius: Theme.frostR
+    property real shadow: 0
+    property real sheen: 1
+    property real spark: 0.85
+    // a luz fica acima da janela, um pouco a esquerda do centro: cada vidro reflete no ponto da borda virado para ela
+    property vector2d lamp: Qt.vector2d(0, -400)
+    function aim(): void {
+        const w = Window.window
+        if (!w) return
+        const o = mapToItem(null, 0, 0)
+        lamp = Qt.vector2d(w.width * 0.38 - o.x, -w.height * 0.45 - o.y)
+    }
+    onXChanged: Qt.callLater(aim)
+    onYChanged: Qt.callLater(aim)
+    onWidthChanged: Qt.callLater(aim)
+    onHeightChanged: Qt.callLater(aim)
+    Component.onCompleted: Qt.callLater(aim)
+    Connections { target: pn.Window.window; function onWidthChanged() { Qt.callLater(pn.aim) } function onHeightChanged() { Qt.callLater(pn.aim) } }
+    property color upper: Theme.paneTop
+    property color lower: Theme.paneBot
+    property color rimHi: Theme.rimHi
+    property color rimLo: Theme.rimLo
+    ShaderEffect {
+        x: -pn.shadow
+        y: -pn.shadow
+        width: pn.width + 2 * pn.shadow
+        height: pn.height + 2 * pn.shadow
+        readonly property vector2d res: Qt.vector2d(width, height)
+        readonly property real pad: pn.shadow
+        readonly property real rad: pn.radius
+        readonly property real sheen: pn.sheen
+        readonly property real shadowA: pn.shadow > 0 ? 0.15 : 0
+        readonly property real spark: pn.spark
+        readonly property vector2d lamp: pn.lamp
+        readonly property color fillTop: pn.upper
+        readonly property color fillBot: pn.lower
+        readonly property color rimHi: pn.rimHi
+        readonly property color rimLo: pn.rimLo
+        fragmentShader: Qt.resolvedUrl("shaders/pane.frag.qsb")
+    }
+}

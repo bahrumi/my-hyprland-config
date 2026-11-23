@@ -8,12 +8,15 @@ Rectangle {
     property bool on: false
     property int size: 18
     property color tone: Theme.text
+    property bool chip: false
     readonly property bool hovered: ma.containsMouse
     signal clicked
-    implicitWidth: 34
-    implicitHeight: 34
-    radius: Theme.radius - 1
-    color: on ? Theme.tint(0.2) : (ma.containsMouse ? Theme.fillHi : "transparent")
+    implicitWidth: 36
+    implicitHeight: 36
+    radius: 11
+    color: "transparent"
+    Frost { anchors.fill: parent; visible: b.on || b.chip; radius: b.radius; sheen: 0.5; upper: b.on ? Theme.pillTop : Theme.paneTop; lower: b.on ? Theme.pillBot : Theme.paneBot }
+    Rectangle { anchors.fill: parent; radius: b.radius; color: Theme.hover; visible: ma.containsMouse && !b.on }
     opacity: enabled ? 1 : 0.38
     Behavior on color { enabled: b.visible; ColorAnimation { duration: 110 } }
     scale: ma.pressed ? 0.93 : 1

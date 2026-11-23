@@ -39,7 +39,7 @@ Item {
     readonly property string thumbSrc: one && !one.dir && Mime.thumbable(one.name) ? (Helper.thumbRev, Helper.thumb(one.path, 256, info ? info.mtime * 1000 : 0) ?? "") : ""
     onInfoChanged: if (info && one && !one.dir && Mime.thumbable(one.name)) Helper.want(one.path, 256, info.mtime * 1000)
 
-    Rectangle { width: 1; height: parent.height; color: Theme.line }
+    Frost { anchors.fill: parent; radius: 14; sheen: 0.7 }
     Flickable {
         anchors { fill: parent; leftMargin: 1 }
         contentHeight: col.height + 30

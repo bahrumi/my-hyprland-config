@@ -102,11 +102,19 @@ Singleton {
     readonly property color rimLight: accent.hslSaturation < 0.08 ? Qt.rgba(0.9, 0.92, 0.96, 1)
         : Qt.hsla(accent.hslHue, 1, 0.84, 1)
     readonly property color fillHi: Qt.rgba(text.r, text.g, text.b, 0.12)
+    // vidro fosco (estilo do vidro desde 2026-11-23): superficies um pouco leitosas (puxadas para o branco), borda de luz
+    // em volta toda (forte no alto a esquerda, fraca embaixo a direita) e um reflexo no ponto da borda virado para a luz
+    readonly property bool lightMode: Settings.themeModeEff === "light"
+    function wash(c: color, k: real): color { return Qt.rgba(c.r + (1 - c.r) * k, c.g + (1 - c.g) * k, c.b + (1 - c.b) * k, c.a) }
+    readonly property color frostRim: Qt.tint(Qt.rgba(1, 1, 1, 1), Qt.rgba(rimLight.r, rimLight.g, rimLight.b, 0.25))
+    readonly property color frostRimHi: Qt.rgba(frostRim.r, frostRim.g, frostRim.b, lightMode ? 0.7 : 0.40)
+    readonly property color frostRimLo: Qt.rgba(frostRim.r, frostRim.g, frostRim.b, lightMode ? 0.24 : 0.09)
     // destaque translucido (fundo de item selecionado)
     function tint(a: real): color { return Qt.rgba(accent.r, accent.g, accent.b, a) }
 
     // cor com a transparencia do vidro (Aparencia > Vidro); k escala a opacidade (1 = a mesma da moldura)
     // conteudo (cartoes): usa a transparencia propria quando "separar fundo e conteudo" esta ligado
-    function glc(c: color, k: real): color { return Qt.rgba(c.r, c.g, c.b, Settings.glass ? Math.min(1, Settings.glassContentEff / 100 * k) : 1) }
-    function gl(c: color, k: real): color { return Qt.rgba(c.r, c.g, c.b, Settings.glass ? Math.min(1, Settings.glassOpacityEff / 100 * k) : 1) }
+    // no vidro a cor sai um pouco leitosa (wash): e o que faz o vidro parecer fosco em vez de escuro
+    function glc(c: color, k: real): color { return Settings.glass ? wash(Qt.rgba(c.r, c.g, c.b, Math.min(1, Settings.glassContentEff / 100 * k)), 0.05) : Qt.rgba(c.r, c.g, c.b, 1) }
+    function gl(c: color, k: real): color { return Settings.glass ? wash(Qt.rgba(c.r, c.g, c.b, Math.min(1, Settings.glassOpacityEff / 100 * k)), 0.05) : Qt.rgba(c.r, c.g, c.b, 1) }
 }

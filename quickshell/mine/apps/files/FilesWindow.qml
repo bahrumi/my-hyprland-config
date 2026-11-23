@@ -274,21 +274,16 @@ FloatingWindow {
     Key { sequence: "Ctrl+Shift+C"; enabled: br.activeFocus; onActivated: win.copyPaths() }
 
     // ---------- moldura de vidro ----------
-    readonly property int gut: 6
+    readonly property int gut: 10
     readonly property int winR: Math.round(13 * Theme.v("roundness", 100) / 100)
-    Item {
+    Rectangle {   // vidro fosco claro da janela inteira (o Hyprland desfoca o que esta atras)
         anchors.fill: parent
-        clip: true
-        Rectangle {
-            readonly property int b: 900
-            x: sheet.x - b; y: sheet.y - b
-            width: sheet.width + 2 * b; height: sheet.height + 2 * b
-            radius: sheet.radius + b
-            color: "transparent"
-            border.width: b
-            border.color: Theme.glassy(Theme.sidebar)
+        gradient: Gradient {
+            GradientStop { position: 0; color: Theme.winTop }
+            GradientStop { position: 1; color: Theme.winBot }
         }
     }
+    Frost { x: sheet.x; y: sheet.y; width: sheet.width; height: sheet.height; radius: sheet.radius; shadow: 18 }
 
     Sidebar {
         id: side
@@ -306,10 +301,12 @@ FloatingWindow {
         x: side.width + (Prefs.side ? 0 : 8)
         width: parent.width - x - 8
         height: 54
+        Frost { anchors.fill: lefts; anchors.margins: -3; radius: 13; sheen: 0.5 }
         Row {
             id: lefts
+            x: 3
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
+            spacing: 0
             IconBtn { icon: "menu"; tip: Prefs.side ? "Esconder a barra lateral (F9)" : "Mostrar a barra lateral (F9)"; onClicked: Prefs.side = !Prefs.side }
             IconBtn { icon: "back"; tip: "Voltar (Alt+←)"; enabled: (win.histRev, win.hist.length > 0); onClicked: win.back() }
             IconBtn { icon: "forward"; tip: "Avançar (Alt+→)"; enabled: (win.histRev, win.fut.length > 0); onClicked: win.forward() }
@@ -345,12 +342,19 @@ FloatingWindow {
         Row {
             id: rights
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            spacing: 2
-            IconBtn { icon: "console"; tip: "Abrir terminal aqui (F4)"; enabled: !win.inTrash; onClicked: win.openTerminal(win.path) }
-            Item { width: 6; height: 1 }
-            IconBtn { icon: "grid"; tip: "Grade (Ctrl+1)"; on: win.viewMode === "grid"; onClicked: win.setView("grid") }
-            IconBtn { icon: "list"; tip: "Lista (Ctrl+2)"; on: win.viewMode === "list"; onClicked: win.setView("list") }
-            IconBtn { icon: "compact"; tip: "Lista compacta (Ctrl+3)"; on: win.viewMode === "compact"; onClicked: win.setView("compact") }
+            spacing: 8
+            IconBtn { chip: true; icon: "console"; tip: "Abrir terminal aqui (F4)"; enabled: !win.inTrash; onClicked: win.openTerminal(win.path) }
+            Item {
+                width: modes.width + 6; height: 42
+                Frost { anchors.fill: parent; radius: 13; sheen: 0.5 }
+                Row {
+                    id: modes
+                    anchors.centerIn: parent
+                    IconBtn { icon: "grid"; tip: "Grade (Ctrl+1)"; on: win.viewMode === "grid"; onClicked: win.setView("grid") }
+                    IconBtn { icon: "list"; tip: "Lista (Ctrl+2)"; on: win.viewMode === "list"; onClicked: win.setView("list") }
+                    IconBtn { icon: "compact"; tip: "Lista compacta (Ctrl+3)"; on: win.viewMode === "compact"; onClicked: win.setView("compact") }
+                }
+            }
             Item {
                 id: jobsBtn
                 width: visible ? 36 : 0; height: 34
@@ -366,7 +370,7 @@ FloatingWindow {
                     ShapePath { strokeColor: Theme.accent; strokeWidth: 3; fillColor: "transparent"; capStyle: ShapePath.RoundCap; PathAngleArc { centerX: 10; centerY: 10; radiusX: 8; radiusY: 8; startAngle: -90; sweepAngle: Math.max(8, 360 * jobsBtn.frac) } }
                 }
             }
-            IconBtn { id: moreBtn; icon: "dots"; tip: "Menu"; onClicked: win.mainMenu() }
+            IconBtn { id: moreBtn; chip: true; icon: "dots"; tip: "Menu"; onClicked: win.mainMenu() }
         }
     }
     // a barra de progresso so aparece se a operacao passa de 500 ms (Dolphin)
@@ -388,8 +392,8 @@ FloatingWindow {
         y: bar.height
         width: parent.width - x - win.gut
         height: parent.height - y - win.gut
-        radius: Math.max(5, win.winR - win.gut)
-        color: Theme.solid(Theme.bg)
+        radius: Theme.frostR - 2
+        color: "transparent"
         clip: true
 
         // faixa da lixeira / da busca recursiva
@@ -418,7 +422,7 @@ FloatingWindow {
         }
         Browser {
             id: br
-            anchors { top: banner.bottom; left: parent.left; right: props.left; bottom: status.top }
+            anchors { top: banner.bottom; left: parent.left; right: props.left; rightMargin: props.visible ? 4 : 0; bottom: status.top }
             path: win.path
             viewMode: win.viewMode
             sortKey: win.sortKey
@@ -434,7 +438,7 @@ FloatingWindow {
         Props {
             id: props
             visible: Prefs.props
-            anchors { top: banner.bottom; right: parent.right; bottom: status.top }
+            anchors { top: banner.bottom; right: parent.right; bottom: status.top; margins: 10 }
             width: visible ? Math.min(300, parent.width * 0.34) : 0
             rows: win.sel
             folder: win.path

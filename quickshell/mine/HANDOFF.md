@@ -333,6 +333,12 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
   - pergunta se o Arquivos vira o padrão de `inode/directory` e guarda o anterior em `~/.local/share/quickshell-mine/filemanager-before`; o `--uninstall` devolve;
   - roda `xdg-user-dirs-update` (num Arch zerado não existe nem Documentos nem Imagens);
   - dependências novas: `xdg-user-dirs` e `python-gobject` (o `helper.py` do Arquivos usa `gi`) e `poppler` (prévia de PDF, opcional).
+- **Vidro fosco (aprovado pelo usuário, virou o estilo do vidro):**
+  - **O que é:** superfícies um pouco leitosas (`Theme.wash` em `gl`/`glc` e `frostK` na moldura), fio de luz de 1 px em volta toda (forte no alto à esquerda, 0,40 → 0,09) e um reflexo alongado no ponto da borda virado para a luz. A luz fica acima da janela, a 38% da largura; cada vidro calcula a posição dela com `aim()`.
+  - **Onde:** cartões dentro de painéis usam `Frost.qml` + `shaders/pane.frag` (`HomeCard`, caixas do `SetSection`); superfícies flutuantes usam `GlassRim` + `rim.frag` (reescrito); a moldura usa `frame.frag` (fio na borda toda, sombra da beirada de 0,22 para 0,08). Com o vidro desligado nada disso aparece.
+  - **Arquivos:** a mesma coisa, com cópia própria do `Frost.qml` e do shader, porque roda em outro processo. O componente se chama `Frost` porque `Pane` colide com o do QtQuick.Controls.
+  - **Halo por fora:** só onde o item tem margem (`shadow` maior que 6). Sem ela, o quadrado do item cortava o halo nos cantos.
+  - **Lição:** um `diff` contra uma cópia antiga, aplicado com `patch`, desfez commits de outra sessão. Use `git merge-file` com a base do commit de onde a cópia saiu.
 - **GPU AMD:** `scripts/sysinfo.py` lê uso, VRAM e temperatura do sysfs do `amdgpu` quando não há `nvidia-smi`. Testado com um sysfs falso; sem placa AMD aqui. A Intel continua sem leitura.
 
 ### 2026-11-23, Claude Code (Opus) — commits 444491f … 2ab28f2

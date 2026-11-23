@@ -30,10 +30,10 @@ Item {
         y: 4
         width: c.isz + 16
         height: c.isz + 12
-        radius: Theme.radius
-        color: c.chosen ? Theme.fillHi : c.hot ? Theme.fill : "transparent"
-        border.width: c.cur || br.dropIdx === c.index ? 1.5 : 0
-        border.color: Theme.tint(0.7)
+        radius: 14
+        color: c.chosen ? Qt.rgba(1, 1, 1, Theme.light ? 0.4 : 0.11) : c.hot ? Theme.hover : "transparent"
+        border.width: c.cur || br.dropIdx === c.index ? 1.5 : c.chosen ? 1 : 0
+        border.color: c.cur || br.dropIdx === c.index ? Theme.tint(0.7) : Qt.rgba(1, 1, 1, 0.26)
     }
     FileIcon {
         anchors.centerIn: plate

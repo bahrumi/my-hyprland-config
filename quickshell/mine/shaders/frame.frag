@@ -20,6 +20,7 @@ layout(std140, binding = 0) uniform buf {
     int count;      // blocos em uso (0..8)
     float rimA;     // forca do brilho de vidro (0 = sem)
     vec4 rimCol;    // cor da luz da borda
+    float frostK;   // vidro fosco: quanto o preenchimento puxa para o branco (0 = sem vidro)
     vec4 b0; vec4 b1; vec4 b2; vec4 b3; vec4 b4; vec4 b5; vec4 b6; vec4 b7;   // caixas: x0 y0 x1 y1
     vec4 p0; vec4 p1; vec4 p2; vec4 p3; vec4 p4; vec4 p5; vec4 p6; vec4 p7;   // x = raio dos cantos, y = raio da mistura
 };
@@ -81,7 +82,7 @@ void main() {
         fragColor = vec4(rimCol.rgb * h, h * 0.3);
         return;
     }
-    vec3 col = fill.rgb;
+    vec3 col = mix(fill.rgb, vec3(1.0), frostK);
     float a = fill.a;
     if (rimA > 0.001) {
         float ins = -d / gl;                               // px para dentro da borda
@@ -91,10 +92,12 @@ void main() {
         // do conteudo (a busca do seletor, a ~20 px do topo, ficava num degrade estranho)
         float glow = exp(-ins * 0.22);
         float shade = max(dot(n, vec2(0.243, 0.970)), 0.0);    // virada para baixo
-        col = mix(col, rimCol.rgb, clamp(glow * lit * rimA * 0.4, 0.0, 0.5));
-        col = mix(col, rimCol.rgb, clamp(stroke * lit * rimA * 2.0, 0.0, 1.0));   // 2.0: com a cor do tema o fio precisa de mais presenca que o branco
-        col *= 1.0 - (1.0 - smoothstep(0.0, 10.0, ins)) * shade * 0.22 * rimA;
-        a = mix(a, 1.0, clamp(stroke * rimA * 0.5 * lit, 0.0, 1.0));
+        // vidro fosco: o fio corre a borda toda (fraco onde nao bate luz) e acende no trecho virado para a luz
+        float edge = 0.22 + 0.78 * lit;
+        col = mix(col, rimCol.rgb, clamp(glow * lit * rimA * 0.3, 0.0, 0.4));
+        col = mix(col, rimCol.rgb, clamp(stroke * edge * rimA * 1.6, 0.0, 0.9));
+        col *= 1.0 - (1.0 - smoothstep(0.0, 10.0, ins)) * shade * 0.08 * rimA;
+        a = mix(a, 1.0, clamp(stroke * rimA * 0.45 * edge, 0.0, 1.0));
     }
     a *= cov * qt_Opacity;
     fragColor = vec4(col * a, a);

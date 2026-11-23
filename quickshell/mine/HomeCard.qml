@@ -11,9 +11,11 @@ Rectangle {
     property alias headerRight: hr.data
 
     radius: 14
-    color: Theme.glc(Theme.card, 1.15)
+    color: Settings.glass ? "transparent" : Theme.glc(Theme.card, 1.15)
     border.width: 0   // o tom separa (sem contorno)
     border.color: Theme.border
+    // no vidro, o cartao e um vidro fosco: o mesmo tom, mais claro em cima, com a borda de luz e o reflexo
+    Frost { anchors.fill: parent; visible: Settings.glass; radius: c.radius; upper: Theme.wash(Theme.glc(Theme.card, 1.15), 0.08); lower: Theme.glc(Theme.card, 1.15) }
 
     Item {
         id: head

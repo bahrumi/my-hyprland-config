@@ -26,13 +26,23 @@ Column {
         UiText { text: sec.title; color: Theme.text; font.pixelSize: SetK.fSection; font.weight: Font.DemiBold; font.letterSpacing: 0.2; anchors.verticalCenter: parent.verticalCenter }
     }
     Rectangle {
+        id: box
         width: parent.width
         height: rows.implicitHeight
         radius: SetK.boxRadius
-        color: sec.boxed ? Qt.rgba(Theme.card.r, Theme.card.g, Theme.card.b, Math.max(0.8, Theme.glc(Theme.card, 1).a)) : "transparent"   // piso 0.8: contraste do texto no vidro
-        border.width: sec.glow > 0.01 ? 1 + sec.glow : 0   // caixa separada pelo tom; borda so no destaque
-        border.color: sec.glow > 0.01 ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35 + 0.65 * sec.glow) : Theme.border
+        readonly property color tone: Qt.rgba(Theme.card.r, Theme.card.g, Theme.card.b, Math.max(0.8, Theme.glc(Theme.card, 1).a))   // piso 0.8: contraste do texto no vidro
+        color: sec.boxed && !Settings.glass ? tone : "transparent"
+        // no vidro a caixa e um vidro fosco (mesmo tom, mais claro em cima, borda de luz e reflexo)
+        Frost { anchors.fill: parent; visible: sec.boxed && Settings.glass; radius: box.radius; upper: Theme.wash(box.tone, 0.07); lower: box.tone }
         Column { id: rows; width: parent.width }
+        Rectangle {   // destaque do resultado da busca (por cima das linhas, so a borda)
+            anchors.fill: parent
+            radius: box.radius
+            color: "transparent"
+            visible: sec.glow > 0.01
+            border.width: 1 + sec.glow
+            border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35 + 0.65 * sec.glow)
+        }
     }
     SequentialAnimation {
         id: glowAnim

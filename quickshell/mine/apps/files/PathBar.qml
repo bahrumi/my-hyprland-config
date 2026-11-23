@@ -8,9 +8,10 @@ Rectangle {
     property bool editing: false
     signal go(string p)
     signal done
-    implicitHeight: 34
-    radius: Theme.radius
-    color: editing ? "transparent" : Theme.fill
+    implicitHeight: 38
+    radius: 12
+    color: "transparent"
+    Frost { anchors.fill: parent; visible: !pb.editing; radius: 12; sheen: 0.4 }
 
     readonly property var crumbs: {
         if (path === "trash:") return [{ name: "Lixeira", path: "trash:", icon: "trash" }]

@@ -4,7 +4,7 @@ import QtQuick.Controls
 
 TextField {
     id: f
-    implicitHeight: 34
+    implicitHeight: 38
     color: Theme.text
     placeholderTextColor: Theme.muted
     selectionColor: Theme.accent
@@ -14,10 +14,8 @@ TextField {
     leftPadding: 10
     rightPadding: 10
     selectByMouse: true
-    background: Rectangle {
-        radius: Theme.radius
-        color: Theme.track
-        border.width: f.activeFocus ? 1.5 : 0
-        border.color: Theme.accent
+    background: Item {
+        Frost { anchors.fill: parent; radius: 12; sheen: 0.4 }
+        Rectangle { anchors.fill: parent; radius: 12; color: "transparent"; border.width: f.activeFocus ? 1.5 : 0; border.color: Theme.accent }
     }
 }
