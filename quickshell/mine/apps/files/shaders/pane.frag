@@ -33,7 +33,7 @@ void main() {
     vec2 dq = p - spot;
     float across = dot(dq, nrm);
     vec2 along = dq - nrm * across;
-    float sA = clamp(length(h) * 0.45, 14.0, 90.0), sN = clamp(min(h.x, h.y) * 0.6, 8.0, 40.0);
+    float sA = clamp(length(h) * 0.45, 14.0, 90.0), sN = clamp(min(h.x, h.y) * 0.4, 6.0, 24.0);
     float hot = spark * exp(-dot(along, along) / (sA * sA) - across * across / (sN * sN));
     // sombra: mais estreita que o cartao e puxada para baixo (nas laterais quase nao aparece)
     float sh = 0.0;
@@ -42,18 +42,18 @@ void main() {
         sh = shadowA * (1.0 - smoothstep(-pad * 0.3, pad, ds)) * (1.0 - cov);
     }
     // halo por fora so quando ha margem (sem ela o quadrado do item cortava o halo nos cantos)
-    float bloom = pad > 6.0 ? hot * 0.16 * (1.0 - smoothstep(0.0, 5.0, d)) * (1.0 - cov) : 0.0;
+    float bloom = pad > 6.0 ? hot * 0.08 * (1.0 - smoothstep(0.0, 4.0, d)) * (1.0 - cov) : 0.0;
     vec4 outside = vec4(bloom) + vec4(0.0, 0.0, 0.0, sh) * (1.0 - bloom);
     if (d > 0.5) { fragColor = outside * qt_Opacity; return; }
     vec2 uv = (p + h) / (2.0 * h);
     vec4 f = mix(fillTop, fillBot, uv.y);
     f = vec4(f.rgb * f.a, f.a);
     float g = sheen * 0.09 * (1.0 - smoothstep(0.0, min(2.0 * h.y, 110.0), p.y + h.y));
-    g += hot * 0.12 * (1.0 - smoothstep(0.0, 8.0, -d));
+    g += hot * 0.06 * (1.0 - smoothstep(0.0, 6.0, -d));
     f = vec4(g) + f * (1.0 - g);
-    float band = cov - clamp(0.5 - (d + 1.0 + 0.5 * hot), 0.0, 1.0);
+    float band = cov - clamp(0.5 - (d + 1.0 + 0.2 * hot), 0.0, 1.0);
     vec4 r = mix(rimHi, rimLo, smoothstep(0.0, 0.9, clamp(uv.x * 0.35 + uv.y * 0.65, 0.0, 1.0)));
-    r = mix(r, vec4(1.0, 1.0, 1.0, 0.8), hot);
+    r = mix(r, vec4(1.0, 1.0, 1.0, 0.6), hot);
     r = vec4(r.rgb * r.a, r.a) * band;
     vec4 o = r + f * cov * (1.0 - r.a);
     o += outside * (1.0 - o.a);

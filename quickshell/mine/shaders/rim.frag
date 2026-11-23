@@ -28,13 +28,13 @@ void main() {
     vec2 dq = p - spot;
     float across = dot(dq, nrm);
     vec2 along = dq - nrm * across;
-    float sA = clamp(length(h) * 0.45, 14.0, 90.0), sN = clamp(min(h.x, h.y) * 0.6, 8.0, 40.0);
-    float hot = 0.85 * exp(-dot(along, along) / (sA * sA) - across * across / (sN * sN));
+    float sA = clamp(length(h) * 0.45, 14.0, 90.0), sN = clamp(min(h.x, h.y) * 0.4, 6.0, 24.0);
+    float hot = 0.65 * exp(-dot(along, along) / (sA * sA) - across * across / (sN * sN));
     float k = min(rimA * 2.5, 2.2);
-    float band = cov - clamp(0.5 - (d + 1.0 + 0.5 * hot), 0.0, 1.0);
+    float band = cov - clamp(0.5 - (d + 1.0 + 0.2 * hot), 0.0, 1.0);
     float ramp = mix(0.40, 0.09, smoothstep(0.0, 0.9, clamp(qt_TexCoord0.x * 0.35 + qt_TexCoord0.y * 0.65, 0.0, 1.0)));
-    float a = band * clamp(mix(ramp, 0.8, hot) * k, 0.0, 1.0);
-    float glow = 0.05 * (1.0 - smoothstep(0.0, min(res.y, 110.0), p.y + h.y)) + hot * 0.12 * (1.0 - smoothstep(0.0, 8.0, -d));
+    float a = band * clamp(mix(ramp, 0.6, hot) * k, 0.0, 1.0);
+    float glow = 0.05 * (1.0 - smoothstep(0.0, min(res.y, 110.0), p.y + h.y)) + hot * 0.06 * (1.0 - smoothstep(0.0, 6.0, -d));
     a = clamp(a + glow * k * cov * (1.0 - a), 0.0, 1.0) * rimCol.a * qt_Opacity;
     fragColor = vec4(rimCol.rgb * a, a);
 }

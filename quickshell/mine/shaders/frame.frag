@@ -57,7 +57,7 @@ float spark(vec2 px, vec4 b, vec2 lamp) {
     vec2 dq = px - spot;
     float across = dot(dq, nrm);
     vec2 along = dq - nrm * across;
-    float sA = clamp(length(h) * 0.45, 14.0, 90.0), sN = clamp(min(h.x, h.y) * 0.6, 8.0, 40.0);
+    float sA = clamp(length(h) * 0.45, 14.0, 90.0), sN = clamp(min(h.x, h.y) * 0.4, 6.0, 24.0);
     return exp(-dot(along, along) / (sA * sA) - across * across / (sN * sN));
 }
 
@@ -95,13 +95,13 @@ void main() {
         vec2 hc = clamp(lamp, hole.xy + holeR, hole.zw - holeR);
         float fall = 0.55 * min(res.x, res.y), top = exp(-(lamp.y - hole.y) / fall);
         vec2 q = px - vec2(hc.x, hole.y);
-        hot = exp(-q.x * q.x / 8100.0 - q.y * q.y / 144.0);
+        hot = exp(-q.x * q.x / 8100.0 - q.y * q.y / 64.0);
         q = px - vec2(hc.x, hole.w);
-        hot = max(hot, exp(-(hole.w - lamp.y) / fall) / top * exp(-q.x * q.x / 8100.0 - q.y * q.y / 144.0));
+        hot = max(hot, exp(-(hole.w - lamp.y) / fall) / top * exp(-q.x * q.x / 8100.0 - q.y * q.y / 64.0));
         q = px - vec2(hole.x, hc.y);
-        hot = max(hot, exp(-(lamp.x - hole.x) / fall) / top * exp(-q.y * q.y / 8100.0 - q.x * q.x / 144.0));
+        hot = max(hot, exp(-(lamp.x - hole.x) / fall) / top * exp(-q.y * q.y / 8100.0 - q.x * q.x / 64.0));
         q = px - vec2(hole.z, hc.y);
-        hot = max(hot, exp(-(hole.z - lamp.x) / fall) / top * exp(-q.y * q.y / 8100.0 - q.x * q.x / 144.0));
+        hot = max(hot, exp(-(hole.z - lamp.x) / fall) / top * exp(-q.y * q.y / 8100.0 - q.x * q.x / 64.0));
         if (count > 0) hot = max(hot, spark(px, b0, lamp));
         if (count > 1) hot = max(hot, spark(px, b1, lamp));
         if (count > 2) hot = max(hot, spark(px, b2, lamp));
@@ -110,7 +110,7 @@ void main() {
         if (count > 5) hot = max(hot, spark(px, b5, lamp));
         if (count > 6) hot = max(hot, spark(px, b6, lamp));
         if (count > 7) hot = max(hot, spark(px, b7, lamp));
-        hot *= 0.85;
+        hot *= 0.65;
     }
     if (cov <= 0.0) {
         // por fora so um halo curto e discreto: o fundo daqui e desconhecido (wallpaper claro, app escuro) e luz so aparece no escuro;
@@ -118,7 +118,7 @@ void main() {
         // Quase toda aditiva (alfa baixo): soma luz em vez de cobrir com cor (e fica abaixo do limite do desfoque do Hyprland)
         float o = d / gl;
         if (rimA <= 0.001 || hot <= 0.001) { fragColor = vec4(0.0); return; }
-        float h = (0.3 * exp(-o * 0.8) + 0.1 * exp(-o * 0.3)) * hot * rimA * qt_Opacity;
+        float h = (0.18 * exp(-o * 1.0) + 0.05 * exp(-o * 0.35)) * hot * rimA * qt_Opacity;
         fragColor = vec4(rimCol.rgb * h, h * 0.3);
         return;
     }
@@ -133,8 +133,8 @@ void main() {
         float glow = exp(-ins * 0.22);
         float shade = max(dot(n, vec2(0.243, 0.970)), 0.0);    // virada para baixo
         // vidro fosco: um fio bem fraco na borda toda e o reflexo onde a borda olha para a luz
-        float edge = 0.12 + 0.12 * lit + 0.9 * hot;
-        col = mix(col, rimCol.rgb, clamp(glow * hot * rimA * 0.5, 0.0, 0.4));
+        float edge = 0.12 + 0.12 * lit + 0.65 * hot;
+        col = mix(col, rimCol.rgb, clamp(glow * hot * rimA * 0.25, 0.0, 0.25));
         col = mix(col, rimCol.rgb, clamp(stroke * edge * rimA * 1.6, 0.0, 0.9));
         col *= 1.0 - (1.0 - smoothstep(0.0, 10.0, ins)) * shade * 0.08 * rimA;
         a = mix(a, 1.0, clamp(stroke * rimA * 0.45 * edge, 0.0, 1.0));
