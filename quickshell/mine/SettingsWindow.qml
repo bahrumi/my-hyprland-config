@@ -284,7 +284,21 @@ Scope {
             readonly property real inner: width - 24
             // um unico retangulo com cantos arredondados so na esquerda (o da direita fica cortado): o vidro nao dobra
             Rectangle { x: 0; y: 0; width: parent.width + 40; height: parent.height; radius: root.windowed ? 0 : 22; color: Theme.gl(Theme.sidebar, 1) }
-            Rectangle { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: 1; color: Theme.border; opacity: 0.6 }
+            Rectangle { visible: !Settings.glass; anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: 1; color: Theme.border; opacity: 0.6 }
+            // divisoria no vidro: o fio de luz do vidro fosco, fraco, com o reflexo no trecho de cima (virado para a luz)
+            Rectangle {
+                id: frostDiv
+                visible: Settings.glass
+                anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+                width: 1
+                readonly property color c: Theme.frostRim
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.rgba(frostDiv.c.r, frostDiv.c.g, frostDiv.c.b, 0.10) }
+                    GradientStop { position: 0.16; color: Qt.rgba(frostDiv.c.r, frostDiv.c.g, frostDiv.c.b, 0.36) }
+                    GradientStop { position: 0.32; color: Qt.rgba(frostDiv.c.r, frostDiv.c.g, frostDiv.c.b, 0.12) }
+                    GradientStop { position: 1; color: Qt.rgba(frostDiv.c.r, frostDiv.c.g, frostDiv.c.b, 0.05) }
+                }
+            }
 
             Column {
                 id: sideTop
@@ -372,9 +386,7 @@ Scope {
                     Behavior on b { enabled: navSel.ready && root.open; NumberAnimation { duration: navSel.down ? 150 : 280; easing.type: Easing.BezierSpline; easing.bezierCurve: navSel.down ? navSel.lead : navSel.trail } }
                     visible: root.query === ""
                     x: 0; y: a; width: navCol.width; height: b - a; radius: 11
-                    color: Settings.glass ? "transparent" : Theme.tint(0.18)
-                    // no vidro: pilula fosca com a borda de luz (como a lateral do Arquivos)
-                    Frost { anchors.fill: parent; visible: Settings.glass; radius: 11; sheen: 0.6; upper: Theme.frostPillTop; lower: Theme.frostPillBot }
+                    color: Theme.tint(0.18)
                 }
                 Column {
                     id: navCol
