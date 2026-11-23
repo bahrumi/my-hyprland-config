@@ -444,5 +444,6 @@ Scope {
             active: DeskState.galleryOpen
             sourceComponent: WidgetGallery {}
         }
+        FadeLayer { target: win.contentItem }   // troca de tema sem tranco (ThemeFade)
     }
 }

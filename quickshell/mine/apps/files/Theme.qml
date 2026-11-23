@@ -17,7 +17,14 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: { try { root.t = JSON.parse(text()) } catch (e) {} }
+        onLoaded: { try { root.swap(JSON.parse(text())) } catch (e) {} }
+    }
+    // tema novo: as janelas congelam a foto, as cores (e as pastas, que sao SVG tingidos) trocam de uma vez por baixo e a
+    // foto se funde nelas na GPU (ThemeFade/FadeLayer, as mesmas do shell). A primeira leitura entra direto
+    function swap(nt) {
+        if (JSON.stringify(nt) === JSON.stringify(root.t)) return
+        if (Object.keys(root.t).length === 0) { root.t = nt; return }
+        ThemeFade.run(() => root.t = nt)
     }
     FileView {
         path: Quickshell.env("HOME") + "/.config/quickshell/mine/settings.json"

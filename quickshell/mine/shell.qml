@@ -113,6 +113,15 @@ ShellRoot {
     // diagnostico de fluidez: qs -c mine ipc call diag bench 4000 (mede os quadros por 4 s) ; depois diag report
     IpcHandler {
         target: "diag"
+        // sonda da troca de tema sem tranco: troca primaria <-> terciaria pelo ThemeFade (chamar de novo desfaz)
+        function fadetest(): string {
+            const t = ThemeColors.t
+            if (!t || t.primary === undefined) return "sem paleta"
+            const n = Object.assign({}, t, { primary: t.tertiary, tertiary: t.primary, primaryContainer: t.tertiaryContainer, tertiaryContainer: t.primaryContainer,
+                onPrimaryContainer: t.onTertiaryContainer, onTertiaryContainer: t.onPrimaryContainer, onPrimary: t.onTertiary, onTertiary: t.onPrimary })
+            ThemeFade.run(() => ThemeColors.t = n)
+            return "ok " + ThemeFade.layers.filter(l => l.canFade).length + " janelas"
+        }
         function bench(ms: int): string { benchFA.times = []; benchT.interval = Math.max(200, ms); benchT.restart(); benchFA.running = true; return "ok" }
         function report(): string {
             const t = benchFA.times.map(x => Math.round(x * 1000)), s = t.slice().sort((a, b) => a - b)
@@ -255,6 +264,8 @@ ShellRoot {
         Item { id: panelLayer; anchors.fill: parent; Component.onCompleted: FrameHost.layer = panelLayer }
         // relogio de quadro do shell (FrameClock): bate a cada quadro desta janela, no compasso da tela
         Binding { target: FrameClock; property: "win"; value: panelLayer.Window.window }
+        // troca de tema sem tranco (ThemeFade): a moldura e os paineis acoplados se fundem nas cores novas
+        FadeLayer { target: frame.contentItem }
     }
 
     readonly property var geo: frame.geo

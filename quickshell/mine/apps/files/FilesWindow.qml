@@ -22,6 +22,9 @@ FloatingWindow {
     visible: true
     onVisibleChanged: if (!visible) gone()
 
+    // troca de tema sem tranco (Theme.swap); shaders/themefade.frag.qsb e copia do shell (o Quickshell nao le fora da pasta do app)
+    FadeLayer { target: win.contentItem }
+
     // partes para as sondas de teste (shell.qml, IPC filesdev)
     readonly property var parts: ({ br: br, menu: menu, preview: preview, search: search, nameField: nameField, chooser: chooser, renamer: renamer, ask: ask, conflict: conflict, huePick: huePick })
 

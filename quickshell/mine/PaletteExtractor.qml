@@ -54,7 +54,6 @@ Item {
 
     // papeis do Material You -> os papeis usados pelo shell
     function apply(m) {
-        ThemeColors.m = m
         setTarget({
             primary: m.primary, onPrimary: m.onPrimary, secondary: m.secondary, tertiary: m.tertiary,
             primaryContainer: m.primaryContainer, secondaryContainer: m.secondaryContainer, tertiaryContainer: m.tertiaryContainer,
@@ -62,27 +61,33 @@ Item {
             outline: m.outline, text: m.onSurface, muted: m.onSurfaceVariant, error: m.error,
             onPrimaryContainer: m.onPrimaryContainer, onSecondaryContainer: m.onSecondaryContainer, onTertiaryContainer: m.onTertiaryContainer,
             onSecondary: m.onSecondary, onTertiary: m.onTertiary, surfaceLow: m.surfaceContainerLow, surfaceHighest: m.surfaceContainerHighest
-        })
+        }, m)
     }
 
     // Aplica uma vez depois da transicao. Uma escolha mais recente substitui a pendente,
     // inclusive se o usuario volta para a paleta que ja esta visivel.
+    // A troca passa pelo ThemeFade: foto das janelas, cores novas de uma vez, foto fundindo nelas na GPU. A primeira paleta
+    // (ao abrir o shell) entra direto. m = todos os papeis (cores marcantes do wallpaper): troca junto, dentro da fusao.
     property var pendingPalette: null
-    function setTarget(t) {
+    property var pendingM: null
+    function setTarget(t, m) {
         const cur = ThemeColors.t
-        if (cur && Object.keys(t).every(k => String(cur[k]) === String(t[k]))) {
+        const first = !cur || cur.primary === undefined
+        if (!first && Object.keys(t).every(k => String(cur[k]) === String(t[k]))) {
             pendingPalette = null
-        } else if (Wallpaper.busy && cur && cur.primary !== undefined) {
-            pendingPalette = t
+            if (m) ThemeColors.m = m
+        } else if (Wallpaper.busy && !first) {
+            pendingPalette = t; pendingM = m
         } else {
             pendingPalette = null
-            ThemeColors.t = t
+            const put = () => { if (m) ThemeColors.m = m; ThemeColors.t = t }
+            if (first) put(); else ThemeFade.run(put)
         }
     }
     Connections {
         target: Wallpaper
         function onBusyChanged() {
-            if (!Wallpaper.busy && root.pendingPalette) root.setTarget(root.pendingPalette)
+            if (!Wallpaper.busy && root.pendingPalette) root.setTarget(root.pendingPalette, root.pendingM)
         }
     }
     Process {

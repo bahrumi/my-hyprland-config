@@ -175,6 +175,7 @@ Item {
                         anchors.centerIn: parent
                         width: root.isz; height: root.isz
                         sourceSize: Qt.size(root.isz * 3, root.isz * 3)
+                        mipmap: true   // a 3x reduzido sem mipmap o filtro pula pixels (bordas serrilhadas)
                         source: Icons.path(app.e && app.e.icon ? app.e.icon : (app.modelData.cls ?? app.modelData.id), "application-x-executable")
                         scale: (am.pressed ? 0.88 : 1) * (root.mag > 0 ? app.s : (am.containsMouse ? 1.14 : 1))
                         Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }

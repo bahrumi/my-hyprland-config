@@ -26,7 +26,7 @@ Item {
 
     Rectangle {
         id: plate
-        anchors.horizontalCenter: parent.horizontalCenter
+        x: Math.round((parent.width - width) / 2)   // inteiro: o icone dentro cai no pixel exato
         y: 4
         width: c.isz + 16
         height: c.isz + 12

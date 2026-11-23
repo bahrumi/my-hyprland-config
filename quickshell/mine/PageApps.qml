@@ -2,7 +2,6 @@
 // programas ao iniciar, aplicativos padrao e webapps. Estado e comandos em Apps.qml; so roda com a pagina aberta.
 import Quickshell
 import QtQuick
-import "apps/files/shapes.js" as Shapes
 
 SetPage {
     id: page
@@ -37,50 +36,7 @@ SetPage {
     SetSection {
         title: "Arquivos"; icon: "folder"
         subtitle: "O gerenciador de arquivos do shell"
-        SetChoice {
-            icon: "folderOpen"; label: "Estilo dos ícones"; style: "tiles"
-            description: "Os três primeiros seguem as cores do tema e as cores de pasta; o ícone do app no dock acompanha"
-            options: [["layers", "Camadas", "folder"], ["flat", "Plano", "folder"], ["line", "Contorno", "folder"], ["system", "Do sistema", "folder"]]
-            value: Settings.filesIconStyle
-            onPicked: v => Settings.filesIconStyle = v
-            thumb: Component {
-                Item {
-                    id: th
-                    property var opt
-                    property bool on
-                    property bool hovered
-                    readonly property string st: opt ? opt[0] : "layers"
-                    readonly property bool light: Settings.themeModeEff === "light"
-                    function url(s) { return "data:image/svg+xml;utf8," + encodeURIComponent(s) }
-                    function col(c) { return "" + Qt.rgba(c.r, c.g, c.b, 1) }
-                    function mixc(a, t) { return col(Qt.tint(Theme.card, Qt.rgba(a.r, a.g, a.b, t))) }
-                    // previa com o mesmo desenho do app (shapes.js): uma pasta e uma folha de codigo
-                    Row {
-                        anchors.centerIn: parent
-                        spacing: 10
-                        Image {
-                            width: 52; height: 52; sourceSize: Qt.size(52, 52)
-                            source: th.st === "system" ? Icons.path("folder") : th.url(Shapes.folder(th.st, th.col(Theme.accent), th.light, false))
-                        }
-                        Item {
-                            width: 52; height: 52
-                            Image {
-                                anchors.fill: parent; sourceSize: Qt.size(52, 52)
-                                source: th.st === "system" ? Icons.path("text-x-python", "text-x-generic")
-                                    : th.url(Shapes.sheet(th.st, th.mixc(Theme.text, 0.15), th.mixc(Theme.text, 0.32), th.col(Theme.muted), false))
-                            }
-                            Text {
-                                visible: th.st !== "system"
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.verticalCenter: parent.top; anchors.verticalCenterOffset: 31
-                                text: String.fromCodePoint(0xF0320); font.family: Ico.family; font.pixelSize: 22
-                                color: Qt.hsla(0.58, 0.55, th.light ? 0.4 : 0.72, 1)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        SetRow { icon: "folderOpen"; label: "Estilo dos ícones"; description: "Fica em Tema e cores, com o cursor e os ícones dos aplicativos"; link: true; onClicked: { Settings.settingsReveal = "Ícones"; Settings.settingsPage = "theme" } }
         SetRow {
             icon: "openNew"; label: "Abrir o Arquivos"; description: "Também pelo dock e pelo launcher"
             UiButton { icon: "folderOpen"; text: "Abrir"; onClicked: Quickshell.execDetached([Quickshell.env("HOME") + "/.config/quickshell/mine/apps/files/arquivos"]) }

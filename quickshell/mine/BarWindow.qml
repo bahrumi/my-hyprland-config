@@ -298,4 +298,6 @@ PanelWindow {
             }
         }
     }
+
+    FadeLayer { target: win.contentItem }   // troca de tema sem tranco (ThemeFade)
 }

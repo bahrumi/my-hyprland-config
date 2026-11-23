@@ -34,6 +34,7 @@ Item {
         source: !Art.own ? (fi.dir ? Art.sysFolder(fi.name, fi.path, fi.tint) : Art.sysFile(fi.name))
             : fi.dir ? Art.folderOf(fi.tint, fi.small) : Art.sheetOf(fi.small)
         sourceSize: Qt.size(fi.size, fi.size)
+        smooth: false   // rasterizado 1:1: em posicao fracionaria (centro de celula impar, rolagem) o filtro borrava as bordas
     }
     Text {
         visible: Art.own && fi.drawn && fi.glyph > 0 && !(fi.small && fi.dir)

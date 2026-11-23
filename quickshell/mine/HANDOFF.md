@@ -32,7 +32,7 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 - **Seletor de wallpaper:** a entrada dos cards deriva do progresso do painel (escalonada do centro para fora, sem mola própria).
 
 ### Troca de tema e transições
-- **Paleta:** troca de uma vez depois da transição. Em passos, cada passo custava ~35 ms. A moldura desliza até a cor nova na GPU, em 450 ms.
+- **Paleta:** troca de uma vez depois da transição (em passos, cada passo custava ~35 ms), mas por baixo de uma fusão na GPU: `ThemeFade.run` faz cada janela registrada (`FadeLayer { target: janela.contentItem }`: moldura principal, barras, desktop, configurações) congelar a foto do que mostra, aplica as cores e funde a foto nas novas em 420 ms (`shaders/themefade.frag`, mistura pré-multiplicada). Parado, nada fica ativo. A moldura ainda desliza a cor do vidro sozinha (450 ms). Fica de fora: a borda das janelas do Hyprland (HyprSync aplica 250 ms depois e o Hyprland anima). Sonda: `qs -c mine ipc call diag fadetest` (troca primária ↔ terciária; de novo desfaz).
 - **Transição de wallpaper:** a próxima imagem provável já fica na GPU (desenhada num pixel), e há 2 quadros de aquecimento. As transições de círculo (circle, circlepit, circleselect) usam uma curva que sai já em movimento.
 
 ### Widgets do desktop
@@ -56,7 +56,9 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 - **Ajudante:** `apps/files/helper.py` (Python + Gio, protocolo de linhas JSON no topo). Nada usa `rm`: substituir manda o antigo para a lixeira; pasta movida entre discos = cópia + origem na lixeira; apagar de vez só em `trash:///`. Exceção: o pedaço incompleto de uma cópia cancelada (criado pela própria cópia).
 - **Testes sem input simulado:** IPC `filesdev` (sel, menu, preview, paste, answer…); `MINE_FILES_TAG=x` marca o título e `MINE_FILES_BOOKMARKS` troca o arquivo de favoritos. O `smoke.sh` tem uma seção do Arquivos.
 - **Ícones (2ª rodada):** formas próprias (pasta de duas camadas, folha com dobra) geradas em SVG com as cores do tema em `Art.qml` (data: URL, trocam sozinhas com o tema) + emblema: glifo da linguagem (Nerd Font já instalada; `FONTES.md`) ou da pasta especial. Abaixo de 28 px, arquivo vira só o glifo (Zed). Cor de pasta: `metadata::mine-color` do gio (nome semântico harmonizado com o destaque, ou `h:<matiz>`).
-- **Estilos:** `Settings.filesIconStyle` (layers | flat | line | system), exportado como `iconStyle`; desenho em `apps/files/shapes.js`.
+- **Estilos:** `Settings.filesIconStyle` (layers | flat | line | system), exportado como `iconStyle`; desenho em `apps/files/shapes.js`. A escolha fica em Configurações › Tema e cores › Ícones (a página Aplicativos só aponta para lá).
+- **Troca de tema:** `Theme.swap` passa pelo `apps/files/ThemeFade.qml` + `FadeLayer.qml` (cópias das do shell) e funde as cores e as pastas na GPU. O shader compilado tem cópia em `apps/files/shaders/`: o Quickshell não lê arquivo fora da pasta do app (`qs-blackhole`).
+- **Ícone desenhado nítido:** a `Image` do desenho tem `smooth: false` (rasterizada 1:1 pelo `sourceSize`; em posição fracionária, como célula de largura ímpar ou rolagem, o filtro linear borrava as bordas) e a placa da célula tem x inteiro.
 - **Ícone da dock:** `AppThemes.filesIcon` grava `~/.cache/quickshell-mine/icons/mine-files-<md5>.svg` e põe a url em `Icons.overrides` (quem chama `Icons.path()` num binding refaz quando o tema troca); a cópia `~/.local/share/icons/hicolor/scalable/apps/mine-files.svg` serve aos outros programas (`Icon=mine-files`).
 - **Testes:** a instância de teste roda como `qs -p shell.qml` (caminho relativo) e as sondas vão por `qs ipc --pid`; nunca mire pela classe `mine-files` nem por `qs -p <caminho completo>`: o usuário pode ter o Arquivos aberto. `MINE_FILES_THEME=<json>` troca o tema só da instância de teste.
 
@@ -92,6 +94,14 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 ---
 
 ## Registro (mais recente primeiro)
+
+### 2026-11-23, Claude Code (Opus) — troca de tema sem tranco, ícones nítidos, aparência em Tema e cores
+- **Fusão de tema (shell e Arquivos):** `ThemeFade.qml` (coordenador) + `FadeLayer.qml` (por janela) + `shaders/themefade.frag`. Sequência: liga `layer.enabled` no `contentItem` com um efeito que guarda um `ShaderEffectSource` congelado (`live: false`, `scheduleUpdate` → `scheduledUpdateCompleted`); com todas as fotos prontas (ou 250 ms), aplica as cores; espera 2 quadros de CADA janela (a moldura demora mais no quadro pesado) e só então anima `k` 0 → 1 em todas juntas. Guarda: a camada nunca fica presa na foto (1,5 s). A primeira paleta ao abrir o shell entra direto. `ThemeColors.m` agora troca junto com `t` (antes trocava antes da transição).
+- **Medido:** captura no começo idêntica à anterior (progresso 0 em todos os pixels), fusão uniforme (todos os pixels no mesmo progresso), fim idêntico ao estado novo. Pior quadro durante a fusão 28 ms (a troca seca dava 48–53 ms); parado continua 17 ms.
+- **Armadilhas:** `grabToImage` no `contentItem` de janela do Quickshell falha ("item has no QML engine": nasce no C++). Arquivo fora da pasta do `qs -p` vira `qs-blackhole`.
+- **Ícones borrados:** `FileIcon` com `smooth: false` e `Cell` com x inteiro; ícones da dock com `mipmap: true` (a 3x reduzidos sem mipmap serrilhavam).
+- **Configurações:** cursor, ícones dos aplicativos, fontes do sistema (com os downloads) e o estilo dos ícones do Arquivos saíram de Mouse e teclado/Aplicativos para Tema e cores (seções "Fontes do sistema", "Cursor", "Ícones"). As páginas antigas têm um atalho para lá.
+- **Atenção:** a prévia `apps/files-frost` (outra sessão) é cópia anterior do Arquivos: se virar o estilo oficial, levar `Theme.swap`, `ThemeFade.qml`, `FadeLayer.qml` e `shaders/themefade.frag.qsb` junto.
 
 ### 2026-11-23, Claude Code (Opus) — Arquivos: estilos de ícone e ícone da dock, commit `4a658f6`
 - **O que mudou:** quatro estilos para os ícones de pasta e arquivo do app, escolhidos em Configurações > Aplicativos > Arquivos (cartões com prévia) ou no menu ⋮ do app (pede ao shell por `panels set filesIconStyle`). Camadas (o redesenho do `7ca2e1e`), Plano (duas cores chapadas), Contorno (traço na cor da pasta) e Do sistema (tema de ícones instalado; cores de pasta viram as pastas coloridas do Papirus). O desenho mora num lugar só, `apps/files/shapes.js`, importado pelo app, pela dock (`AppThemes.filesIcon`) e pela página.

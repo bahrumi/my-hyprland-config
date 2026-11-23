@@ -40,7 +40,7 @@ Scope {
     readonly property var groups: [
         { label: "Aparência", pages: [
             { id: "start", label: "Visão geral", icon: "home", desc: "O visual de agora e os ajustes rápidos." },
-            { id: "theme", label: "Tema e cores", icon: "palette", desc: "Paleta, claro ou escuro, transparência e fontes." },
+            { id: "theme", label: "Tema e cores", icon: "palette", desc: "Paleta, claro ou escuro, transparência, fontes, cursor e ícones." },
             { id: "looks", label: "Visuais salvos", icon: "layers", desc: "Salvar, aplicar e trocar o visual inteiro." },
             { id: "wall", label: "Wallpaper", icon: "wallpaper", desc: "Imagem de fundo, estilo, transição e o seletor." },
             { id: "anim", label: "Animações", icon: "animation", desc: "Curvas e molas de tudo o que se move." }
@@ -57,7 +57,7 @@ Scope {
             { id: "sound", label: "Som", icon: "volume", desc: "Saídas, entradas, volume por aplicativo e equalizador." },
             { id: "net", label: "Rede e Bluetooth", icon: "wifi", desc: "Wi-Fi, cabo, VPN e Bluetooth." },
             { id: "display", label: "Monitores", icon: "monitor", desc: "Resolução, escala, posição, brilho e luz noturna." },
-            { id: "input", label: "Mouse e teclado", icon: "mouse", desc: "Cursor, mouse, ícones e fontes." },
+            { id: "input", label: "Mouse e teclado", icon: "mouse", desc: "Velocidade do mouse, layout e repetição do teclado." },
             { id: "keys", label: "Atalhos de teclado", icon: "keyboard", desc: "Ver, criar e mudar atalhos." },
             { id: "power", label: "Energia e sessão", icon: "power", desc: "Bloqueio, inatividade, menu de energia e bateria." },
             { id: "time", label: "Data, hora e idioma", icon: "clockOutline", desc: "Hora, data, fuso horário e idioma." },
@@ -811,6 +811,7 @@ Scope {
             color: "transparent"
             onClosed: Settings.settingsOpen = false
             Loader { anchors.fill: parent; sourceComponent: bodyC; focus: true }
+            FadeLayer { target: fw.contentItem }   // troca de tema sem tranco (ThemeFade)
         }
     }
 
@@ -831,6 +832,7 @@ Scope {
             // area que pega o mouse: um item proprio, sem transformacoes e sempre o mesmo (o Region nao acompanha
             // deslocamentos por transform nem troca de item direito; quando ficava desatualizado os cliques atravessavam a janela)
             mask: Region { item: hit }
+            FadeLayer { target: win.contentItem }   // troca de tema sem tranco (ThemeFade)
             Item {
                 id: hit
                 readonly property bool on: !win.away && root.open
