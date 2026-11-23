@@ -182,6 +182,7 @@ Scope {
         id: bodyC
     Rectangle {
         id: body
+        objectName: "settingsBody"   // dialogos das paginas (ex.: recorte da imagem do terminal) abrem por cima da janela toda
         anchors.fill: parent
         radius: root.windowed ? 0 : 22
         color: Theme.gl(Theme.bg, 1)   // so aparece nos cantos; o fundo da coluna de conteudo tem piso de opacidade
@@ -637,14 +638,42 @@ Scope {
                     }
                 }
             }
-            // barra de rolagem fina (so aparece se a pagina for maior que a janela)
-            Rectangle {
-                visible: pageFlick.contentHeight > pageFlick.height && root.query === ""
-                anchors.right: parent.right; anchors.rightMargin: 6
-                y: pageFlick.y + pageFlick.contentY / pageFlick.contentHeight * pageFlick.height
-                width: 4; radius: 2
-                height: Math.max(30, pageFlick.height * pageFlick.height / pageFlick.contentHeight)
-                color: Theme.border
+            // barra de rolagem (so com a pagina maior que a janela). O trilho nao encosta nas pontas: comeca abaixo das
+            // pilulas grudadas e para antes do canto arredondado; o pegador anda so dentro dele (antes, com a altura minima,
+            // passava do fim). Fica mais visivel ao rolar, engrossa sob o mouse e pode ser arrastado ou clicado no trilho.
+            Item {
+                id: sbar
+                readonly property real maxY: Math.max(0, pageFlick.contentHeight - pageFlick.height)
+                readonly property real trackY: Math.max(64, pageFlick.y + 8)   // fixo: abaixo do X e da faixa de pilulas grudada (58 px)
+                readonly property real th: Math.max(40, height * pageFlick.height / Math.max(1, pageFlick.contentHeight))
+                visible: maxY > 1 && root.query === ""
+                z: 8
+                anchors.right: parent.right
+                y: trackY; width: 18; height: Math.max(0, parent.height - 20 - trackY)
+                property bool awake: false
+                Timer { id: sleepT; interval: 900; onTriggered: sbar.awake = false }
+                Connections { target: pageFlick; function onContentYChanged() { sbar.awake = true; sleepT.restart() } }
+                MouseArea {
+                    id: sbm
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    property real grab: 0
+                    function move(my) { pageFlick.contentY = Math.max(0, Math.min(sbar.maxY, (my - grab) / Math.max(1, sbar.height - sbar.th) * sbar.maxY)) }
+                    onPressed: m => { const inThumb = m.y >= thumb.y && m.y <= thumb.y + thumb.height; grab = inThumb ? m.y - thumb.y : thumb.height / 2; if (!inThumb) move(m.y) }
+                    onPositionChanged: m => { if (pressed) move(m.y) }
+                    onWheel: e => pageFlick.contentY = Math.max(0, Math.min(sbar.maxY, pageFlick.contentY - e.angleDelta.y))
+                }
+                Rectangle {
+                    id: thumb
+                    readonly property bool wide: sbm.containsMouse || sbm.pressed
+                    anchors.right: parent.right; anchors.rightMargin: 5
+                    width: wide ? 8 : 4; radius: width / 2
+                    height: sbar.th
+                    y: Math.round((sbar.height - sbar.th) * (sbar.maxY > 0 ? pageFlick.contentY / sbar.maxY : 0))
+                    color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, sbm.pressed ? 0.5 : wide ? 0.4 : sbar.awake ? 0.3 : 0.16)
+                    Behavior on width { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    Behavior on color { enabled: sbar.visible; ColorAnimation { duration: 180 } }
+                }
             }
             // "Nesta pagina": um atalho para cada secao (rola ate ela e acende a borda); marca a secao que esta na tela.
             // Paginas do kit: nasce sob o titulo e gruda no topo quando a pagina rola. Paginas antigas: fica no cabecalho fixo.

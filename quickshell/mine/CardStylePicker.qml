@@ -8,13 +8,13 @@ Flow {
     signal picked(string v)
     spacing: 6
     Repeater {
-        model: cs.withAuto ? [["auto", "Padrão"], ["card", "Cartão"], ["glass", "Vidro"], ["frost", "Fosco"], ["none", "Sem fundo"]] : [["card", "Cartão"], ["glass", "Vidro"], ["frost", "Fosco"], ["none", "Sem fundo"]]
+        model: [["frost", "Fosco"], ["none", "Sem fundo"]]
         delegate: Rectangle {
             id: tile
             required property var modelData
             readonly property bool on: cs.value === modelData[0]
             readonly property string st: modelData[0]
-            width: cs.withAuto ? (cs.width - 4 * 6) / 5 : (cs.width - 3 * 6) / 4
+            width: (cs.width - 6) / 2
             height: 62; radius: 10
             color: on ? Theme.tint(0.14) : (tm.containsMouse ? Theme.cardHi : Theme.track)
             border.width: on ? 2 : 1; border.color: on ? Theme.accent : Theme.border

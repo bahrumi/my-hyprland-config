@@ -15,7 +15,7 @@ Singleton {
 
     readonly property var groups: [
         { id: "widgets", label: "Widgets", icon: "dashboard", def: true,
-          keys: ["desktopWidgets", "desktopOn", "desktopCardStyle", "desktopCard", "desktopShadow", "desktopTone", "desktopToneColor"] },
+          keys: ["desktopWidgets", "desktopOn", "desktopCardStyle", "desktopCard", "desktopShadow", "desktopTone"] },
         { id: "wallpaper", label: "Wallpaper", icon: "wallpaper", def: true,
           keys: ["wallpaper", "wpTransition", "wpDuration", "wpTransMs", "wpEasing", "wpWipeAngle", "wpParallax"] },
         { id: "bars", label: "Barras e moldura", icon: "bars", def: true,
@@ -105,7 +105,8 @@ Singleton {
     }
 
     // aplica so as chaves conhecidas; guarda o estado de antes para desfazer
-    function applyData(d, label) {
+    function applyData(d0, label) {
+        const d = Settings.cleanDesk(d0 || {})   // visuais salvos antes do corte das opcoes dos widgets
         const keys = Object.keys(d || {}).map(k => legacy[k] ?? k).filter(k => allKeys.indexOf(k) >= 0)
         if (!keys.length) return false
         const before = {}

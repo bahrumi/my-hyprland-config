@@ -83,7 +83,8 @@ Item {
                     scale: bm.pressed ? 0.94 : 1
                     Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                     Behavior on color { ColorAnimation { duration: 120 } }
-                    ShapeIcon { visible: b.main; anchors.centerIn: parent; shape: "cookie12"; size: Math.round(36 * c.u); padding: size * 0.28; icon: b.modelData; color: host.acc; iconColor: Theme.accentText }
+                    Rectangle { visible: b.main; anchors.centerIn: parent; width: Math.round(34 * c.u); height: width; radius: width / 2; color: host.acc
+                        UiIcon { anchors.centerIn: parent; name: b.modelData; size: Math.round(18 * c.u); color: Theme.accentText } }
                     UiIcon { visible: !b.main; anchors.centerIn: parent; name: b.modelData; size: Math.round(17 * c.u); color: host.fg }
                     MouseArea {
                         id: bm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

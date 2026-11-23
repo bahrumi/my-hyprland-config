@@ -27,8 +27,7 @@ Item {
     function syncCava() { if (wantCava && !usingCava) { usingCava = true; Cava.use() } else if (!wantCava && usingCava) { usingCava = false; Cava.release() } }
 
     // composicao "end4": uma barra de 4 px a cada 12 px, cor entre o container e o destaque pela intensidade, altura maxima 240
-    readonly property bool e4: o("look") === "end4"
-    readonly property int n: e4 ? Math.max(8, Math.min(128, Math.floor(width / 12))) : o("bars")
+    readonly property int n: o("bars")
     readonly property real gain: o("sensitivity") / 100
     // reamostra as 64 faixas para n
     readonly property var vals: {
@@ -114,7 +113,7 @@ Item {
         anchors.fill: cv
         readonly property real base: cv.refl ? height * 0.82 : height
         readonly property real bw: width / Math.max(1, w.n)
-        readonly property real ww: w.e4 ? Math.min(4, bw) : bw * 0.7
+        readonly property real ww: bw * 0.7
         readonly property real rad: cv.sq ? 1 : Math.min(ww / 2, 6)
         readonly property real pk: w.o("pulse") ? 1 + 0.12 * w.bass : 1
         readonly property bool flat: cv.gr === "flat"
@@ -158,12 +157,12 @@ Item {
     Canvas {
         id: cv
         visible: Cava.available && w.opacity > 0.01 && !gb.gpu
-        readonly property string st: w.e4 ? "bars" : w.o("vstyle")
-        readonly property string gr: w.e4 ? "intensity" : w.o("gradient")
+        readonly property string st: w.o("vstyle")
+        readonly property string gr: w.o("gradient")
         readonly property bool sq: w.o("capShape") === "square"
         readonly property bool refl: w.o("floor") && st === "bars"
         anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right
-        height: st !== "ring" ? (w.e4 ? Math.min(240, parent.height) : parent.height * w.bandK) : parent.height
+        height: st !== "ring" ? parent.height * w.bandK : parent.height
         Connections { target: Cava; enabled: cv.visible; function onValuesChanged() { cv.requestPaint() } }
         onPaint: {
             const c = getContext("2d"); c.reset()
@@ -177,7 +176,7 @@ Item {
                 const bw = W / n, base = refl ? H * 0.82 : H
                 for (let i = 0; i < n; i++) {
                     const h = Math.max(2, v[i] * (st === "mirror" ? H / 2 : base) * (w.o("pulse") ? 1 + 0.12 * w.bass : 1))
-                    const ww = w.e4 ? Math.min(4, bw) : bw * 0.7, x = i * bw + (bw - ww) / 2, r = sq ? 1 : Math.min(ww / 2, 6)
+                    const ww = bw * 0.7, x = i * bw + (bw - ww) / 2, r = sq ? 1 : Math.min(ww / 2, 6)
                     const y = st === "mirror" ? H / 2 - h : base - h, hh = st === "mirror" ? h * 2 : h
                     if (gr === "intensity") c.fillStyle = Qt.tint(lo, Qt.rgba(w.c1.r, w.c1.g, w.c1.b, Math.min(1, v[i] * 1.2)))
                     c.beginPath(); c.roundedRect(x, y, ww, hh, r, r); c.fill()

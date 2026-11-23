@@ -51,7 +51,7 @@ Item {
     }
     // detalhes numa linha so (icone + valor), sem caixas
     Row {
-        visible: c.tall && host.o("details") && c.height > 200
+        visible: c.tall && host.o("details") && c.height > 300   // 2x2 fica so com o essencial; detalhes a partir do 3x2
         anchors { left: parent.left; top: left.bottom; topMargin: 12 * c.u }
         spacing: 14 * c.u
         Repeater {

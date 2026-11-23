@@ -1,13 +1,13 @@
-// Pagina "Animacoes" (kit Set*): o centro do sistema de animacoes.
-//  Previa: editor da curva/mola escolhida + demos (deslizar, crescer, painel). So tocam com o mouse em cima ou em "Tocar em loop".
-//  Biblioteca em cartoes com a miniatura de cada curva; editor em controles deslizantes; velocidade geral; e onde cada animacao e usada.
+// Pagina "Animacoes" (kit Set*). O comum fica em cima: velocidade, troca de workspace e onde cada animacao e usada (escolha
+// numa lista). Criar e ajustar curvas e molas e para quem quer: o editor (previa com demos, biblioteca e controles) so
+// aparece com "Abrir editor" e nao existe fechado.
 import Quickshell
 import QtQuick
 
 SetPage {
     id: page
     title: "Animações"
-    subtitle: "Curvas e molas de tudo o que se move"
+    subtitle: "Velocidade e estilo de tudo o que se move"
 
     property string sel: "Padrão"
     readonly property var cur: Settings.findAnim(sel) ?? Settings.builtinAnims[0]
@@ -25,6 +25,8 @@ SetPage {
     Connections { target: Settings; function onAnimCfgChanged() { page.syncNames() } }
     Component.onCompleted: syncNames()
     property string openRow: ""
+    property bool adv: false   // editor de curvas e molas aberto (so nesta visita a pagina)
+    function edit(name) { sel = name; adv = true }
     property bool loop: false
     property bool slow: false
     property string toast: ""
@@ -33,8 +35,174 @@ SetPage {
     function newSpring() { page.sel = Settings.addAnim({ name: "Mola", type: "spring", mass: 1, stiffness: 238, dampening: 24 }) }
     function newCurve() { page.sel = Settings.addAnim({ name: "Curva", x1: 5, y1: 70, x2: 10, y2: 100, duration: 300 }) }
 
-    // ---- previa: editor + demos ----
-    preview: SetPreview {
+    // ---- velocidade: as prontas primeiro, o ajuste fino embaixo ----
+    SetSection {
+        title: "Velocidade"; icon: "speed"; subtitle: "Acelera ou desacelera tudo de uma vez"
+        SetChoice {
+            icon: "timer"; label: "Ritmo"
+            description: "Vale para os painéis e, se o Hyprland segue o shell, para as janelas"
+            options: [[50, "Calma"], [100, "Normal"], [150, "Ágil"], [200, "Rápida"]]
+            value: Math.round(Motion.speed * 100)
+            onPicked: v => Settings.setAnimCfg({ speed: v / 100 })
+        }
+        SetSlider {
+            icon: "speed"; label: "Ajuste fino"; from: 25; to: 300; step: 5; unit: " %"; def: 100
+            value: Math.round(Motion.speed * 100)
+            onMoved: v => Settings.setAnimCfg({ speed: Math.round(v / 5) * 5 / 100 })
+        }
+    }
+
+    // ---- troca de workspace: estilo proprio, vale mesmo com o Hyprland usando o animations.lua dele ----
+    readonly property var wsOpts: [["", "Do Hyprland", "cog"], ["slide", "Deslizar", "arrow_right"], ["slidevert", "Vertical", "arrowDown"],
+        ["slidefade 20%", "Deslizar + fade", "arrow_right"], ["slidefadevert 20%", "Vertical + fade", "arrowDown"], ["fade", "Fade", "opacity"], ["none", "Nenhuma", "close"]]
+    readonly property string ws: (Settings.animCfg ?? {}).ws ?? ""
+    // wallpapers de verdade nas miniaturas: o atual e o proximo da lista
+    readonly property string thA: Wallpaper.current !== "" ? Wallpaper.thumbUrl(Wallpaper.current) : ""
+    readonly property string thB: {
+        const fl = Wallpaper.files
+        if (!fl || fl.length < 2) return thA
+        let i = 0
+        for (let k = 0; k < fl.length; k++) if (fl[k].path === Wallpaper.current) { i = k; break }
+        return Wallpaper.thumbUrl(fl[(i + 1) % fl.length].path)
+    }
+    SetSection {
+        title: "Troca de workspace"; icon: "swap_horizontal"; subtitle: "Como a tela muda ao ir para outro workspace. Passe o mouse para ver"
+        SetChoice {
+            label: ""
+            style: "tiles"; minTile: 96; thumbHeight: 54
+            options: page.wsOpts
+            value: page.ws
+            onPicked: v => Settings.setAnimCfg({ ws: v })
+            thumb: Item {
+                id: wt
+                property var opt
+                property bool on
+                property bool hovered
+                readonly property string st: opt ? opt[0] : ""
+                readonly property bool vert: st.indexOf("vert") >= 0
+                readonly property bool fades: st.indexOf("fade") >= 0
+                readonly property real far: st === "fade" || st === "none" ? 0 : fades ? 0.2 : 1   // quanto anda (fracao da tela)
+                UiIcon { visible: wt.st === ""; anchors.centerIn: parent; name: "cog"; size: 20; color: wt.on ? Theme.accent : Theme.muted }
+                Item {
+                    id: wd
+                    visible: wt.st !== ""
+                    anchors.fill: parent
+                    clip: true
+                    property real p: 0.5   // parado no meio da troca; com o mouse em cima, ensaia em loop
+                    NumberAnimation on p { running: wt.hovered && wt.st !== ""; from: 0; to: 1; duration: 1200; loops: Animation.Infinite; easing.type: Easing.InOutCubic; onRunningChanged: if (!running) wd.p = 0.5 }
+                    Rectangle { anchors.fill: parent; radius: 9; color: Theme.track }
+                    Repeater {
+                        model: 2   // 0 = workspace que sai, 1 = o que entra
+                        delegate: Rectangle {
+                            required property int index
+                            readonly property real t: index === 0 ? -wd.p : 1 - wd.p   // posicao relativa: 0 = na tela
+                            width: wd.width; height: wd.height; radius: 9
+                            color: Theme.track
+                            clip: true
+                            Image {
+                                anchors.fill: parent
+                                source: index === 0 ? page.thA : page.thB; sourceSize: Qt.size(192, 108)
+                                fillMode: Image.PreserveAspectCrop; asynchronous: true; smooth: true
+                            }
+                            x: wt.vert ? 0 : t * wd.width * wt.far
+                            y: wt.vert ? t * wd.height * wt.far : 0
+                            opacity: wt.st === "none" ? ((index === 1) === (wd.p >= 0.5) ? 1 : 0) : wt.fades ? 1 - Math.abs(t) : 1
+                            // janelinhas de cada workspace
+                            Rectangle { x: 6; y: 6; width: parent.width * (index === 0 ? 0.42 : 0.6) - 9; height: parent.height - 12; radius: 4; color: "white"; opacity: 0.3; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.4) }
+                            Rectangle { x: parent.width * (index === 0 ? 0.42 : 0.6) + 3; y: 6; width: parent.width * (index === 0 ? 0.58 : 0.4) - 9; height: index === 0 ? parent.height - 12 : (parent.height - 15) / 2; radius: 4; color: "white"; opacity: 0.25; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.4) }
+                            Rectangle { visible: index === 1; x: parent.width * 0.6 + 3; y: 9 + (parent.height - 15) / 2; width: parent.width * 0.4 - 9; height: (parent.height - 15) / 2; radius: 4; color: "white"; opacity: 0.25; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.4) }
+                        }
+                    }
+                }
+            }
+        }
+        SetSlider {
+            enabled: page.ws !== "" && page.ws !== "none"
+            icon: "timer"; label: "Duração"
+            description: page.ws === "" ? "Escolha um estilo para ajustar" : (page.ws !== "none" && !((Settings.animCfg ?? {}).wsMs > 0)) ? "Automática: " + Motion.durationOf("hyprWorkspaces", false) + " ms, a mesma de Trocar de workspace" : ""
+            from: 0; to: 1500; step: 25; unit: " ms"; zeroLabel: "Auto"; def: 0
+            value: (Settings.animCfg ?? {}).wsMs ?? 0
+            onMoved: v => Settings.setAnimCfg({ wsMs: Math.round(v / 25) * 25 })
+        }
+    }
+
+    // ---- onde cada uma e usada: um expansor por grupo; as linhas so existem com o grupo aberto ----
+    SetSection {
+        title: "Onde cada animação é usada"; icon: "layers"; subtitle: "Abra um grupo e clique num lugar para trocar a animação"
+        Repeater {
+            model: Settings.animGroups
+            delegate: SetExpander {
+                id: grp
+                required property var modelData
+                readonly property bool isHypr: modelData.id === "hypr"
+                icon: modelData.icon; label: modelData.label
+                description: isHypr ? (page.hypr ? "O Hyprland segue estas animações" : "Desligado: as janelas usam o animations.lua do Hyprland") : Settings.animTargets.filter(t => t.group === modelData.id).length + " lugares"
+                checked: isHypr ? page.hypr : undefined
+                onToggled: on => Settings.setAnimCfg({ hypr: on })
+                lazy: Component {
+                    Column {
+                        width: parent.width
+                        SetChoice {
+                            visible: grp.isHypr && page.hypr; sub: true; label: "Janelas"
+                            options: Settings.hyprStyleOptions.windows
+                            value: (Settings.animCfg.hyprStyle ?? {}).windows ?? Settings.hyprStyleDefaults.windows
+                            onPicked: v => { const st = Object.assign({}, Settings.animCfg.hyprStyle ?? {}); st.windows = v; Settings.setAnimCfg({ hyprStyle: st }) }
+                        }
+                        SetChoice {
+                            visible: grp.isHypr && page.hypr; sub: true; label: "Camadas"
+                            options: Settings.hyprStyleOptions.layers
+                            value: (Settings.animCfg.hyprStyle ?? {}).layers ?? Settings.hyprStyleDefaults.layers
+                            onPicked: v => { const st = Object.assign({}, Settings.animCfg.hyprStyle ?? {}); st.layers = v; Settings.setAnimCfg({ hyprStyle: st }) }
+                        }
+                        Repeater {
+                            model: Settings.animTargets.filter(t => t.group === grp.modelData.id)
+                            delegate: Column {
+                                id: row
+                                required property var modelData
+                                readonly property bool open: page.openRow === modelData.id
+                                width: parent.width
+                                opacity: grp.isHypr && !page.hypr ? 0.45 : 1
+                                SetRow {
+                                    sub: true; divider: true; rowClick: true
+                                    label: row.modelData.label
+                                    onClicked: page.openRow = row.open ? "" : row.modelData.id
+                                    Chip { phase: "abrir"; visible: !!row.modelData.phases; name: Motion.nameFor(row.modelData.id, false) }
+                                    Chip { phase: row.modelData.phases ? "fechar" : ""; name: Motion.nameFor(row.modelData.id, !!row.modelData.phases) }
+                                    UiButton { visible: Motion.canTest(row.modelData.id); icon: "play"; kind: "ghost"; onClicked: Motion.test(row.modelData.id) }
+                                    UiIcon { name: "chevDown"; size: 18; color: Theme.muted; rotation: row.open ? 180 : 0 }
+                                }
+                                Loader {
+                                    active: row.open
+                                    asynchronous: true
+                                    width: parent.width
+                                    height: item ? item.height : 0
+                                    sourceComponent: SetBlock { sub: true; AnimPicker { width: parent.width; target: row.modelData.id; expanded: true } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- editor (opcional) ----
+    SetSection {
+        title: "Criar e ajustar"; icon: "curve"; subtitle: "Curvas e molas suas, para quem quer ir além das prontas"
+        SetRow {
+            icon: page.adv ? "curve" : "pencil"
+            label: page.adv ? "Editando: " + page.cur.name : "Editor de animações"
+            description: page.adv ? "Escolha na biblioteca abaixo; as do sistema só podem ser duplicadas" : (Settings.anims.length ? Settings.anims.length + (Settings.anims.length === 1 ? " animação sua" : " animações suas") + " · gráfico, biblioteca e ajustes" : "Gráfico, biblioteca e ajustes")
+            UiButton { icon: page.adv ? "chevUp" : "chevDown"; text: page.adv ? "Fechar editor" : "Abrir editor"; kind: page.adv ? "ghost" : "accent"; onClicked: page.adv = !page.adv }
+        }
+    }
+
+    // ---- biblioteca: cartoes com a miniatura de cada animacao ----
+    SetSection {
+        visible: page.adv
+        title: "Biblioteca"; icon: "animation"; subtitle: "Escolha uma para ver e editar; passe o mouse para ver andando"
+        // previa: editor + demos (so tocam com o mouse em cima ou em "Tocar em loop")
+        SetBlock { SetPreview {
         id: prev
         height: 300
         CurveEditor {
@@ -101,27 +269,8 @@ SetPage {
                 }
             }
         }
-    }
+    } }
 
-    // ---- velocidade (a mais usada vem primeiro) ----
-    SetSection {
-        title: "Velocidade"; icon: "speed"; subtitle: "Acelera ou desacelera tudo de uma vez, inclusive as janelas se o Hyprland segue o shell"
-        SetSlider {
-            icon: "speed"; label: "Velocidade geral"; from: 25; to: 300; step: 5; unit: " %"; def: 100
-            value: Math.round(Motion.speed * 100)
-            onMoved: v => Settings.setAnimCfg({ speed: Math.round(v / 5) * 5 / 100 })
-        }
-        SetChoice {
-            icon: "timer"; label: "Velocidades prontas"
-            options: [[50, "Calma"], [100, "Normal"], [150, "Ágil"], [200, "Rápida"]]
-            value: Math.round(Motion.speed * 100)
-            onPicked: v => Settings.setAnimCfg({ speed: v / 100 })
-        }
-    }
-
-    // ---- biblioteca: cartoes com a miniatura de cada animacao ----
-    SetSection {
-        title: "Biblioteca"; icon: "animation"; subtitle: "Escolha uma para ver e editar; passe o mouse para ver andando"
         SetExpander {
             icon: page.isSpring ? "wave" : "curve"; label: page.cur.name; description: page.locked ? "Do sistema (só leitura): duplique para editar" : (page.isSpring ? "Mola" : "Curva") + " sua"
             open: true
@@ -171,6 +320,7 @@ SetPage {
 
     // ---- editor ----
     SetSection {
+        visible: page.adv
         title: "Ajustes da animação"; icon: page.locked ? "lock" : "tune"
         subtitle: page.locked ? "Animação do sistema: dá para ver e testar" : page.isSpring ? "Rigidez acelera, amortecimento segura o balanço, massa dá peso" : "Arraste os pinos no gráfico (Shift encaixa de 5 em 5)"
         SetRow {
@@ -312,142 +462,6 @@ SetPage {
         }
     }
 
-    // ---- troca de workspace: estilo proprio, vale mesmo com o Hyprland usando o animations.lua dele ----
-    readonly property var wsOpts: [["", "Do Hyprland", "cog"], ["slide", "Deslizar", "arrow_right"], ["slidevert", "Vertical", "arrowDown"],
-        ["slidefade 20%", "Deslizar + fade", "arrow_right"], ["slidefadevert 20%", "Vertical + fade", "arrowDown"], ["fade", "Fade", "opacity"], ["none", "Nenhuma", "close"]]
-    readonly property string ws: (Settings.animCfg ?? {}).ws ?? ""
-    // wallpapers de verdade nas miniaturas: o atual e o proximo da lista
-    readonly property string thA: Wallpaper.current !== "" ? Wallpaper.thumbUrl(Wallpaper.current) : ""
-    readonly property string thB: {
-        const fl = Wallpaper.files
-        if (!fl || fl.length < 2) return thA
-        let i = 0
-        for (let k = 0; k < fl.length; k++) if (fl[k].path === Wallpaper.current) { i = k; break }
-        return Wallpaper.thumbUrl(fl[(i + 1) % fl.length].path)
-    }
-    SetSection {
-        title: "Troca de workspace"; icon: "swap_horizontal"; subtitle: "Como a tela muda ao ir para outro workspace. Passe o mouse para ver"
-        SetChoice {
-            label: ""
-            style: "tiles"; minTile: 96; thumbHeight: 54
-            options: page.wsOpts
-            value: page.ws
-            onPicked: v => Settings.setAnimCfg({ ws: v })
-            thumb: Item {
-                id: wt
-                property var opt
-                property bool on
-                property bool hovered
-                readonly property string st: opt ? opt[0] : ""
-                readonly property bool vert: st.indexOf("vert") >= 0
-                readonly property bool fades: st.indexOf("fade") >= 0
-                readonly property real far: st === "fade" || st === "none" ? 0 : fades ? 0.2 : 1   // quanto anda (fracao da tela)
-                UiIcon { visible: wt.st === ""; anchors.centerIn: parent; name: "cog"; size: 20; color: wt.on ? Theme.accent : Theme.muted }
-                Item {
-                    id: wd
-                    visible: wt.st !== ""
-                    anchors.fill: parent
-                    clip: true
-                    property real p: 0.5   // parado no meio da troca; com o mouse em cima, ensaia em loop
-                    NumberAnimation on p { running: wt.hovered && wt.st !== ""; from: 0; to: 1; duration: 1200; loops: Animation.Infinite; easing.type: Easing.InOutCubic; onRunningChanged: if (!running) wd.p = 0.5 }
-                    Rectangle { anchors.fill: parent; radius: 9; color: Theme.track }
-                    Repeater {
-                        model: 2   // 0 = workspace que sai, 1 = o que entra
-                        delegate: Rectangle {
-                            required property int index
-                            readonly property real t: index === 0 ? -wd.p : 1 - wd.p   // posicao relativa: 0 = na tela
-                            width: wd.width; height: wd.height; radius: 9
-                            color: Theme.track
-                            clip: true
-                            Image {
-                                anchors.fill: parent
-                                source: index === 0 ? page.thA : page.thB; sourceSize: Qt.size(192, 108)
-                                fillMode: Image.PreserveAspectCrop; asynchronous: true; smooth: true
-                            }
-                            x: wt.vert ? 0 : t * wd.width * wt.far
-                            y: wt.vert ? t * wd.height * wt.far : 0
-                            opacity: wt.st === "none" ? ((index === 1) === (wd.p >= 0.5) ? 1 : 0) : wt.fades ? 1 - Math.abs(t) : 1
-                            // janelinhas de cada workspace
-                            Rectangle { x: 6; y: 6; width: parent.width * (index === 0 ? 0.42 : 0.6) - 9; height: parent.height - 12; radius: 4; color: "white"; opacity: 0.3; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.4) }
-                            Rectangle { x: parent.width * (index === 0 ? 0.42 : 0.6) + 3; y: 6; width: parent.width * (index === 0 ? 0.58 : 0.4) - 9; height: index === 0 ? parent.height - 12 : (parent.height - 15) / 2; radius: 4; color: "white"; opacity: 0.25; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.4) }
-                            Rectangle { visible: index === 1; x: parent.width * 0.6 + 3; y: 9 + (parent.height - 15) / 2; width: parent.width * 0.4 - 9; height: (parent.height - 15) / 2; radius: 4; color: "white"; opacity: 0.25; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.4) }
-                        }
-                    }
-                }
-            }
-        }
-        SetSlider {
-            enabled: page.ws !== "" && page.ws !== "none"
-            icon: "timer"; label: "Duração"
-            description: page.ws === "" ? "Escolha um estilo para ajustar" : (page.ws !== "none" && !((Settings.animCfg ?? {}).wsMs > 0)) ? "A de \"Trocar de workspace\" em Onde cada animação é usada (" + Motion.durationOf("hyprWorkspaces", false) + " ms)" : ""
-            from: 0; to: 1500; step: 25; unit: " ms"; zeroLabel: "Auto"; def: 0
-            value: (Settings.animCfg ?? {}).wsMs ?? 0
-            onMoved: v => Settings.setAnimCfg({ wsMs: Math.round(v / 25) * 25 })
-        }
-    }
-
-    // ---- velocidade ----
-
-    // ---- onde cada uma e usada: um expansor por grupo; as linhas so existem com o grupo aberto ----
-    SetSection {
-        title: "Onde cada animação é usada"; icon: "layers"; subtitle: "Abra um grupo, clique num lugar e troque a animação de abrir e de fechar"
-        Repeater {
-            model: Settings.animGroups
-            delegate: SetExpander {
-                id: grp
-                required property var modelData
-                readonly property bool isHypr: modelData.id === "hypr"
-                icon: modelData.icon; label: modelData.label
-                description: isHypr ? (page.hypr ? "O Hyprland segue estas animações" : "Desligado: as janelas usam o animations.lua do Hyprland") : Settings.animTargets.filter(t => t.group === modelData.id).length + " lugares"
-                checked: isHypr ? page.hypr : undefined
-                onToggled: on => Settings.setAnimCfg({ hypr: on })
-                lazy: Component {
-                    Column {
-                        width: parent.width
-                        SetChoice {
-                            visible: grp.isHypr && page.hypr; sub: true; label: "Janelas"
-                            options: Settings.hyprStyleOptions.windows
-                            value: (Settings.animCfg.hyprStyle ?? {}).windows ?? Settings.hyprStyleDefaults.windows
-                            onPicked: v => { const st = Object.assign({}, Settings.animCfg.hyprStyle ?? {}); st.windows = v; Settings.setAnimCfg({ hyprStyle: st }) }
-                        }
-                        SetChoice {
-                            visible: grp.isHypr && page.hypr; sub: true; label: "Camadas"
-                            options: Settings.hyprStyleOptions.layers
-                            value: (Settings.animCfg.hyprStyle ?? {}).layers ?? Settings.hyprStyleDefaults.layers
-                            onPicked: v => { const st = Object.assign({}, Settings.animCfg.hyprStyle ?? {}); st.layers = v; Settings.setAnimCfg({ hyprStyle: st }) }
-                        }
-                        Repeater {
-                            model: Settings.animTargets.filter(t => t.group === grp.modelData.id)
-                            delegate: Column {
-                                id: row
-                                required property var modelData
-                                readonly property bool open: page.openRow === modelData.id
-                                width: parent.width
-                                opacity: grp.isHypr && !page.hypr ? 0.45 : 1
-                                SetRow {
-                                    sub: true; divider: true; rowClick: true
-                                    label: row.modelData.label
-                                    onClicked: page.openRow = row.open ? "" : row.modelData.id
-                                    Chip { phase: "abrir"; visible: !!row.modelData.phases; name: Motion.nameFor(row.modelData.id, false) }
-                                    Chip { phase: row.modelData.phases ? "fechar" : ""; name: Motion.nameFor(row.modelData.id, !!row.modelData.phases) }
-                                    UiButton { visible: Motion.canTest(row.modelData.id); icon: "play"; kind: "ghost"; onClicked: Motion.test(row.modelData.id) }
-                                    UiIcon { name: "chevDown"; size: 18; color: Theme.muted; rotation: row.open ? 180 : 0 }
-                                }
-                                Loader {
-                                    active: row.open
-                                    asynchronous: true
-                                    width: parent.width
-                                    height: item ? item.height : 0
-                                    sourceComponent: SetBlock { sub: true; AnimPicker { width: parent.width; target: row.modelData.id; expanded: true } }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     // nome de uma animacao com a miniatura; clicar abre no editor
     component Chip: Rectangle {
         id: ch
@@ -465,6 +479,6 @@ SetPage {
             UiText { visible: ch.phase !== ""; text: ch.phase; color: Theme.muted; font.pixelSize: 10; anchors.verticalCenter: parent.verticalCenter }
             UiText { text: ch.name; color: Theme.text; font.pixelSize: 11; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
         }
-        MouseArea { id: chm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.sel = ch.name }
+        MouseArea { id: chm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.edit(ch.name) }
     }
 }

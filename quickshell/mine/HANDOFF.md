@@ -2,7 +2,7 @@
 
 Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao terminar, escreva uma entrada no topo do registro (modelo no fim do arquivo). O protocolo completo está em `AGENTS.md`.
 
-## Estado atual (2026-11-22, noite)
+## Estado atual (2026-11-23)
 
 ### Moldura
 - **Desenho:** é feita na GPU com SDF: `FrameSdf.qml` e `shaders/frame.frag`. A tela menos o buraco é unida às barras, painéis e avisos por uma mistura cúbica suave (curvatura contínua). O desenho antigo em Shape ainda existe como reserva (`Settings.frameSdf`, ou mais de 8 blocos).
@@ -35,8 +35,12 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 - **Paleta:** troca de uma vez depois da transição. Em passos, cada passo custava ~35 ms. A moldura desliza até a cor nova na GPU, em 450 ms.
 - **Transição de wallpaper:** a próxima imagem provável já fica na GPU (desenhada num pixel), e há 2 quadros de aquecimento. As transições de círculo (circle, circlepit, circleselect) usam uma curva que sai já em movimento.
 
+### Widgets do desktop
+- Grade fixa (~128 px, vão de 16, margem de 24), sem sobreposição e com fantasma no arrasto. Uma composição por widget; fundo e cor só globais. Regras em `DESIGN.md` §4 e `LEARNINGS.md` ("Widgets do desktop").
+
 ### Configurações
 - O excesso foi para expansores "Avançado", e ~150 textos foram reescritos.
+- Animações: o editor de curvas fica atrás de "Abrir editor". A barra de rolagem tem trilho com folga nas pontas.
 - O lugar das pílulas de seção fica reservado desde a entrada da página (`SetPage.hasNav` começa ligado).
 - Os limites de barras e moldura foram apertados, e a opacidade do vidro vai de 50 a 100%.
 
@@ -51,6 +55,8 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 - Memória: ~830 MB (EGL só da NVIDIA; 17 janelas). Cada janela custa ~12 MB.
 
 ## Próximos passos (combinados ou propostos)
+
+- [ ] **Widgets:** o usuário testa com o mouse o arrasto com fantasma, soltar sobre outro widget e o arrasto em grupo. Avaliar se os outros widgets (usuário, tarefas, notas, timer, texto, imagem) também ficam com uma composição só, e se os layouts prontos antigos devem ser refeitos para a grade.
 
 - [ ] **Boas-vindas:** uma tela no primeiro uso (DankMaterialShell e Noctalia têm).
 - [ ] **Combinações que quebram:** testar as de barras e moldura (por exemplo barra solta + sem fundo + dividida em abas) e travar as quebradas.
@@ -71,6 +77,45 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 ---
 
 ## Registro (mais recente primeiro)
+
+### 2026-11-23, Claude Code (Opus) — widgets do desktop, grade nova, corte de opções e bugs das configurações
+
+- **Grade dos widgets:**
+  - células de ~128 px com vão de 16 e margem de 24 (`DeskState.gridIn`/`placeIn`/`snapIn`/`freeNear`);
+  - a célula estica para a grade encher a área livre, com margem igual nas bordas (13×7 em 1920×1080);
+  - nunca sobrepõe: ao soltar, redimensionar, duplicar ou adicionar, o widget vai para a célula livre mais perto;
+  - no arrasto, o widget segue o mouse e um fantasma mostra o destino, com as células apagadas ao fundo;
+  - setas andam uma célula (Shift = 3);
+  - `desk_place.py` (calma/movimentada) escolhe só células da grade.
+- **Visual:**
+  - raio de 22 e padding de 14;
+  - selo em forma (cookie) virou só o ícone em todos;
+  - o sistema em blocos usa `cells`: cada bloco é uma face fosca alinhada à grade, com ícone, nome, número e uma barra de uso, numa cor só;
+  - a Folha do calendário perdeu a faixa cheia;
+  - o play da mídia é um círculo;
+  - o clima 2×2 mostra os detalhes só a partir de 3×2.
+- **Corte aprovado** (lista em `side-session-notes/.../cortes-propostos.md`):
+  - fundo e cor por widget, e "Minha cor";
+  - a seção Composição (9 opções);
+  - as 4 opções de grade;
+  - as fontes do relógio;
+  - as composições alternativas. Fica uma por widget: relógio end4, calendário Folha (1×1) e Serena (maiores), sistema em Blocos, e as outras na Serena;
+  - fundo global só Fosco ou Sem fundo; cor global só Tema, Neutra ou Automática;
+  - a migração é `Settings.migrate` com schema 3 (`cleanWidgets`/`cleanDesk`), que também roda ao aplicar visuais salvos antigos (`Looks.applyData`);
+  - `DeskState.opt` ignora chaves cortadas;
+  - código apagado: composições end4/hero do clima; pílula, mês em caixa, data ao lado e clássico do calendário; todas as da mídia menos a Serena; anéis, barras e gráfico do sistema; `CalmSystem.qml`.
+- **Exemplo:**
+  - novo layout pronto "Limpo" (bloco 3×3 no canto e relógio no meio), aplicado no desktop do usuário;
+  - o layout anterior (3 widgets) está em `side-session-notes/local_a7233953-.../layout-widgets-antes.json`;
+  - durante a sessão, a mídia e o calendário foram removidos do layout fora do meu código.
+- **Configurações:**
+  - dica dos ícones do Terminal: uma só, desenhada no topo da barra (antes ficava embaixo da fileira seguinte), com 350 ms de atraso;
+  - editor de foto do terminal: modal na janela inteira, cartão opaco, quadro de recorte montado só com a imagem pronta (antes nascia fora do palco), terços e ícones de girar distintos;
+  - barra de rolagem: trilho fixo (64 px do topo, 20 px do fim), pegador arrastável, clique no trilho e mais grosso sob o mouse;
+  - Animações: Velocidade, Troca de workspace e Onde cada animação é usada; o editor e a biblioteca ficam atrás de "Abrir editor" (nada salvo foi apagado);
+  - abas vazias do inspetor somem.
+- **Problema:** `property real top` derrubou a configuração por ~15 s (FINAL no Item). Corrigido; regra em `RULES.md`.
+- **Falta testar com mouse real:** arrastar com o fantasma, soltar em cima de outro widget, o arrasto em grupo e a dica do Terminal ao passar o mouse.
 
 ### 2026-11-23, Claude Code (Opus) — visuais salvos aplicavam só metade
 

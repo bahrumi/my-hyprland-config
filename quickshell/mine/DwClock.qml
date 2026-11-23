@@ -25,10 +25,8 @@ Item {
     readonly property string style: { const s = o("style"); return s === "auto" ? (cols === rows ? "analog" : "digital") : s }
     readonly property bool secs: o("seconds")
     readonly property bool h12: o("h12")
-    readonly property real sc: o("scale") / 100
-    readonly property string fontFam: o("font") || Theme.fontNumbers
-    // eixos de fontes variaveis (largura e arredondamento); fontes comuns ignoram
-    readonly property var axes: { const a = {}, fw = o("fwidth"), fr = o("fround"); if (fw !== 100) a.wdth = fw; if (fr > 0) a.ROND = fr; return a }
+    readonly property real sc: 1                          // tamanho vem do tamanho do widget (sem ajuste em %)
+    readonly property string fontFam: Theme.fontNumbers    // tipografia do shell (sem fonte propria por widget)
     readonly property int alignFlag: { let a = o("align"); if (a === "auto") a = posX < 0.34 ? "left" : posX > 0.66 ? "right" : "center"
         return a === "left" ? Text.AlignLeft : a === "right" ? Text.AlignRight : Text.AlignHCenter }
     readonly property string quote: o("quote")
@@ -45,7 +43,7 @@ Item {
 
     readonly property real bodyH: height - quoteH
     // composicao "end4" liga as tres cores e o corpo cheio da flor; as opcoes soltas valem sozinhas no "atual"
-    readonly property bool e4: o("look") === "end4"
+    readonly property bool e4: true   // uma composicao so: a do end4 (flor em tres cores, frase em pilula)
     readonly property bool trio: e4 || o("colorTrio")
     property bool locked: false            // o DeskView avisa quando este relogio esta na tela de bloqueio
     // linha de status: so na tela de bloqueio
@@ -120,15 +118,15 @@ Item {
         property real size: 40
         property color tint: w.fg
         property string fam: w.fontFam
-        property int wt: w.o("weight")
+        property int wt: Font.Bold
         property string prev: ch
         property real k: 1
         width: Math.max(cur.implicitWidth, old.implicitWidth); height: cur.implicitHeight * 0.92
         clip: true
         onChChanged: { if (w.o("animate") && w.style !== "pixel" && !still) { prev = old.text; k = 0; rollA.restart() } else old.text = ch }
         NumberAnimation { id: rollA; target: rl; property: "k"; from: 0; to: 1; duration: 420; easing.type: Easing.OutCubic; onFinished: old.text = rl.ch }
-        UiText { id: old; text: rl.ch; y: -rl.k * rl.height * 0.9; opacity: 1 - rl.k; color: rl.tint; font.family: rl.fam; font.pixelSize: rl.size; font.weight: rl.wt; font.features: { "tnum": 1 }; font.variableAxes: w.axes; visible: rl.k < 1 }
-        UiText { id: cur; text: rl.ch; y: (1 - rl.k) * rl.height * 0.9; opacity: rl.k; color: rl.tint; font.family: rl.fam; font.pixelSize: rl.size; font.weight: rl.wt; font.features: { "tnum": 1 }; font.variableAxes: w.axes }
+        UiText { id: old; text: rl.ch; y: -rl.k * rl.height * 0.9; opacity: 1 - rl.k; color: rl.tint; font.family: rl.fam; font.pixelSize: rl.size; font.weight: rl.wt; font.features: { "tnum": 1 }; visible: rl.k < 1 }
+        UiText { id: cur; text: rl.ch; y: (1 - rl.k) * rl.height * 0.9; opacity: rl.k; color: rl.tint; font.family: rl.fam; font.pixelSize: rl.size; font.weight: rl.wt; font.features: { "tnum": 1 } }
     }
 
     // ================= flor (analogico) =================
@@ -240,7 +238,7 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         Repeater {
                             model: modelData.length
-                            delegate: Roll { required property int index; ch: parent.modelData.charAt(index); size: mid.fs; tint: mid.col; fam: w.o("font") || Theme.font; wt: Font.Black }
+                            delegate: Roll { required property int index; ch: parent.modelData.charAt(index); size: mid.fs; tint: mid.col; fam: Theme.font; wt: Font.Black }
                         }
                     }
                 }
@@ -432,7 +430,7 @@ Item {
                     visible: dl.v === "morning"
                     spacing: 10 * dl.u
                     ShapeIcon { anchors.verticalCenter: parent.verticalCenter; shape: "cookie9"; icon: "clockOutline"; size: 34 * dl.u; padding: 8 * dl.u; color: w.cont; iconColor: w.contInk }
-                    UiText { anchors.verticalCenter: parent.verticalCenter; text: dl.timeS; color: w.fg; font.family: w.fontFam; font.pixelSize: 26 * dl.u; font.weight: w.o("weight"); font.letterSpacing: 2 * dl.u; font.features: { "tnum": 1 }; font.variableAxes: w.axes }
+                    UiText { anchors.verticalCenter: parent.verticalCenter; text: dl.timeS; color: w.fg; font.family: w.fontFam; font.pixelSize: 26 * dl.u; font.weight: Font.Bold; font.letterSpacing: 2 * dl.u; font.features: { "tnum": 1 } }
                 }
 
                 // ---------- manuscrito ----------
@@ -529,7 +527,7 @@ Item {
 
     // ================= frase =================
     // digital: texto solto; flor e pixel: pilula com aspas (como o chip do end4)
-    readonly property bool quoteChip: o("quoteLook") === "pill" || o("look") === "end4" && o("quoteLook") === "auto" ? true : o("quoteLook") === "plain" ? false : (style === "analog" || style === "pixel")
+    readonly property bool quoteChip: o("quoteLook") === "pill" || o("quoteLook") === "auto" ? true : o("quoteLook") === "plain" ? false : (style === "analog" || style === "pixel")
     Rectangle {
         visible: w.quote !== "" && w.quoteChip
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }

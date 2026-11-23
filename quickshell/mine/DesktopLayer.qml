@@ -41,7 +41,7 @@ Scope {
         }
 
         // area livre: a tela menos o espaco reservado pelas barras/moldura, com margem
-        readonly property real m: 22
+        readonly property real m: 24
         readonly property var z: root.geo && root.geo.zone ? root.geo.zone : ({})
         readonly property rect area: Qt.rect((z.left ?? 0) + m, (z.top ?? 0) + m,
             width - (z.left ?? 0) - (z.right ?? 0) - 2 * m, height - (z.top ?? 0) - (z.bottom ?? 0) - 2 * m)
@@ -50,7 +50,7 @@ Scope {
         onHeightChanged: DeskState.screenSize = Qt.size(width, height)
         Component.onCompleted: { DeskState.area = area; DeskState.screenSize = Qt.size(width, height) }
 
-        // teclado (so editando e sem campo de texto em uso): setas empurram (Shift = mais), Delete apaga, Ctrl+D duplica,
+        // teclado (so editando e sem campo de texto em uso): setas andam uma celula (Shift = tres), Delete apaga, Ctrl+D duplica,
         // Ctrl+Z desfaz, Ctrl+Shift+Z / Ctrl+Y refaz, Esc: fecha a galeria, depois solta a selecao, depois sai da edicao
         Item {
             id: keys
@@ -59,7 +59,7 @@ Scope {
             Keys.onPressed: e => {
                 if (!DeskState.editing || DeskState.typing) return
                 const sh = !!(e.modifiers & Qt.ShiftModifier), ctl = !!(e.modifiers & Qt.ControlModifier)
-                const st = sh ? 40 : 6
+                const st = sh ? 3 : 1
                 const one = DeskState.selected !== "" ? DeskState.selected : (DeskState.selection.length === 1 ? DeskState.selection[0] : "")
                 let used = true
                 if (e.key === Qt.Key_Escape) {
@@ -167,50 +167,29 @@ Scope {
             }
         }
 
-        // grade de pontos (so enquanto um widget e arrastado)
+        // as celulas da grade, bem apagadas, so enquanto um widget e arrastado (pintadas uma vez por mudanca de area/tema)
         Canvas {
             id: grid
             anchors.fill: parent
-            opacity: Settings.desktopGrid && DeskState.dragging !== "" ? 1 : 0
+            opacity: DeskState.dragging !== "" ? 1 : 0
             visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: 220 } }
-            readonly property var deps: [win.area, Theme.text]
+            Behavior on opacity { NumberAnimation { duration: 180 } }
+            readonly property var deps: [win.area, DeskState.cellW, DeskState.cellH, Theme.text]
             onDepsChanged: requestPaint()
             onPaint: {
                 const c = getContext("2d"); c.reset()
-                c.fillStyle = Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.16)
-                const a = win.area, st = 24
-                for (let x = a.x; x <= a.x + a.width; x += st)
-                    for (let y = a.y; y <= a.y + a.height; y += st) c.fillRect(x - 1, y - 1, 2, 2)
+                c.strokeStyle = Qt.rgba(1, 1, 1, 0.16); c.lineWidth = 1
+                const g = DeskState.gridIn(win.area), w = DeskState.cellW, h = DeskState.cellH, r = 22
+                for (let j = 0; j < g.rows; j++) for (let i = 0; i < g.cols; i++) {
+                    const x = Math.round(g.x + i * g.sx) + 0.5, y = Math.round(g.y + j * g.sy) + 0.5
+                    c.beginPath(); c.roundedRect(x, y, w - 1, h - 1, r, r); c.stroke()
+                }
             }
         }
         property bool guideX: false
         property bool guideY: false
-        Rectangle { visible: win.guideX && DeskState.dragging !== ""; x: win.area.x + win.area.width / 2 - 1; y: win.area.y; width: 2; height: win.area.height; color: Theme.accent; opacity: 0.8 }
-        Rectangle { visible: win.guideY && DeskState.dragging !== ""; x: win.area.x; y: win.area.y + win.area.height / 2 - 1; width: win.area.width; height: 2; color: Theme.accent; opacity: 0.8 }
-
-        // linhas de alinhamento: ao soltar, as bordas do widget piscam e somem em 2 s
-        property rect fr: Qt.rect(0, 0, 0, 0)
-        property real fk: 0
-        NumberAnimation { id: flashAnim; target: win; property: "fk"; from: 1; to: 0; duration: 2000; easing.type: Easing.OutCubic }
-        Repeater {
-            model: 4
-            delegate: Rectangle {
-                required property int index
-                readonly property bool vert: index < 2
-                visible: win.fk > 0
-                opacity: 0.85 * win.fk
-                color: Theme.accent
-                x: vert ? win.fr.x + (index === 1 ? win.fr.width : 0) - 0.75 : win.area.x
-                y: vert ? win.area.y : win.fr.y + (index === 3 ? win.fr.height : 0) - 0.75
-                width: vert ? 1.5 : win.area.width
-                height: vert ? win.area.height : 1.5
-            }
-        }
-        Rectangle { visible: win.fk > 0 && Math.abs(win.fr.x + win.fr.width / 2 - (win.area.x + win.area.width / 2)) < 12; opacity: 0.85 * win.fk; color: Theme.accent
-            x: win.area.x + win.area.width / 2 - 0.75; y: win.area.y; width: 1.5; height: win.area.height }
-        Rectangle { visible: win.fk > 0 && Math.abs(win.fr.y + win.fr.height / 2 - (win.area.y + win.area.height / 2)) < 12; opacity: 0.85 * win.fk; color: Theme.accent
-            x: win.area.x; y: win.area.y + win.area.height / 2 - 0.75; width: win.area.width; height: 1.5 }
+        Rectangle { visible: win.guideX && DeskState.dragging !== ""; x: win.area.x + win.area.width / 2 - 0.75; y: win.area.y; width: 1.5; height: win.area.height; color: Theme.accent; opacity: 0.7 }
+        Rectangle { visible: win.guideY && DeskState.dragging !== ""; x: win.area.x; y: win.area.y + win.area.height / 2 - 0.75; width: win.area.width; height: 1.5; color: Theme.accent; opacity: 0.7 }
 
         DeskView {
             id: view
@@ -220,7 +199,6 @@ Scope {
             editable: true
             onCountChanged: Qt.callLater(win.rebuildMask)
             onGuides: (gx, gy) => { win.guideX = gx; win.guideY = gy }
-            onDropped: r => { if (Settings.desktopSnapLines) { win.fr = r; flashAnim.restart() } }
         }
 
         // ---- inspetor: opcoes do widget escolhido (DeskInspector, so existe com um widget aberto) ----
@@ -451,8 +429,6 @@ Scope {
                 anchors.centerIn: parent
                 spacing: 4
                 UiButton { icon: "plus"; text: "Adicionar"; kind: "ghost"; checked: DeskState.galleryOpen; onClicked: DeskState.openGallery(-1, -1) }
-                UiButton { icon: DeskState.compact ? "grid" : "view_grid"; text: "Grade: " + (DeskState.compact ? "Compacta" : "Padrão"); kind: "ghost"
-                    onClicked: Settings.desktopGridSize = DeskState.compact ? "default" : "compact" }
                 UiButton { icon: DeskState.locked ? "lock" : "lockOpen"; text: DeskState.locked ? "Travado" : "Travar"; kind: "ghost"; checked: DeskState.locked
                     onClicked: Settings.desktopLocked = !Settings.desktopLocked }
                 UiButton { icon: "undo"; kind: "ghost"; enabled: DeskState.undoN > 0; onClicked: DeskState.undo() }

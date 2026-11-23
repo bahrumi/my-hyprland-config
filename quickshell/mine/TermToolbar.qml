@@ -43,7 +43,19 @@ Rectangle {
     }
     z: 10
 
-    // peca ou ajuste: botao redondo com tooltip local
+    // dica do botao sob o mouse: uma so, desenhada por cima da barra inteira (dentro do botao ela ficava embaixo da
+    // fileira seguinte, e o texto "Ajustes" e os icones cobriam a dica). Aparece depois de 350 ms; trocar de botao com
+    // a dica aberta troca na hora.
+    property Item tipFor: null
+    property bool tipShown: false
+    function hover(b, on) {
+        if (on) { tipFor = b; if (!tipShown) tipT.restart() }
+        else if (tipFor === b) { tipFor = null; tipT.stop(); tipOff.restart() }
+    }
+    Timer { id: tipT; interval: 350; onTriggered: tb.tipShown = true }
+    Timer { id: tipOff; interval: 120; onTriggered: if (!tb.tipFor) tb.tipShown = false }
+
+    // peca ou ajuste: botao redondo
     component TBtn: Item {
         id: bt
         property string icon
@@ -55,7 +67,9 @@ Rectangle {
         property bool piece: true
         signal tap
         width: 38; height: 38
-        z: da.containsMouse ? 20 : 0
+        readonly property bool hot: da.containsMouse && !da.moved && !(tb.ctl && tb.ctl.dragging)
+        onHotChanged: tb.hover(bt, hot)
+        Component.onDestruction: tb.hover(bt, false)
         opacity: tb.ctl && tb.ctl.dragging && tb.ctl.dKey === key && tb.ctl.dTray ? 0.35 : 1
         Rectangle {
             anchors.fill: parent; radius: 12
@@ -68,13 +82,6 @@ Rectangle {
             Rectangle { visible: bt.on; x: parent.width - 11; y: 5; width: 6; height: 6; radius: 3; color: Theme.accent }
         }
         TermDrag { id: da; anchors.fill: parent; ctl: tb.ctl; group: bt.group; key: bt.key; tray: true; canDrag: bt.piece; onTap: bt.tap() }
-        Rectangle {
-            visible: da.containsMouse && !da.moved && !(tb.ctl && tb.ctl.dragging)
-            x: Math.max(-bt.x + 4, Math.min((bt.width - width) / 2, tb.width - bt.x - width - 4)); y: bt.height + 6
-            width: tipT.implicitWidth + 16; height: 26; radius: 8
-            color: Theme.cardHi; border.width: 1; border.color: Theme.border
-            UiText { id: tipT; anchors.centerIn: parent; text: bt.tip; color: Theme.text; font.pixelSize: 12 }
-        }
     }
 
     Column {
@@ -122,6 +129,19 @@ Rectangle {
                 }
             }
         }
+    }
+
+    Rectangle {
+        id: tip
+        readonly property Item b: tb.tipFor
+        readonly property point at: b ? b.mapToItem(tb, b.width / 2, b.height) : Qt.point(0, 0)
+        visible: tb.tipShown && b !== null && tb.openKey === ""
+        z: 30
+        x: Math.round(Math.max(6, Math.min(at.x - width / 2, tb.width - width - 6))); y: Math.round(at.y + 6)
+        width: tipTx.implicitWidth + 20; height: 28; radius: 9
+        color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 1)
+        border.width: 1; border.color: Theme.border
+        UiText { id: tipTx; anchors.centerIn: parent; text: tip.b ? tip.b.tip : ""; color: Theme.text; font.pixelSize: 12 }
     }
 
     // clicar fora fecha (o clique nao passa adiante)

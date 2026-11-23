@@ -15,7 +15,7 @@ Item {
     property bool busy: false
     property string err: ""
     focus: true
-    Component.onCompleted: { forceActiveFocus(); st.resetFrame() }
+    Component.onCompleted: forceActiveFocus()
     Keys.onEscapePressed: cr.closed()
     Keys.onReturnPressed: cr.apply()
     Keys.onEnterPressed: cr.apply()
@@ -40,37 +40,38 @@ Item {
         }
     }
 
-    // fundo escurecido: clicar fora fecha
+    // fundo escurecido na janela toda: clicar fora fecha (a roda do mouse nao rola a pagina por baixo)
     Rectangle {
-        x: -4000; y: -4000; width: 8000; height: 8000
-        color: "black"; opacity: 0.45
-        MouseArea { anchors.fill: parent; onClicked: cr.closed() }
+        anchors.fill: parent
+        radius: cr.parent && cr.parent.radius !== undefined ? cr.parent.radius : 0
+        color: Qt.rgba(0, 0, 0, 0.5)
+        MouseArea { anchors.fill: parent; onClicked: cr.closed(); onWheel: w => w.accepted = true }
     }
 
     Rectangle {
         id: card
-        x: Math.round((cr.width - width) / 2); y: 0
-        width: Math.min(700, cr.width); height: 440
-        radius: 20
-        color: Theme.gl(Theme.bg, 1)
+        x: Math.round((cr.width - width) / 2); y: Math.round((cr.height - height) / 2)
+        width: Math.min(720, cr.width - 48); height: 452
+        radius: 22
+        color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 1)   // opaco: a pagina nao aparece atras do editor
         border.width: 1; border.color: Theme.border
         MouseArea { anchors.fill: parent }   // clique no cartao nao fecha
 
         Row {
-            x: 20; y: 16; spacing: 12
+            x: 24; y: 20; spacing: 12
             Rectangle { width: 36; height: 36; radius: 11; color: Theme.tint(0.18); UiIcon { anchors.centerIn: parent; name: "crop"; size: 20; color: Theme.accent } }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
                 UiText { text: "Ajustar imagem"; color: Theme.text; font.pixelSize: 16; font.weight: Font.Bold }
-                UiText { text: "Arraste para posicionar, roda do mouse para o zoom, puxe os cantos do quadro"; color: Theme.muted; font.pixelSize: 12 }
+                UiText { text: "Arraste a imagem, use a roda do mouse para o zoom e puxe os cantos do quadro"; color: Theme.muted; font.pixelSize: 12 }
             }
         }
 
         // ---- palco ----
         Item {
             id: st
-            x: 20; y: 68
-            width: Math.min(400, card.width - 260); height: 300
+            x: 24; y: 76
+            width: Math.min(420, card.width - 280); height: 300
             clip: true
             property int rot: 0
             property real zoom: 1
@@ -92,14 +93,15 @@ Item {
             readonly property real it: height / 2 + oy - ch / 2
             readonly property real ratio: mode === "square" ? 1 : mode === "orig" && rh > 0 ? rw / rh : 0
 
-            onRwChanged: resetFrame()
+            readonly property bool ready: img.status === Image.Ready && rw > 0 && rh > 0
+            onReadyChanged: if (ready) resetFrame()
             function clampAll() {
                 fw = Math.min(fw, cw); fh = Math.min(fh, ch)
                 ox = Math.max(fx + fw - width / 2 - cw / 2, Math.min(fx - width / 2 + cw / 2, ox))
                 oy = Math.max(fy + fh - height / 2 - ch / 2, Math.min(fy - height / 2 + ch / 2, oy))
             }
             function resetFrame() {
-                if (rw <= 0) return
+                if (!ready) return
                 zoom = 1; ox = 0; oy = 0
                 const w1 = rw * k0, h1 = rh * k0
                 let w = w1, h = h1
@@ -125,7 +127,7 @@ Item {
                 fw = w; fh = h; fx = sx > 0 ? ax : ax - w; fy = sy > 0 ? ay : ay - h
             }
 
-            Rectangle { anchors.fill: parent; color: Theme.track; radius: 12 }
+            Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.35); radius: 14 }
             Image {
                 id: img
                 source: cr.src !== "" ? "file://" + cr.src : ""
@@ -153,7 +155,11 @@ Item {
                 onDoubleClicked: st.resetFrame()
                 onWheel: w => st.setZoom(st.zoom * (w.angleDelta.y > 0 ? 1.1 : 1 / 1.1))
             }
-            Rectangle { x: st.fx; y: st.fy; width: st.fw; height: st.fh; color: "transparent"; border.width: 2; border.color: "white"; opacity: 0.9 }
+            Rectangle { visible: st.ready; x: st.fx; y: st.fy; width: st.fw; height: st.fh; color: "transparent"; border.width: 2; border.color: "white"; opacity: 0.9
+                // tercos, como nos editores de foto
+                Repeater { model: 2; delegate: Rectangle { required property int index; x: st.fw * (index + 1) / 3; width: 1; height: st.fh; color: "white"; opacity: 0.35 } }
+                Repeater { model: 2; delegate: Rectangle { required property int index; y: st.fh * (index + 1) / 3; height: 1; width: st.fw; color: "white"; opacity: 0.35 } }
+            }
             // quatro cantos
             Repeater {
                 model: [[-1, -1], [1, -1], [-1, 1], [1, 1]]
@@ -162,9 +168,10 @@ Item {
                     required property var modelData
                     readonly property int sx: modelData[0]
                     readonly property int sy: modelData[1]
+                    visible: st.ready
                     x: st.fx + (sx > 0 ? st.fw : 0) - width / 2; y: st.fy + (sy > 0 ? st.fh : 0) - height / 2
-                    width: 13; height: 13; radius: 3
-                    color: Theme.bg; border.width: 2; border.color: Theme.accent
+                    width: 14; height: 14; radius: 7
+                    color: "white"; border.width: 2; border.color: Theme.accent
                     MouseArea {
                         anchors.centerIn: parent; width: 28; height: 28
                         cursorShape: (hd.sx * hd.sy > 0) ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor
@@ -179,7 +186,7 @@ Item {
 
         // ---- controles ----
         Column {
-            anchors { left: st.right; leftMargin: 20; right: parent.right; rightMargin: 20; top: st.top }
+            anchors { left: st.right; leftMargin: 24; right: parent.right; rightMargin: 24; top: st.top }
             spacing: 12
             UiLabel { text: "Quadro" }
             UiSeg {
@@ -191,19 +198,20 @@ Item {
             UiLabel { text: "Girar" }
             Row {
                 spacing: 8
-                UiButton { icon: "restore"; text: "Esquerda"; onClicked: st.rotateBy(-90) }
-                UiButton { icon: "refresh"; text: "Direita"; onClicked: st.rotateBy(90) }
+                UiButton { icon: "rotateLeft"; text: "Esquerda"; onClicked: st.rotateBy(-90) }
+                UiButton { icon: "rotate"; text: "Direita"; onClicked: st.rotateBy(90) }
             }
-            UiButton { icon: "restore"; text: "Recomeçar"; kind: "ghost"; onClicked: { st.rot = 0; st.resetFrame() } }
+            UiButton { icon: "restore"; text: "Desfazer ajustes"; kind: "ghost"; onClicked: { st.rot = 0; st.mode = "free"; st.resetFrame() } }
         }
 
         UiText {
             visible: cr.err !== ""
-            x: 20; y: 380; width: parent.width - 40; elide: Text.ElideRight; text: cr.err; color: Theme.danger; font.pixelSize: 12
+            x: 24; y: st.y + st.height + 10; width: parent.width - 48; elide: Text.ElideRight; text: cr.err; color: Theme.danger; font.pixelSize: 12
         }
-        UiText { x: 20; y: card.height - 38; text: "Duplo clique recomeça · Enter aplica · Esc fecha"; color: Theme.muted; font.pixelSize: 11 }
+        UiText { x: 24; anchors.verticalCenter: actRow.verticalCenter; text: "Duplo clique desfaz · Enter aplica · Esc fecha"; color: Theme.muted; font.pixelSize: 11 }
         Row {
-            anchors { right: parent.right; rightMargin: 20; bottom: parent.bottom; bottomMargin: 16 }
+            id: actRow
+            anchors { right: parent.right; rightMargin: 24; bottom: parent.bottom; bottomMargin: 20 }
             spacing: 10
             UiButton { text: "Cancelar"; kind: "ghost"; onClicked: cr.closed() }
             UiButton { icon: "check"; text: cr.busy ? "Salvando…" : "Aplicar"; kind: "accent"; enabled: !cr.busy && st.cw > 0; onClicked: cr.apply() }

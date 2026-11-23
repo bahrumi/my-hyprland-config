@@ -14,13 +14,69 @@ Singleton {
     property bool peek: false             // traz a camada para a frente das janelas (para conferir/capturar)
     property bool editing: false          // modo de edicao (arrastar, trocar tamanho, remover)
     property string dragging: ""          // id do widget sendo arrastado (para as guias)
-    // grade: "default" = celulas 150x150, "compact" = proporcoes do end4 (132x120); os widgets guardam fracoes e colunas/linhas
-    readonly property bool compact: Settings.desktopGridSize === "compact"
-    readonly property real cellW: compact ? 132 : 150
-    readonly property real cellH: compact ? 120 : 150
-    readonly property real gap: compact ? 12 : 14        // espaco entre celulas
-    function pxW(n) { return n * cellW + (n - 1) * gap }
-    function pxH(n) { return n * cellH + (n - 1) * gap }
+    // grade fixa, como no desktop do macOS: celulas de ~128 px com 16 px entre elas, esticadas so o bastante para a grade
+    // encher a area livre (margem igual nas quatro bordas). Cada widget guarda a celula como fracao (fx = coluna / colunas
+    // livres; 0,5 exato = centro da area, para o relogio no meio) e o tamanho em colunas e linhas.
+    readonly property real gap: 16
+    readonly property int gridCols: Math.max(1, Math.round((area.width + gap) / (128 + gap)))
+    readonly property int gridRows: Math.max(1, Math.round((area.height + gap) / (128 + gap)))
+    readonly property real cellW: (area.width + gap) / gridCols - gap
+    readonly property real cellH: (area.height + gap) / gridRows - gap
+    function pxW(n) { return Math.round(n * cellW + (n - 1) * gap) }
+    function pxH(n) { return Math.round(n * cellH + (n - 1) * gap) }
+    // a grade numa area qualquer (a da tela de bloqueio e outra): quantas celulas cabem e o canto, centrada na area
+    function gridIn(a) {
+        const sx = cellW + gap, sy = cellH + gap
+        const c = Math.max(1, Math.floor((a.width + gap + 1) / sx)), r = Math.max(1, Math.floor((a.height + gap + 1) / sy))
+        return { cols: c, rows: r, sx: sx, sy: sy, x: a.x + (a.width - (c * sx - gap)) / 2, y: a.y + (a.height - (r * sy - gap)) / 2 }
+    }
+    // celulas que um tamanho em pixels ocupa (tamanhos livres, como a foto, arredondam para cima)
+    function spanOf(px, horiz) { return Math.max(1, Math.ceil((px + gap - 1) / ((horiz ? cellW : cellH) + gap))) }
+    function sizeOf(w) { const f = w.type === "image" && opt(w, "kind") === "photo" ? opt(w, "size") : 0; return Qt.size(f > 0 ? f : pxW(w.cols), f > 0 ? f : pxH(w.rows)) }
+    // canto em pixels de um widget pw x ph na fracao (fx, fy): a celula mais perto; 0,5 = centro exato da area
+    function placeIn(a, fx, fy, pw, ph) {
+        const g = gridIn(a)
+        const x = Math.abs(fx - 0.5) < 1e-4 ? a.x + (a.width - pw) / 2 : g.x + Math.round(Math.max(0, Math.min(1, fx)) * Math.max(0, g.cols - spanOf(pw, true))) * g.sx
+        const y = Math.abs(fy - 0.5) < 1e-4 ? a.y + (a.height - ph) / 2 : g.y + Math.round(Math.max(0, Math.min(1, fy)) * Math.max(0, g.rows - spanOf(ph, false))) * g.sy
+        return Qt.point(Math.round(x), Math.round(y))
+    }
+    // fracao da celula mais perto do canto (x, y); com o meio do widget perto do meio da area, gruda no centro
+    function snapIn(a, x, y, pw, ph) {
+        const g = gridIn(a), fc = Math.max(0, g.cols - spanOf(pw, true)), fr = Math.max(0, g.rows - spanOf(ph, false))
+        const cx = Math.abs(x + pw / 2 - (a.x + a.width / 2)) < 24, cy = Math.abs(y + ph / 2 - (a.y + a.height / 2)) < 24
+        const i = Math.max(0, Math.min(fc, Math.round((x - g.x) / g.sx))), j = Math.max(0, Math.min(fr, Math.round((y - g.y) / g.sy)))
+        return { fx: cx ? 0.5 : fc > 0 ? i / fc : 0, fy: cy ? 0.5 : fr > 0 ? j / fr : 0, cx: cx, cy: cy }
+    }
+    // retangulos ocupados na area de trabalho (menos ids, o visualizador acoplado e os so da tela de bloqueio)
+    function rectsExcept(ids) {
+        const out = []
+        for (const w of Settings.desktopWidgets || []) {
+            if (ids.indexOf(w.id) >= 0 || (w.type === "visualizer" && opt(w, "dock") === true) || (opt(w, "lock") && opt(w, "lockOnly"))) continue
+            const s = sizeOf(w), p = posOf(w), q = placeIn(area, p.fx, p.fy, s.width, s.height)
+            out.push(Qt.rect(q.x, q.y, s.width, s.height))
+        }
+        return out
+    }
+    function hits(r, rs) {
+        for (const o of rs) if (r.x < o.x + o.width - 1 && o.x < r.x + r.width - 1 && r.y < o.y + o.height - 1 && o.y < r.y + r.height - 1) return true
+        return false
+    }
+    // lugar livre: a fracao pedida se couber, senao a celula livre mais perto dela (nunca sobrepoe; tela cheia fica onde pediu)
+    function freeNear(fx, fy, pw, ph, ids) {
+        const a = area, rs = rectsExcept(ids), p = placeIn(a, fx, fy, pw, ph)
+        if (!hits(Qt.rect(p.x, p.y, pw, ph), rs)) return { fx: fx, fy: fy }
+        const g = gridIn(a), fc = Math.max(0, g.cols - spanOf(pw, true)), fr = Math.max(0, g.rows - spanOf(ph, false))
+        let best = null, bd = 1e12
+        for (let j = 0; j <= fr; j++) for (let i = 0; i <= fc; i++) {
+            const x = g.x + i * g.sx, y = g.y + j * g.sy
+            if (hits(Qt.rect(x, y, pw, ph), rs)) continue
+            const d = (x - p.x) * (x - p.x) + (y - p.y) * (y - p.y)
+            if (d < bd) { bd = d; best = { fx: fc > 0 ? i / fc : 0, fy: fr > 0 ? j / fr : 0 } }
+        }
+        return best ?? { fx: fx, fy: fy }
+    }
+    // destino do arrasto (a celula onde o widget vai cair), desenhado por baixo dos widgets
+    property rect ghost: Qt.rect(0, 0, 0, 0)
 
     // ---------------- catalogo ----------------
     // cada widget: tamanhos (cols x rows, o primeiro e o padrao), grupo, opcoes proprias (esquema que o OptionsForm desenha)
@@ -40,16 +96,10 @@ Singleton {
     readonly property var catalog: [
         { type: "clock", group: "time", name: "Relógio", icon: "clock", desc: "Digital, flor com ponteiros, diário ou pixel; com frase opcional.",
           sizes: [[2, 1], [1, 1], [2, 2], [3, 1], [3, 2]], options: [
-            { sec: "Estilo", key: "look", label: "Composição", type: "seg", preview: true, def: "auto", options: [["auto", "Atual", "auto"], ["end4", "Como o end4", "view_grid"]] },
             { sec: "Estilo", key: "style", label: "Estilo", type: "seg", preview: true, def: "auto", options: [["auto", "Automático", "auto"], ["digital", "Digital", "clockDigital"], ["analog", "Flor", "flowerOutline"], ["daily", "Diário", "calendar"], ["pixel", "Pixel", "grid"]] },
             { sec: "Hora e data", key: "seconds", label: "Segundos", icon: "timer", type: "switch", def: true },
             { sec: "Hora e data", key: "date", label: "Mostrar a data", icon: "calendar", type: "switch", def: true },
             { sec: "Hora e data", key: "h12", label: "12 horas (AM/PM)", icon: "clockOutline", type: "switch", def: false },
-            { sec: "Números", key: "font", label: "Fonte", type: "font", def: "", when: { style: ["auto", "digital", "daily"] } },
-            { sec: "Números", key: "weight", label: "Peso", icon: "bold", type: "slider", from: 100, to: 900, step: 100, def: 700, when: { style: ["auto", "digital", "daily"] } },
-            { sec: "Números", key: "scale", label: "Tamanho", icon: "textSize", type: "slider", from: 50, to: 160, step: 5, suffix: " %", def: 100 },
-            { sec: "Números", key: "fwidth", label: "Largura da fonte", icon: "resize", desc: "Só em fontes variáveis com eixo de largura (ex.: Google Sans Flex, Roboto Flex).", type: "slider", from: 25, to: 151, step: 1, suffix: " %", def: 100, when: { style: ["auto", "digital", "daily"] } },
-            { sec: "Números", key: "fround", label: "Arredondamento da fonte", icon: "squareRounded", desc: "Só em fontes variáveis com eixo de arredondamento (ex.: Google Sans Flex).", type: "slider", from: 0, to: 100, step: 5, suffix: " %", def: 0, when: { style: ["auto", "digital", "daily"] } },
             { sec: "Números", key: "vertical", label: "Hora em pé (horas sobre minutos)", icon: "alignVCenter", type: "switch", def: false, when: { style: ["auto", "digital"] } },
             { sec: "Números", key: "animate", label: "Números rolando ao trocar", icon: "animation", type: "switch", def: true, when: { style: ["auto", "digital", "pixel"] } },
             { sec: "Números", key: "align", label: "Alinhamento", type: "seg", def: "center", options: [["auto", "Pelo lugar", "magic"], ["left", "Esquerda", "alignLeft"], ["center", "Centro", "alignCenter"], ["right", "Direita", "alignRight"]], when: { style: ["auto", "digital", "daily"] } },
@@ -74,13 +124,11 @@ Singleton {
             { sec: "Tela de bloqueio", key: "lockStyle", label: "Estilo na tela de bloqueio", type: "seg", preview: true, previewAs: "style", def: "same", options: [["same", "O mesmo", "check"], ["digital", "Digital", "clockDigital"], ["analog", "Flor", "flowerOutline"], ["daily", "Diário", "calendar"], ["pixel", "Pixel", "grid"]], when: { lock: true } }
           ] },
         { type: "weather", group: "time", name: "Clima", icon: "sun", desc: "Agora e a previsão (Open-Meteo, sem chave).", sizes: [[2, 1], [1, 1], [3, 1], [2, 2], [3, 2], [1, 2], [1, 3]], options: [
-            { sec: "Estilo", key: "look", label: "Composição", type: "seg", preview: true, def: "auto", options: [["auto", "Sereno", "auto"], ["classic", "Clássico", "view_column"], ["end4", "Como o end4", "view_grid"], ["hero", "Destaque", "cloudSun"]] },
             { sec: "Mostrar", key: "show", label: "Conteúdo", type: "seg", preview: true, def: "auto", options: [["auto", "Conforme o tamanho", "auto"], ["now", "Só agora", "cloudSun"], ["tiles", "Blocos de detalhes", "view_grid"], ["hours", "Próximas horas", "clockOutline"], ["days", "Próximos dias", "calendarWeek"]] },
             { sec: "Mostrar", key: "details", label: "Detalhes (sensação, vento, umidade)", icon: "info", type: "switch", def: true }
           ] },
         { type: "world", group: "time", name: "Relógio mundial", icon: "web", desc: "Várias cidades ao mesmo tempo.", sizes: [[2, 1], [2, 2], [3, 1], [1, 2]], options: [
             { sec: "Cidades", key: "zones", label: "Fusos (um por linha: Região/Cidade; ou use a engrenagem do widget)", type: "list", def: ["America/Sao_Paulo", "Europe/London", "Asia/Tokyo", "America/New_York"] },
-            { sec: "Visual", key: "look", label: "Composição", type: "seg", preview: true, def: "auto", options: [["auto", "Atual", "auto"], ["end4", "Como o end4", "view_grid"], ["tiles", "Um cartão por cidade", "dashboard"]] },
             { sec: "Visual", key: "faces", label: "Mostrar como", type: "seg", preview: true, def: "digital", options: [["digital", "Digital", "clockDigital"], ["analog", "Ponteiros", "clockOutline"]] },
             { sec: "Visual", key: "hours", label: "Horas", type: "seg", def: "auto", options: [["auto", "Do shell", "auto"], ["24", "24 h", "clockOutline"], ["12", "12 h (AM/PM)", "clockOutline"]] },
             { sec: "Visual", key: "dayRole", label: "Cor do dia", type: "role", def: "auto", roles: ["auto", "primary", "secondary", "tertiary", "primaryContainer", "secondaryContainer", "tertiaryContainer"] },
@@ -91,28 +139,17 @@ Singleton {
             { sec: "Visual", key: "vertical", label: "Empilhar na vertical", icon: "alignVCenter", type: "switch", def: false }
           ] },
         { type: "calendar", group: "time", name: "Calendário", icon: "calendar", desc: "O mês, a semana ou o dia de hoje.", sizes: [[2, 2], [1, 1], [2, 1], [3, 2]], options: [
-            { sec: "Estilo", key: "look", label: "Composição", type: "seg", preview: true, def: "auto", options: [["auto", "Sereno", "auto"], ["classic", "Clássico", "view_column"], ["end4", "Como o end4", "view_grid"], ["tearoff", "Folha", "calendar"], ["pill", "Pílula e semana", "calendarWeek"], ["panel", "Mês em caixa", "view_grid"], ["side", "Data ao lado", "view_column"]] },
-            { sec: "Estilo", key: "navStyle", label: "Botões de mês", type: "seg", def: "outlined", options: [["outlined", "Contorno"], ["tonal", "Suave"], ["hidden", "Sem"]], when: { look: ["end4", "panel", "side"] } },
-            { sec: "Estilo", key: "todayShape", label: "Marca do dia de hoje", type: "seg", preview: true, def: "rounded", options: [["rounded", "Quadrado"], ["circle", "Círculo"], ["flower", "Flor"], ["cookie9", "Biscoito"], ["clover4", "Trevo"]], when: { look: ["end4", "panel", "side"] } },
             { sec: "Mês", key: "weekStart", label: "Semana começa no", type: "seg", def: 0, options: [[0, "Domingo"], [1, "Segunda"]] },
             { sec: "Mês", key: "weekends", label: "Destacar fins de semana", icon: "calendarWeek", type: "switch", def: true },
             { sec: "Mês", key: "weekNumbers", label: "Número da semana", icon: "numeric", type: "switch", def: false }
           ] },
         { type: "media", group: "media", name: "Mídia", icon: "music", desc: "Capa, música, controles e letra sincronizada.", sizes: [[2, 1], [3, 1], [2, 2], [1, 1], [3, 2], [2, 3]], options: [
-            { sec: "Estilo", key: "look", label: "Composição", type: "seg", preview: true, def: "auto", options: [["auto", "Sereno", "auto"], ["classic", "Clássico", "view_column"], ["end4", "Como o end4", "view_grid"], ["flush", "Capa colada na borda", "image"], ["full", "Capa no cartão todo", "fullscreen"], ["label", "Cabeçalho e letra", "view_column"]] },
-            { sec: "Estilo", key: "controlsStyle", label: "Botões", type: "seg", def: "badge", options: [["badge", "Selo no play", "play"], ["pill", "Pílula", "dotsGrid"], ["bare", "Soltos", "dotsGrid"]], when: { look: ["end4", "flush", "full", "label"] } },
-            { sec: "Estilo", key: "progressStyle", label: "Progresso", type: "seg", def: "line", options: [["line", "Linha", "alignVCenter"], ["none", "Sem", "close"]], when: { look: ["end4", "flush", "full", "label"] } },
-            { sec: "Estilo", key: "coverTint", label: "Cores da capa", icon: "palette", desc: "Destaque e botões tirados da cor dominante da capa.", type: "switch", def: false, when: { look: ["end4", "flush", "full", "label"] } },
             { sec: "Conteúdo", key: "onlyActive", label: "Só o player ativo", icon: "play", desc: "Ignora players pausados: sem nada tocando mostra 'Nada tocando'.", type: "switch", def: false },
             { sec: "Conteúdo", key: "controls", label: "Controles", icon: "play", type: "switch", def: true },
             { sec: "Conteúdo", key: "titles", label: "Título e artista", icon: "text", type: "switch", def: true },
             { sec: "Conteúdo", key: "lyrics", label: "Letra sincronizada", icon: "quoteClose", desc: "Busca no lrclib.net pelo nome da música.", type: "switch", def: false },
-            { sec: "Capa", key: "artShape", label: "Forma da capa", type: "seg", preview: true, def: "rounded", options: Shapes.list },
-            { sec: "Capa", key: "spin", label: "Capa girando (disco)", icon: "album", type: "switch", def: false, when: { artShape: ["circle", "flower", "sunny", "burst", "softburst", "clover4", "clover8", "puffy", "pixel"] } },
-            { sec: "Capa", key: "blurBg", label: "Fundo com a capa desfocada", icon: "blur", type: "switch", def: true }
           ] },
         { type: "visualizer", group: "media", name: "Visualizador", icon: "pulse", desc: "As frequências do som tocando (precisa do cava).", sizes: [[3, 1], [2, 1], [4, 1], [2, 2]], options: [
-            { sec: "Estilo", key: "look", label: "Composição", type: "seg", preview: true, def: "auto", options: [["auto", "Atual", "auto"], ["end4", "Como o end4", "view_grid"]] },
             { sec: "Estilo", key: "vstyle", label: "Estilo", type: "seg", def: "bars", options: [["bars", "Barras", "equalizer"], ["mirror", "Espelho", "swap_vertical"], ["wave", "Onda", "sineWave"], ["dots", "Pontos", "dotsCircle"], ["ring", "Anel", "circleOutline"], ["aurora", "Aurora", "wave2"]] },
             { sec: "Estilo", key: "colors", label: "Cores", type: "seg", def: "theme", options: [["theme", "Tema", "palette"], ["cover", "Capa da música", "album"], ["mono", "Uma cor", "swatch"]] },
             { sec: "Som", key: "bars", label: "Faixas", icon: "equalizer", type: "slider", from: 8, to: 64, step: 4, def: 32 },
@@ -130,11 +167,8 @@ Singleton {
           ] },
         { type: "system", group: "system", name: "Sistema", icon: "chip", desc: "CPU, memória, disco, temperatura, GPU e rede.", sizes: [[2, 1], [1, 1], [2, 2], [3, 1], [1, 2], [1, 3]], options: [
             { sec: "Medidas", key: "metrics", label: "O que mostrar", type: "seg", def: "basic", options: [["basic", "CPU, RAM, disco", "chip"], ["hot", "CPU, temperatura, GPU", "thermo"], ["all", "Tudo", "dashboard"]] },
-            { sec: "Visual", key: "look", label: "Visual", type: "seg", preview: true, def: "calm", options: [["calm", "Sereno", "auto"], ["tiles", "Cartões", "dashboard"], ["rings", "Anéis", "chartDonut"], ["bars", "Barras", "bars"], ["graph", "Gráfico", "chart"]] },
-            { sec: "Visual", key: "vertical", label: "Empilhar na vertical", icon: "alignVCenter", type: "switch", def: false, when: { look: "tiles" } },
-            { sec: "Visual", key: "tileRoles", label: "Cores dos cartões", type: "seg", def: "trio", options: [["trio", "Três cores", "palette"], ["same", "Todos iguais", "circleOutline"]], when: { look: "tiles" } },
-            { sec: "Visual", key: "badge", label: "Selo do cartão", type: "seg", def: "shape", options: [["shape", "Forma", "shape"], ["ring", "Forma com anel de uso", "circleOutline"], ["none", "Sem", "close"]], when: { look: "tiles" } },
-            { sec: "Visual", key: "warn", label: "Avisar em vermelho acima de 85 %", icon: "bell", type: "switch", def: true, when: { look: "tiles" } },
+            { sec: "Visual", key: "vertical", label: "Empilhar na vertical", icon: "alignVCenter", type: "switch", def: false },
+            { sec: "Visual", key: "warn", label: "Avisar em vermelho acima de 85 %", icon: "bell", type: "switch", def: true },
             { sec: "Visual", key: "clickOpen", label: "Clicar abre o monitor de tarefas", icon: "chart", type: "switch", def: false }
           ] },
         { type: "user", group: "system", name: "Usuário", icon: "account", desc: "Sua foto, saudação e o computador.", sizes: [[2, 1], [3, 1], [1, 1], [2, 2], [1, 2], [2, 3]], options: [
@@ -221,18 +255,6 @@ Singleton {
     ]
     // opcoes que todo widget tem
     readonly property var commonOptions: [
-        { sec: "Visual", key: "card", label: "Fundo", type: "seg", def: "auto", options: [["auto", "Padrão", "auto"], ["card", "Cartão", "cards"], ["glass", "Vidro", "glass"], ["frost", "Fosco", "blur"], ["none", "Sem fundo", "image"]] },
-        { sec: "Visual", key: "tone", label: "Cor", type: "tone", def: "global" },
-        { sec: "Visual", key: "fgColor", label: "Minha cor", type: "color", def: "#ffffff", when: { tone: "custom" } },
-        { sec: "Composição", key: "cardRole", label: "Cor do cartão", type: "role", def: "auto", roles: ["auto", "bg", "primaryContainer", "secondaryContainer", "tertiaryContainer", "surfaceHigh", "surfaceLow", "primary"] },
-        { sec: "Composição", key: "cardAlpha", label: "Opacidade do cartão (0 = a do shell)", icon: "blur", type: "slider", from: 0, to: 100, step: 5, suffix: " %", def: 0 },
-        { sec: "Composição", key: "scrim", label: "Véu escuro dentro do cartão", icon: "tune", type: "slider", from: 0, to: 40, step: 2, suffix: " %", def: 0 },
-        { sec: "Composição", key: "radius", label: "Cantos do cartão", type: "seg", def: "auto", options: [["auto", "Automático"], ["8", "8"], ["12", "12"], ["17", "17"], ["23", "23"], ["30", "30"], ["pill", "Pílula"]] },
-        { sec: "Composição", key: "innerRole", label: "Cor das caixas internas", type: "role", def: "auto", roles: ["auto", "primaryContainer", "secondaryContainer", "tertiaryContainer", "surfaceVariant", "surfaceHigh", "surfaceLow", "bg", "track", "none"] },
-        { sec: "Composição", key: "innerAlpha", label: "Opacidade das caixas internas (0 = a do estilo)", icon: "blur", type: "slider", from: 0, to: 100, step: 5, suffix: " %", def: 0 },
-        { sec: "Composição", key: "innerRadius", label: "Cantos das caixas internas", type: "seg", def: "auto", options: [["auto", "Automático"], ["12", "12"], ["17", "17"], ["23", "23"]] },
-        { sec: "Composição", key: "badgeShape", label: "Forma dos selos de ícone", type: "seg", preview: true, def: "auto", options: [["auto", "Padrão", "auto"]].concat(Shapes.list) },
-        { sec: "Composição", key: "accentRole", label: "Cor de destaque", type: "role", def: "auto", roles: ["auto", "primary", "secondary", "tertiary", "mix"] },
         { sec: "Posição", key: "place", label: "Posição", type: "seg", def: "free", options: [["free", "Onde eu deixar", "cursorMove"], ["calm", "Área calma", "leaf"], ["busy", "Área movimentada", "sparkle"]] },
         { sec: "Tela de bloqueio", key: "lock", label: "Mostrar também na tela de bloqueio", icon: "lock", type: "switch", def: false },
         { sec: "Tela de bloqueio", key: "lockOnly", label: "Só na tela de bloqueio", icon: "lockClock", desc: "Some da área de trabalho (aparece apagado enquanto você edita).", type: "switch", def: false, when: { lock: true } }
@@ -259,10 +281,8 @@ Singleton {
     // valor de uma opcao com o padrao do esquema
     function opt(w, key) {
         const o = (w && w.opts) || {}
+        if (Settings.deskDropped.indexOf(key) >= 0) return undefined   // opcoes cortadas: o que sobrou salvo nao vale mais
         if (o[key] !== undefined) return o[key]
-        // tom: widgets antigos guardavam "fg" (auto | theme | custom)
-        if (key === "tone" && o.fg !== undefined) return ({ theme: "primary", custom: "custom" })[o.fg] ?? "global"
-        if (key === "card") return (w && w.type === "system" && o.look === "tiles") || (w && w.type === "world" && o.look === "tiles") ? "none" : (cardDefaults[w ? w.type : ""] ?? "auto")
         const d = defs[w ? w.type : ""] ?? defs[catalog[0].type]
         return d[key]
     }
@@ -330,16 +350,18 @@ Singleton {
         u.push(JSON.stringify(Settings.desktopWidgets || []))
         redoS = r; undoS = u; restoreSnap(js)
     }
-    // empurrao com as setas: dx/dy em pixels, vale para a selecao (ou o widget aberto)
-    function nudge(dx, dy) {
+    // empurrao com as setas: dc/dr em celulas, vale para a selecao (ou o widget aberto)
+    function nudge(dc, dr) {
         const ids = selection.length ? selection : (selected !== "" ? [selected] : [])
         if (!ids.length || locked) return
-        const ps = []
+        const ps = [], g = gridIn(area)
         for (const id of ids) {
             const w = find(id)
             if (!w) continue
-            const p = posOf(w)
-            ps.push({ id: id, fx: Math.max(0, Math.min(1, p.fx + dx / Math.max(1, area.width - pxW(w.cols)))), fy: Math.max(0, Math.min(1, p.fy + dy / Math.max(1, area.height - pxH(w.rows)))) })
+            const s = sizeOf(w), p = posOf(w), q = placeIn(area, p.fx, p.fy, s.width, s.height)
+            const t = snapIn(area, q.x + dc * g.sx, q.y + dr * g.sy, s.width, s.height)
+            ps.push({ id: id, fx: dc !== 0 && t.cx && Math.abs(p.fx - 0.5) < 1e-4 ? snapIn(area, q.x + dc * g.sx * 1.5, q.y, s.width, s.height).fx : t.fx,
+                      fy: dr !== 0 && t.cy && Math.abs(p.fy - 0.5) < 1e-4 ? snapIn(area, q.x, q.y + dr * g.sy * 1.5, s.width, s.height).fy : t.fy })
         }
         if (ps.length) setPosMany(ps, "nudge")
     }
@@ -353,7 +375,8 @@ Singleton {
         const pw = pxW(c.sizes[0][0]), ph = pxH(c.sizes[0][1])
         const cx = px < 0 ? a.x + a.width / 2 : px, cy = py < 0 ? a.y + a.height / 2 : py
         Settings.desktopOn = true
-        return add(type, { fx: Math.max(0, Math.min(1, (cx - pw / 2 - a.x) / Math.max(1, a.width - pw))), fy: Math.max(0, Math.min(1, (cy - ph / 2 - a.y) / Math.max(1, a.height - ph))) })
+        const t = snapIn(a, cx - pw / 2, cy - ph / 2, pw, ph)
+        return add(type, freeNear(t.fx, t.fy, pw, ph, []))
     }
     // inspetor: aba aberta, painel recolhido pelo chip do widget, secoes abertas/fechadas (lembradas entre widgets)
     property string inspTab: "layout"
@@ -369,7 +392,7 @@ Singleton {
     // copiar/colar estilo: so opcoes de aparencia (as comuns valem para qualquer tipo; as do tipo so no mesmo tipo)
     property var styleClip: null
     function styleKeys(type, same) {
-        const out = ["card"]
+        const out = []
         for (const d of optionsOf(type)) if (tabOf(d) === "look" && (same || commonOptions.some(c => c.key === d.key))) out.push(d.key)
         return out
     }
@@ -395,12 +418,11 @@ Singleton {
             const d = optionsOf(x.type).find(o => o.key === "look")
             if (d && Array.from(d.options).some(o => o[0] === v)) { x.opts = x.opts || {}; x.opts.look = v } } })
     }
-    function resetOpt(id, k) { mutate(l => { const w = l.find(x => x.id === id); if (w && w.opts) { delete w.opts[k]; if (k === "tone") delete w.opts.fg } }) }
+    function resetOpt(id, k) { mutate(l => { const w = l.find(x => x.id === id); if (w && w.opts) delete w.opts[k] }) }
     function add(type, at) {
         const c = info(type)
         const id = type + "-" + Date.now().toString(36)
-        const n = (Settings.desktopWidgets || []).length
-        const p = at ?? { fx: 0.04 + (n % 5) * 0.06, fy: 0.06 + (n % 5) * 0.08 }
+        const p = at ?? freeNear(0, 0, pxW(c.sizes[0][0]), pxH(c.sizes[0][1]), [])
         mutate(l => l.push({ id: id, type: type, fx: p.fx, fy: p.fy, cols: c.sizes[0][0], rows: c.sizes[0][1], opts: {} }))
         editing = true
         selected = id
@@ -411,7 +433,10 @@ Singleton {
         if (!w) return
         const c = JSON.parse(JSON.stringify(w))
         c.id = w.type + "-" + Date.now().toString(36)
-        c.fx = Math.min(1, w.fx + 0.05); c.fy = Math.min(1, w.fy + 0.06)
+        const sz = sizeOf(w), p = posOf(w), q = placeIn(area, p.fx, p.fy, sz.width, sz.height)
+        const t = snapIn(area, q.x + sz.width + gap, q.y, sz.width, sz.height), f = freeNear(t.fx, t.fy, sz.width, sz.height, [])
+        c.fx = f.fx; c.fy = f.fy
+        if (c.opts && c.opts.place) c.opts.place = "free"
         mutate(l => l.push(c))
         selected = c.id
     }
@@ -428,7 +453,9 @@ Singleton {
             const s = info(w.type).sizes
             const i = s.findIndex(z => z[0] === w.cols && z[1] === w.rows)
             const n = s[(i + 1) % s.length]
-            w.cols = n[0]; w.rows = n[1]
+            const p = posOf(w), f = freeNear(p.fx, p.fy, pxW(n[0]), pxH(n[1]), [id])
+            w.cols = n[0]; w.rows = n[1]; w.fx = f.fx; w.fy = f.fy
+            if (f.fx !== p.fx || f.fy !== p.fy) { if (w.opts && w.opts.place) w.opts.place = "free" }
         })
     }
     function bringToFront(id) { mutate(l => { const i = l.findIndex(w => w.id === id); if (i >= 0 && i < l.length - 1) l.push(l.splice(i, 1)[0]) }) }
@@ -463,12 +490,13 @@ Singleton {
         const ws = Settings.desktopWidgets || []
         if (!ws.length || Wallpaper.still === "") return
         const ar = area
+        const g = gridIn(ar)
         const list = ws.map(w => {
-            const pw = pxW(w.cols), ph = pxH(w.rows)
-            return { id: w.id, w: pw, h: ph, mode: opt(w, "place"), x: ar.x + w.fx * Math.max(0, ar.width - pw), y: ar.y + w.fy * Math.max(0, ar.height - ph) }
+            const s = sizeOf(w), q = placeIn(ar, w.fx, w.fy, s.width, s.height)
+            return { id: w.id, w: s.width, h: s.height, cs: spanOf(s.width, true), rs: spanOf(s.height, false), mode: opt(w, "place"), x: q.x, y: q.y }
         })
         placer.command = ["python3", Qt.resolvedUrl("scripts/desk_place.py").toString().replace("file://", ""), Wallpaper.still, String(Math.round(screenSize.width)), String(Math.round(screenSize.height)),
-            JSON.stringify({ area: [ar.x, ar.y, ar.width, ar.height], widgets: list })]
+            JSON.stringify({ area: [ar.x, ar.y, ar.width, ar.height], grid: g, widgets: list })]
         placer.running = false
         placer.running = true
     }
@@ -480,6 +508,14 @@ Singleton {
     // ---------------- presets ----------------
     // layouts prontos (so mudam os widgets): bons pontos de partida
     readonly property var builtins: [
+        // exemplo da grade nova (13 x 7 em 1920 x 1080): um bloco 3 x 3 no canto e o relogio no meio, em cima.
+        // As fracoes sao celulas: fx = coluna / (colunas - largura), fy = linha / (linhas - altura)
+        { name: "Limpo", builtin: true, icon: "view_grid", data: { desktopWidgets: [
+            { id: "b-system", type: "system", fx: 0, fy: 0, cols: 3, rows: 1, opts: { metrics: "hot" } },
+            { id: "b-weather", type: "weather", fx: 0, fy: 0.2, cols: 2, rows: 2, opts: {} },
+            { id: "b-cal", type: "calendar", fx: 2 / 12, fy: 1 / 6, cols: 1, rows: 1, opts: {} },
+            { id: "b-media", type: "media", fx: 2 / 12, fy: 2 / 6, cols: 1, rows: 1, opts: {} },
+            { id: "b-clock", type: "clock", fx: 0.5, fy: 0, cols: 3, rows: 1, opts: { style: "digital", seconds: false } }] } },
         { name: "Painel lateral", builtin: true, icon: "view_column", data: { desktopWidgets: [
             { id: "b-clock", type: "clock", fx: 0.03, fy: 0.04, cols: 2, rows: 1, opts: { style: "digital" } },
             { id: "b-weather", type: "weather", fx: 0.03, fy: 0.28, cols: 2, rows: 1, opts: {} },

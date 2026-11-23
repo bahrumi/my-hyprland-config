@@ -1,5 +1,5 @@
 // Os widgets da area de trabalho desenhados numa area (usado na area de trabalho e na tela de bloqueio).
-// Cada widget: cartao (fundo Cartao / Vidro / Sem fundo), conteudo do tipo dele e, se editable, arrastar com encaixe,
+// Cada widget: cartao (fundo fosco ou sem fundo), conteudo do tipo dele e, se editable, arrastar com encaixe,
 // guias de centro e barra de ferramentas (tamanho, opcoes, remover). Posicao, tamanho e cantos animam (animacao
 // "Widgets da area de trabalho"); widgets em posicao automatica vao para onde a analise do wallpaper mandar.
 // Cor do texto automatica: sem fundo, clara ou escura conforme o brilho do wallpaper embaixo (DeskState.auto).
@@ -20,7 +20,7 @@ Item {
         const l = Settings.desktopWidgets || []
         for (let i = 0; i < l.length; i++) {
             if (view.lockMode && !DeskState.opt(l[i], "lock")) continue
-            const c = DeskState.opt(l[i], "card")
+            const c = DeskState.cardDefaults[l[i].type] ?? "auto"
             if ((c === "auto" ? Settings.desktopCardStyle : c) === "frost") return true
         }
         return false
@@ -65,14 +65,16 @@ Item {
         }
     }
     signal guides(bool gx, bool gy)
-    signal dropped(rect r)                 // widget solto (retangulo final): a camada pisca as linhas de alinhamento
     // fim do arrasto em grupo: todos os selecionados ganham a mesma mudanca (uma gravacao so)
     function commitGroup(dx, dy) {
-        const a = area, ps = []
+        const a = area, ps = [], ids = []
+        for (let i = 0; i < rep.count; i++) { const it = rep.itemAt(i); if (it && DeskState.inSel(it.wid)) ids.push(it.wid) }
         for (let i = 0; i < rep.count; i++) {
             const it = rep.itemAt(i)
             if (!it || !DeskState.inSel(it.wid)) continue
-            ps.push({ id: it.wid, fx: Math.max(0, Math.min(1, (it.bx + dx - a.x) / Math.max(1, a.width - it.width))), fy: Math.max(0, Math.min(1, (it.by + dy - a.y) / Math.max(1, a.height - it.height))) })
+            const t = DeskState.snapIn(a, it.bx + dx, it.by + dy, it.width, it.height)
+            const f = DeskState.freeNear(t.fx, t.fy, it.width, it.height, ids)
+            ps.push({ id: it.wid, fx: f.fx, fy: f.fy })
         }
         DeskState.setPosMany(ps)
     }
@@ -100,6 +102,16 @@ Item {
     }
     Component.onCompleted: sync()
 
+    // destino do arrasto: a celula onde o widget vai cair (so na edicao da area de trabalho)
+    Rectangle {
+        visible: view.editable && DeskState.dragging !== "" && DeskState.ghost.width > 0
+        x: DeskState.ghost.x; y: DeskState.ghost.y; width: DeskState.ghost.width; height: DeskState.ghost.height
+        radius: 22
+        color: Qt.rgba(1, 1, 1, 0.10)
+        border.width: 1.5; border.color: Qt.rgba(1, 1, 1, 0.45)
+        Behavior on x { enabled: visible; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+        Behavior on y { enabled: visible; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+    }
     Repeater {
         id: rep
         model: slots
@@ -112,7 +124,8 @@ Item {
             property var wKeep: null          // ultimo estado: o widget continua desenhado enquanto some
             onWNowChanged: if (wNow) wKeep = wNow
             readonly property var w: wNow ?? wKeep
-            readonly property string cardStyle: { const c = w ? DeskState.opt(w, "card") : "auto"; return c === "auto" ? Settings.desktopCardStyle : c }
+            // fundo: o global (fosco ou sem fundo); relogio, texto, visualizador e imagem ficam sempre soltos no wallpaper
+            readonly property string cardStyle: { const c = w ? (DeskState.cardDefaults[w.type] ?? "auto") : "auto"; return c === "auto" ? Settings.desktopCardStyle : c }
             // arrastando a alca do canto: dw/dh valem ate soltar
             property real dw: -1
             property real dh: -1
@@ -124,8 +137,10 @@ Item {
             readonly property real tw: docked ? view.area.width : dw > 0 ? dw : freeSz > 0 ? freeSz : (w ? DeskState.pxW(w.cols) : 150)
             readonly property real th: dh > 0 ? dh : freeSz > 0 ? freeSz : (w ? DeskState.pxH(w.rows) : 150)
             readonly property var pos: w ? (DeskState.auto, DeskState.posOf(w)) : ({ fx: 0, fy: 0 })
-            readonly property real bx: docked ? view.area.x : view.area.x + pos.fx * Math.max(0, view.area.width - tw)
-            readonly property real by: docked ? view.area.y + view.area.height - th : view.area.y + pos.fy * Math.max(0, view.area.height - th)
+            // lugar na grade (DeskState.placeIn): a celula mais perto da fracao guardada
+            readonly property point cell: DeskState.placeIn(view.area, pos.fx, pos.fy, tw, th)
+            readonly property real bx: docked ? view.area.x : cell.x
+            readonly property real by: docked ? view.area.y + view.area.height - th : cell.y
             property real ox: 0
             property real oy: 0
             property bool moving: false
@@ -149,42 +164,27 @@ Item {
             Behavior on scale { enabled: card.born >= 1; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
 
             // ---- cores do conteudo ----
-            // tom (opcao "Cor"): global = o padrao da pagina Widgets; auto = claro/escuro pelo brilho do wallpaper embaixo;
-            // primary/secondary/tertiary = uma familia da paleta (cartao no tom suave, texto e destaques na cor); neutral = so o
-            // texto do tema; custom = a cor escolhida. Cada widget recebe fg, dim, ac (destaque), ac2 (cor companheira, ex.:
-            // ponteiro dos minutos), cont (versao suave, ex.: a flor) e contInk (texto/marcas em cima da versao suave).
+            // cor global (pagina Area de trabalho): primary = a familia principal do tema (cartao no tom suave, texto e destaques
+            // na cor); neutral = so o texto do tema; auto = claro/escuro pelo brilho do wallpaper embaixo. Cada widget recebe fg,
+            // dim, ac (destaque), ac2 (cor companheira, ex.: ponteiro dos minutos), cont (versao suave, ex.: a flor) e contInk.
             readonly property real lum: { const a = DeskState.auto[wid]; return a && a.lum !== undefined ? a.lum : 0.3 }
-            // wall0..wall7: uma cor de verdade do wallpaper (acompanha a troca de wallpaper), tratada como "minha cor"
-            readonly property string rawTone: { const t = w ? DeskState.opt(w, "tone") : "global"; return t === "global" ? Settings.desktopTone : t }
-            readonly property bool wallTone: rawTone.indexOf("wall") === 0
-            readonly property string tone: wallTone ? "custom" : rawTone
-            readonly property color custom: wallTone ? Theme.readable(ThemeColors.wallColor(parseInt(rawTone.slice(4)) || 0))
-                : tone === "custom" ? (w && w.opts && w.opts.fgColor ? w.opts.fgColor : Settings.desktopToneColor) : "white"
-            readonly property bool fam: tone === "primary" || tone === "secondary" || tone === "tertiary"
-            readonly property var pal: Theme.family(fam ? tone : "primary")
+            readonly property string tone: Settings.desktopTone
+            readonly property bool fam: tone === "primary"
+            readonly property var pal: Theme.family("primary")
             readonly property bool bare: cardStyle === "none"
             readonly property bool frosted: cardStyle === "frost" && view.frostOk && !!view.frostTex
-            readonly property bool glassy: cardStyle === "glass" || (cardStyle === "frost" && !frosted)   // fosco sem wallpaper cai no vidro
+            readonly property bool glassy: cardStyle === "frost" && !frosted   // fosco sem wallpaper cai no vidro
             readonly property bool light: lum > 0.62 && !view.darkBg   // wallpaper claro embaixo: texto escuro
             readonly property color ink: light ? "#16151b" : "#f6f3fa"
             // sobre wallpaper claro (sem fundo) as cores da paleta escurecem para continuar legiveis
             function wallSafe(c) { return bare && light ? Qt.darker(c, 1.9) : c }
-            // cartao com cor escolhida (Composicao): o texto usa o "sobre" dessa cor (tom global/neutro)
-            readonly property color roleInk: Theme.role(({ primary: "onPrimary", primaryContainer: "onPrimaryContainer", secondaryContainer: "onSecondaryContainer", tertiaryContainer: "onTertiaryContainer" })[cardRole] ?? "text")
-            readonly property color fgT: roleCard && !fam && tone !== "custom" ? roleInk
-                : tone === "custom" ? custom
-                : fam ? (bare ? (light ? Qt.darker(pal.main, 2.4) : pal.contInk) : pal.contInk)
-                : tone === "neutral" ? (bare ? ink : Theme.text)
-                : bare ? ink : Theme.text
-            readonly property color acT: roleCard && !fam && tone !== "custom" ? (cardRole === "primary" ? roleInk : cardRole === "secondaryContainer" ? Theme.secondary : cardRole === "tertiaryContainer" ? Theme.tertiary : Theme.accent)
-                : tone === "custom" ? custom
-                : tone === "neutral" ? fgT
+            readonly property color fgT: fam ? (bare ? (light ? Qt.darker(pal.main, 2.4) : pal.contInk) : pal.contInk) : bare ? ink : Theme.text
+            readonly property color acT: tone === "neutral" ? fgT
                 : fam ? wallSafe(pal.main)
                 : bare ? (light ? Qt.darker(Theme.accent, 1.8) : Qt.lighter(Theme.accent, 1.1)) : Theme.accent
-            readonly property color ac2T: tone === "custom" ? Qt.tint(custom, Qt.rgba(0, 0, 0, 0.25)) : tone === "neutral" ? Qt.rgba(fgT.r, fgT.g, fgT.b, 0.7) : wallSafe(pal.pair)
-            readonly property color contT: tone === "custom" ? Qt.tint(Theme.bg, Qt.rgba(custom.r, custom.g, custom.b, 0.35))
-                : tone === "neutral" ? Theme.card : (bare && light ? Qt.lighter(pal.cont, 1.6) : pal.cont)
-            readonly property color contInkT: tone === "custom" ? Qt.lighter(custom, 1.25) : tone === "neutral" ? Theme.text : (bare && light ? Qt.darker(pal.main, 2.2) : pal.contInk)
+            readonly property color ac2T: tone === "neutral" ? Qt.rgba(fgT.r, fgT.g, fgT.b, 0.7) : wallSafe(pal.pair)
+            readonly property color contT: tone === "neutral" ? Theme.card : (bare && light ? Qt.lighter(pal.cont, 1.6) : pal.cont)
+            readonly property color contInkT: tone === "neutral" ? Theme.text : (bare && light ? Qt.darker(pal.main, 2.2) : pal.contInk)
             // cores que o conteudo usa: animadas (o tema troca passo a passo; a cor pelo brilho do wallpaper chega um pouco
             // depois da troca de wallpaper e antes pulava de uma vez entre claro e escuro)
             property color fg: fgT
@@ -198,22 +198,13 @@ Item {
             Behavior on cont { ColorAnimation { duration: 700; easing.type: Easing.OutCubic } }
             Behavior on contInk { ColorAnimation { duration: 700; easing.type: Easing.OutCubic } }
             readonly property color dim: Qt.rgba(fg.r, fg.g, fg.b, 0.68)
-            // fundo do cartao: no tom escolhido usa a versao suave da familia
-            readonly property string cardRole: w ? DeskState.opt(w, "cardRole") : "auto"
-            readonly property bool roleCard: cardRole !== "auto" && cardRole !== undefined && !bare
-            readonly property color cardBase: roleCard ? Theme.role(cardRole) : fam ? pal.cont : tone === "custom" ? contT : Theme.bg
-            readonly property real alphaOpt: w ? Number(DeskState.opt(w, "cardAlpha")) || 0 : 0
-            readonly property real cardA: alphaOpt > 0 ? alphaOpt / 100 : Settings.desktopCard / 100
-            readonly property real scrimA: w ? (Number(DeskState.opt(w, "scrim")) || 0) / 100 : 0
-            readonly property string radiusOpt: w ? String(DeskState.opt(w, "radius")) : "auto"
-            readonly property real cardR: radiusOpt === "pill" ? Math.min(width, height) / 2 : radiusOpt !== "auto" && Number(radiusOpt) > 0 ? Math.min(Number(radiusOpt), Math.min(width, height) / 2) : Math.min(30, Math.min(width, height) * 0.2)
-            // opcoes de composicao que o conteudo recebe (caixas internas, selos, destaque)
-            readonly property string accRole: w ? DeskState.opt(w, "accentRole") : "auto"
-            readonly property var compo: ({
-                innerRole: w ? DeskState.opt(w, "innerRole") : "auto", innerAlpha: w ? (Number(DeskState.opt(w, "innerAlpha")) || 0) / 100 : 0,
-                innerRadius: w ? Number(DeskState.opt(w, "innerRadius")) || 0 : 0, badgeShape: w ? DeskState.opt(w, "badgeShape") : "auto",
-                accentRole: accRole, accent: accRole === "auto" || accRole === "mix" ? ac : Theme.role(accRole), third: pal.third,
-                cardBase: Qt.rgba(cardBase.r, cardBase.g, cardBase.b, 1), radius: cardR, scrim: scrimA })
+            // fundo do cartao: no tom do tema usa a versao suave da familia
+            readonly property color cardBase: fam ? pal.cont : Theme.bg
+            readonly property real cardA: Settings.desktopCard / 100
+            readonly property real cardR: Math.min(22, Math.min(width, height) * 0.2)
+            // o que o conteudo recebe do cartao (caixas internas, selos e destaque seguem o tema)
+            readonly property var compo: ({ innerRole: "auto", innerAlpha: 0, innerRadius: 0, badgeShape: "auto", accentRole: "auto", accent: ac, third: pal.third,
+                cardBase: Qt.rgba(cardBase.r, cardBase.g, cardBase.b, 1), radius: cardR, scrim: 0 })
 
             // cartao e vidro: sombra opcional por baixo (pagina Aparencia > Sombras e brilhos)
             RectangularShadow {
@@ -225,23 +216,46 @@ Item {
                 offset.y: DeskState.shadowOffset(card.light) * 2
                 color: DeskState.shadowColor(card.light)
             }
+            // cartao dividido em celulas (o conteudo informa "cells", ex.: sistema em blocos): cada celula ganha a propria face
+            readonly property var cells: content.item && content.item.cells ? content.item.cells : null
+            readonly property color faceColor: card.glassy ? Qt.rgba(card.cardBase.r, card.cardBase.g, card.cardBase.b, Math.max(0.32, card.cardA * 0.55)) : "transparent"
+            readonly property color faceBorder: card.glassy ? Qt.rgba(1, 1, 1, 0.14) : card.frosted ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(Theme.border.r, Theme.border.g, Theme.border.b, 0.6)
             Rectangle {
                 id: bg
                 anchors.fill: parent
                 radius: card.cardR
-                color: card.cardStyle === "card" ? Qt.rgba(card.cardBase.r, card.cardBase.g, card.cardBase.b, card.cardA)
-                    : card.glassy ? Qt.rgba(card.cardBase.r, card.cardBase.g, card.cardBase.b, Math.max(0.32, card.cardA * 0.55))
-                    : "transparent"
-                border.width: card.bare ? 0 : 1
-                border.color: card.glassy ? Qt.rgba(1, 1, 1, 0.14) : card.frosted ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(Theme.border.r, Theme.border.g, Theme.border.b, 0.6)
+                color: card.cells ? "transparent" : card.faceColor
+                border.width: card.bare || card.cells ? 0 : 1
+                border.color: card.faceBorder
                 clip: !card.bare
                 Behavior on radius { MotionAnim { use: "desktop" } }
                 Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: 220 } }
                 // vidro como lente: bruma, brilho diagonal e aro de luz (so estatico, so no estilo vidro)
                 // fosco: a regiao do cartao na textura compartilhada, tingida com a cor do cartao (um ShaderEffect pequeno, sem camada propria)
+                Repeater {
+                    model: card.cells && !card.bare ? card.cells.length : 0
+                    delegate: Rectangle {
+                        required property int index
+                        readonly property rect r: card.cells[index] ?? Qt.rect(0, 0, 0, 0)
+                        x: r.x; y: r.y; width: r.width; height: r.height
+                        radius: Math.min(card.cardR, Math.min(width, height) / 2)
+                        color: card.faceColor
+                        border.width: 1; border.color: card.faceBorder
+                        ShaderEffect {
+                            anchors.fill: parent
+                            visible: card.frosted
+                            property var source: card.frosted ? view.frostTex : null
+                            property vector4d region: Qt.vector4d((card.x + parent.x) / Math.max(1, view.width), (card.y + parent.y) / Math.max(1, view.height), parent.width / Math.max(1, view.width), parent.height / Math.max(1, view.height))
+                            property color tint: Qt.rgba(card.cardBase.r, card.cardBase.g, card.cardBase.b, Math.max(0.28, card.cardA * 0.8))
+                            property vector2d size: Qt.vector2d(width, height)
+                            property real radius: parent.radius
+                            fragmentShader: Qt.resolvedUrl("shaders/frost.frag.qsb")
+                        }
+                    }
+                }
                 ShaderEffect {
                     anchors.fill: parent
-                    visible: card.frosted
+                    visible: card.frosted && !card.cells
                     property var source: card.frosted ? view.frostTex : null
                     property vector4d region: Qt.vector4d(card.x / Math.max(1, view.width), card.y / Math.max(1, view.height), card.width / Math.max(1, view.width), card.height / Math.max(1, view.height))
                     property color tint: Qt.rgba(card.cardBase.r, card.cardBase.g, card.cardBase.b, Math.max(0.28, card.cardA * 0.8))
@@ -251,7 +265,7 @@ Item {
                 }
                 Loader {
                     anchors.fill: parent
-                    active: card.glassy
+                    active: card.glassy && !card.cells
                     sourceComponent: Item {
                         Rectangle { anchors.fill: parent; radius: bg.radius
                             gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.10) } GradientStop { position: 0.55; color: Qt.rgba(1, 1, 1, 0.02) } GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0.06) } } }
@@ -261,16 +275,10 @@ Item {
                             Rectangle { anchors.fill: parent; anchors.margins: 1; radius: parent.radius - 1; color: "transparent"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.05) } }
                     }
                 }
-                Rectangle {
-                    anchors.fill: parent
-                    radius: bg.radius
-                    visible: card.scrimA > 0 && !card.bare
-                    color: Qt.rgba(0, 0, 0, card.scrimA)
-                }
                 Loader {
                     id: content
                     anchors.fill: parent
-                    anchors.margins: content.item && content.item.pad !== undefined && content.item.pad >= 0 ? content.item.pad : card.bare ? 4 : 18
+                    anchors.margins: content.item && content.item.pad !== undefined && content.item.pad >= 0 ? content.item.pad : card.bare ? 4 : 14
                     sourceComponent: DeskWidgets.component(card.w ? card.w.type : "")
                     asynchronous: true   // varios widgets novos (preset, inicio) entram em quadros seguidos em vez de travar
                     onLoaded: card.feed()
@@ -331,35 +339,35 @@ Item {
                 const l = Settings.desktopWidgets || []
                 if (l.length && l[l.length - 1].id !== wid) DeskState.bringToFront(wid)   // traz para a frente ao pressionar
                 if (DeskState.editing && !ctrl && !DeskState.inSel(wid)) DeskState.selection = [wid]
+                DeskState.ghost = Qt.rect(card.bx, card.by, card.width, card.height)   // antes de aparecer: nao desliza do arrasto anterior
                 card.moving = true; DeskState.dragging = wid; DeskState.gdx = 0; DeskState.gdy = 0
             }
+            // o widget segue o mouse solto; o destino (celula livre mais perto, ou o centro da area) aparece por baixo
+            property var tgt: null
             function dragMove(dx, dy) {
                 if (!card.moving) return
                 if (Math.abs(dx) + Math.abs(dy) > 4) didDrag = true
                 const a = view.area
-                let nx = Math.max(a.x, Math.min(a.x + a.width - card.width, card.bx + dx))
-                let ny = Math.max(a.y, Math.min(a.y + a.height - card.height, card.by + dy))
-                if (Settings.desktopSnap) { nx = a.x + Math.round((nx - a.x) / 24) * 24; ny = a.y + Math.round((ny - a.y) / 24) * 24 }
-                const cxs = a.x + (a.width - card.width) / 2, cys = a.y + (a.height - card.height) / 2
-                const gx = Math.abs(nx - cxs) < 18, gy = Math.abs(ny - cys) < 18
-                if (gx) nx = cxs
-                if (gy) ny = cys
-                view.guides(gx, gy)
+                const nx = Math.max(a.x, Math.min(a.x + a.width - card.width, card.bx + dx))
+                const ny = Math.max(a.y, Math.min(a.y + a.height - card.height, card.by + dy))
+                const t = DeskState.snapIn(a, nx, ny, card.width, card.height)
+                const grp = DeskState.editing && DeskState.selection.length > 1 && DeskState.inSel(card.wid)
+                const f = grp ? t : DeskState.freeNear(t.fx, t.fy, card.width, card.height, [card.wid])
+                card.tgt = f
+                const q = DeskState.placeIn(a, f.fx, f.fy, card.width, card.height)
+                DeskState.ghost = Qt.rect(q.x, q.y, card.width, card.height)
+                view.guides(t.cx && f.fx === 0.5, t.cy && f.fy === 0.5)
                 card.ox = nx - card.bx; card.oy = ny - card.by
                 DeskState.gdx = card.ox; DeskState.gdy = card.oy
             }
             function dragEnd() {
                 if (!card.moving) return
-                if (didDrag) {
-                    const a = view.area
-                    view.dropped(Qt.rect(card.bx + card.ox, card.by + card.oy, card.width, card.height))
-                    if (DeskState.editing && DeskState.selection.length > 1 && DeskState.inSel(card.wid)) view.commitGroup(card.ox, card.oy)
-                    else {
-                        const fx = Math.max(0, Math.min(1, (card.bx + card.ox - a.x) / Math.max(1, a.width - card.width)))
-                        const fy = Math.max(0, Math.min(1, (card.by + card.oy - a.y) / Math.max(1, a.height - card.height)))
-                        DeskState.setPos(card.wid, fx, fy)
-                    }
+                if (didDrag && card.tgt) {
+                    const q = DeskState.placeIn(view.area, card.tgt.fx, card.tgt.fy, card.width, card.height)
+                    if (DeskState.editing && DeskState.selection.length > 1 && DeskState.inSel(card.wid)) view.commitGroup(q.x - card.bx, q.y - card.by)
+                    else DeskState.setPos(card.wid, card.tgt.fx, card.tgt.fy)
                 }
+                card.tgt = null
                 card.ox = 0; card.oy = 0
                 card.moving = false; DeskState.dragging = ""; DeskState.gdx = 0; DeskState.gdy = 0
                 view.guides(false, false)
@@ -470,16 +478,16 @@ Item {
                             if (card.pvC > 0 && (card.pvC !== card.w.cols || card.pvR !== card.w.rows)) {
                                 // canto de cima/esquerda parado (como o contorno): a posicao e fracao da sobra, entao recalcula fx/fy
                                 const a = view.area, nw = DeskState.pxW(card.pvC), nh = DeskState.pxH(card.pvR)
-                                const nx = Math.max(a.x, Math.min(x0, a.x + a.width - nw)), ny = Math.max(a.y, Math.min(y0, a.y + a.height - nh))
-                                DeskState.setGeom(card.wid, card.pvC, card.pvR, Math.max(0, Math.min(1, (nx - a.x) / Math.max(1, a.width - nw))), Math.max(0, Math.min(1, (ny - a.y) / Math.max(1, a.height - nh))))
+                                const t = DeskState.snapIn(a, Math.min(x0, a.x + a.width - nw), Math.min(y0, a.y + a.height - nh), nw, nh)
+                                const f = DeskState.freeNear(t.fx, t.fy, nw, nh, [card.wid])
+                                DeskState.setGeom(card.wid, card.pvC, card.pvR, f.fx, f.fy)
                             }
                             card.pvC = 0; card.pvR = 0
                             return
                         }
                         const a = view.area, c = cellsW(card.dw), r = cellsH(card.dh)
-                        const fx = Math.max(0, Math.min(1, (x0 - a.x) / Math.max(1, a.width - card.dw)))
-                        const fy = Math.max(0, Math.min(1, (y0 - a.y) / Math.max(1, a.height - card.dh)))
-                        DeskState.setGeom(card.wid, Math.round(c * 100) / 100, Math.round(r * 100) / 100, fx, fy)
+                        const t = DeskState.snapIn(a, x0, y0, card.dw, card.dh), f = DeskState.freeNear(t.fx, t.fy, card.dw, card.dh, [card.wid])
+                        DeskState.setGeom(card.wid, Math.round(c * 100) / 100, Math.round(r * 100) / 100, f.fx, f.fy)
                         card.dw = -1; card.dh = -1; card.ox = 0; card.oy = 0
                         Qt.callLater(() => card.resizing = false)
                     }

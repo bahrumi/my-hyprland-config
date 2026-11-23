@@ -52,15 +52,13 @@ Item {
     readonly property bool vert: o("vertical") || rows > cols
     readonly property bool analog: o("faces") === "analog"
     // composicao: auto (a de sempre), end4 (cabecalho + cartoes de dia/noite como no end4) ou tiles (um cartao por cidade)
-    readonly property string lk: o("look")
-    readonly property bool tilesLook: lk === "tiles"
     readonly property string dayRole: o("dayRole")
     readonly property string nightRole: o("nightRole")
     readonly property color dayCol: dayRole !== "auto" ? Theme.role(dayRole) : w.ac
     readonly property color dayInk: dayRole !== "auto" ? Theme.role(U.inkRole(dayRole)) : Theme.accentText
-    readonly property color nightCol: nightRole !== "auto" ? Theme.role(nightRole) : tilesLook ? w.cont : lk === "end4" ? (w.analog ? w.cont : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.2)) : (w.analog ? w.cont : Qt.rgba(w.fg.r, w.fg.g, w.fg.b, 0.1))
-    readonly property color nightInk: nightRole !== "auto" ? Theme.role(U.inkRole(nightRole)) : tilesLook ? w.contInk : lk === "end4" ? (w.analog ? w.contInk : w.fg) : (w.analog ? w.contInk : w.fg)
-    readonly property bool hdr: cols >= 2 && rows >= 2 && !tilesLook
+    readonly property color nightCol: nightRole !== "auto" ? Theme.role(nightRole) : (w.analog ? w.cont : Qt.rgba(w.fg.r, w.fg.g, w.fg.b, 0.1))
+    readonly property color nightInk: nightRole !== "auto" ? Theme.role(U.inkRole(nightRole)) : (w.analog ? w.contInk : w.fg)
+    readonly property bool hdr: cols >= 2 && rows >= 2
     property bool back: false
     property real sx: 1
     function flip() {
@@ -124,7 +122,7 @@ Item {
                 width: parent.width; height: parent.height - y
                 columns: w.vert ? 1 : Math.max(1, Math.min(w.rows_.length, w.rows > 1 ? Math.ceil(w.rows_.length / 2) : w.rows_.length))
                 readonly property int nrows: Math.ceil(w.rows_.length / columns)
-                spacing: w.tilesLook ? 10 : 6
+                spacing: 6
                 Repeater {
                     model: w.rows_.length   // estavel: os dados mudam a cada minuto, lidos por indice
                     delegate: Rectangle {
@@ -134,7 +132,7 @@ Item {
                         height: (parent.height - (parent.nrows - 1) * parent.spacing) / parent.nrows
                         readonly property bool day: modelData.hh >= 6 && modelData.hh < 18
                         readonly property bool narrow: width < 100
-                        radius: w.lk === "auto" ? Math.min(18, Math.min(width, height) * 0.28) : Math.min(comp.innerRadius > 0 ? comp.innerRadius : (w.tilesLook ? 30 : 17), Math.min(width, height) * (w.tilesLook ? 0.32 : 0.5))
+                        radius: Math.min(18, Math.min(width, height) * 0.28)
                         color: day ? w.dayCol : w.nightCol
                         readonly property color ink: day ? w.dayInk : w.nightInk
                         MouseArea {

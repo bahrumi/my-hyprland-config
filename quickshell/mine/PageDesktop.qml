@@ -86,7 +86,7 @@ SetPage {
                 SetRow {
                     icon: row.info ? row.info.icon : "dashboard"
                     label: row.info ? row.info.name : ""
-                    description: row.w ? row.w.cols + "×" + row.w.rows + "  ·  " + ({ auto: "fundo padrão", card: "cartão", glass: "vidro", none: "sem fundo" })[DeskState.opt(row.w, "card")] ?? "estilo próprio" + (DeskState.opt(row.w, "lock") ? "  ·  na tela de bloqueio" : "") + (DeskState.opt(row.w, "place") !== "free" ? "  ·  posição automática" : "") : ""
+                    description: row.w ? row.w.cols + "×" + row.w.rows + (DeskState.opt(row.w, "lock") ? "  ·  na tela de bloqueio" : "") + (DeskState.opt(row.w, "place") !== "free" ? "  ·  posição automática" : "") : ""
                     divider: row.index > 0
                     rowClick: true
                     onClicked: page.openId = row.open ? "" : row.modelData
@@ -135,22 +135,20 @@ SetPage {
     SetSection {
         title: "Aparência"; icon: "palette"
         SetRow {
-            icon: "cards"; label: "Fundo dos widgets"; description: "O estilo de cartão de todos; cada widget pode ter o seu nas opções dele"
+            icon: "cards"; label: "Fundo dos widgets"; description: "Vale para todos; relógio, texto, visualizador e imagem ficam sempre sem fundo"
             below: CardStylePicker { width: parent ? parent.width : 300; withAuto: false; value: Settings.desktopCardStyle; onPicked: v => Settings.desktopCardStyle = v }
         }
         SetSlider { icon: "glass"; label: "Opacidade dos cartões"; from: 0; to: 100; unit: " %"; value: Settings.desktopCard; onMoved: v => Settings.desktopCard = Math.round(v) }
-        SetRow {
+        SetChoice {
             icon: "swatch"; label: "Cor dos widgets"
-            description: Settings.desktopTone === "auto" ? "Automática: texto claro ou escuro conforme o wallpaper"
-                : Settings.desktopTone === "neutral" ? "Neutra: só o texto do tema, sem destaque"
-                : Settings.desktopTone === "custom" ? "Uma cor só para todos" : Settings.desktopTone.indexOf("wall") === 0 ? "Uma cor do wallpaper (muda junto com ele)" : "Tom suave dessa cor da paleta"
-            below: ToneSwatches { width: parent ? parent.width : 300; label: ""; value: Settings.desktopTone; custom: Settings.desktopToneColor; onPicked: v => Settings.desktopTone = v }
+            description: Settings.desktopTone === "auto" ? "Texto claro ou escuro conforme o wallpaper embaixo"
+                : Settings.desktopTone === "neutral" ? "Só o texto do tema, sem cor de destaque" : "O tom suave da cor principal do tema"
+            options: [["primary", "Tema", "palette"], ["neutral", "Neutra", "circleOutline"], ["auto", "Automática", "auto"]]
+            value: Settings.desktopTone
+            onPicked: v => Settings.desktopTone = v
         }
-        SetRow { visible: Settings.desktopTone === "custom"; sub: true; label: "Minha cor"
-            below: ColorField { width: parent ? parent.width : 300; label: ""; value: Settings.desktopToneColor; onPicked: c => Settings.desktopToneColor = c.toString() } }
         SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Tamanho da grade, sombra e desfoque dos widgets"
-            SetChoice { sub: true; label: "Tamanho da grade"; description: "Padrão ou compacta: muda o tamanho de cada quadradinho dos widgets"; options: [["default", "Padrão", "view_grid"], ["compact", "Compacta", "grid"]]; value: Settings.desktopGridSize; onPicked: v => Settings.desktopGridSize = v }
+            icon: "tune"; label: "Avançado"; description: "Sombra e desfoque dos widgets"
             SetRow { sub: true; label: "Sombra nos widgets"; description: "Mantém o texto legível sobre qualquer wallpaper (mais ajustes em Janelas)"; checked: Settings.desktopShadow; onToggled: on => Settings.desktopShadow = on }
             SetRow { sub: true; label: "Desfoque atrás dos widgets"; description: "Desfoca o que está atrás dos cartões e do vidro"; checked: Settings.desktopBlur; onToggled: on => Settings.desktopBlur = on }
         }
@@ -201,13 +199,9 @@ SetPage {
             }
         }
         SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Arrastar, menu de clique direito e encaixe na grade"
-            summary: [Settings.desktopSnap ? "Encaixe" : "", Settings.desktopGrid ? "Grade" : "", Settings.desktopSnapLines ? "Linhas" : ""].filter(s => s).join(" · ") || "Tudo desligado"
+            icon: "tune"; label: "Avançado"; description: "Arrastar sem editar e menu de clique direito"
             SetRow { sub: true; label: "Arrastar sem modo de edição"; description: "Mover os widgets direto, sem abrir a edição (travar as posições desliga)"; checked: Settings.desktopAlwaysDrag; onToggled: on => Settings.desktopAlwaysDrag = on }
             SetRow { sub: true; label: "Menu de clique direito"; description: "Clique direito no fundo abre um menu com widgets e atalhos"; checked: Settings.desktopMenu; onToggled: on => Settings.desktopMenu = on }
-            SetRow { sub: true; label: "Encaixar na grade ao arrastar"; description: "Os widgets grudam numa grade de 24 px e em guias no centro da tela"; checked: Settings.desktopSnap; onToggled: on => Settings.desktopSnap = on }
-            SetRow { sub: true; label: "Mostrar a grade ao arrastar"; description: "Pontos só enquanto um widget é movido"; checked: Settings.desktopGrid; onToggled: on => Settings.desktopGrid = on }
-            SetRow { sub: true; label: "Mostrar linhas de alinhamento"; description: "Ao soltar, as bordas alinhadas piscam por 2 s"; checked: Settings.desktopSnapLines; onToggled: on => Settings.desktopSnapLines = on }
         }
     }
 

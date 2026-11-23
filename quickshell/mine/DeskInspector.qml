@@ -13,12 +13,13 @@ Item {
     readonly property var info: wtype !== "" ? DeskState.info(wtype) : null
     readonly property Item target: { if (!view) return null; for (let i = 0; i < view.count; i++) { const it = view.itemAt(i); if (it && it.wid === DeskState.selected) return it } return null }
     readonly property bool rightHalf: !target || target.x + target.width / 2 < winW / 2
-    readonly property var allOpts: wtype !== "" ? DeskState.optionsOf(wtype).filter(d => d.key !== "card") : []
+    readonly property var allOpts: wtype !== "" ? DeskState.optionsOf(wtype) : []
     readonly property var layoutLook: allOpts.filter(d => DeskState.tabOf(d) === "layout" && d.key === "look")
     readonly property var layoutRest: allOpts.filter(d => DeskState.tabOf(d) === "layout" && d.key !== "look")
     readonly property var lookOpts: allOpts.filter(d => DeskState.tabOf(d) === "look")
     readonly property var contentOpts: allOpts.filter(d => DeskState.tabOf(d) === "content")
-    readonly property var tabList: [["layout", "Layout", "view_grid"], ["look", "Aparência", "palette"]].concat(contentOpts.length ? [["content", "Conteúdo", "listChecks"]] : [])
+    // so as abas com alguma opcao (com o corte das opcoes de cartao, varios widgets nao tem mais nada em Aparencia)
+    readonly property var tabList: [["layout", "Layout", "view_grid"]].concat(lookOpts.length ? [["look", "Aparência", "palette"]] : [], contentOpts.length ? [["content", "Conteúdo", "listChecks"]] : [])
     readonly property string curTab: tabList.some(t => t[0] === DeskState.inspTab) ? DeskState.inspTab : "layout"
     readonly property bool hasLook: wtype !== "" && DeskState.defs[wtype] && DeskState.defs[wtype].look !== undefined
     property bool moreOpen: false
@@ -140,12 +141,6 @@ Item {
         id: lookC
         Column {
             spacing: 10
-            Head { icon: "cards"; text: "Fundo do cartão" }
-            CardStylePicker {
-                width: parent.width
-                value: insp.w ? DeskState.opt(insp.w, "card") : "auto"
-                onPicked: v => { if (insp.w) DeskState.setOpt(insp.w.id, "card", v) }
-            }
             InspForm { schema: insp.lookOpts }
         }
     }

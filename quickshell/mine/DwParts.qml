@@ -1,5 +1,5 @@
 // Pecas sem estado para compor os widgets da area de trabalho (uso: DwParts.Panel { ... }). Nenhuma tem Timer nem animacao
-// propria: Panel (caixa interna por papel de cor), Chip, Badge (forma + icone), Stat, RoundBtn, Pill e Scrim.
+// propria: Panel (caixa interna por papel de cor), Chip, Badge (icone de destaque), Stat, RoundBtn, Pill e Scrim.
 import QtQuick
 import "dwparts.js" as U
 
@@ -35,16 +35,19 @@ Item {
         }
     }
 
-    // icone dentro de uma forma (cookie de 12 pontas por padrao, o selo do end4)
-    component Badge: ShapeIcon {
+    // icone do widget: so o simbolo na cor de destaque. O selo com forma M3 (cookie do end4) saiu: num widget pequeno
+    // virava o elemento mais pesado do cartao (Apple HIG: um simbolo simples, sem moldura). shape/fg ficam por compatibilidade.
+    component Badge: Item {
         property color bg: Theme.accent
         property color fg: U.inkOn(bg)
-        shape: "cookie12"
-        size: 34
-        padding: size * 0.18
-        animated: false
-        color: bg
-        iconColor: fg
+        property color color: bg
+        property string shape: ""
+        property string icon: ""
+        property real size: 34
+        property real padding: 0
+        property bool animated: false
+        width: size; height: size
+        UiIcon { anchors.centerIn: parent; name: parent.icon; size: Math.round(parent.size * 0.72); color: parent.color }
     }
 
     // numero em cima de um rotulo

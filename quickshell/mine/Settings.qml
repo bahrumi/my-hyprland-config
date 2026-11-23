@@ -100,19 +100,14 @@ Singleton {
     property alias desktopOn: adapter.desktopOn             // mostra os widgets da area de trabalho
     property alias desktopWidgets: adapter.desktopWidgets   // [{ id, type, fx, fy, cols, rows, opts }]
     property alias desktopCard: adapter.desktopCard         // opacidade do fundo dos cartoes (0..100)
-    property alias desktopCardStyle: adapter.desktopCardStyle // fundo padrao: card | glass | frost | none
+    property alias desktopCardStyle: adapter.desktopCardStyle // fundo dos widgets: frost | none
     property alias desktopShadow: adapter.desktopShadow     // sombra nos widgets sem fundo
-    property alias desktopTone: adapter.desktopTone         // tom padrao dos widgets: auto | primary | secondary | tertiary | neutral | custom
-    property alias desktopToneColor: adapter.desktopToneColor
-    property alias desktopSnap: adapter.desktopSnap         // encaixar na grade ao arrastar
+    property alias desktopTone: adapter.desktopTone         // cor dos widgets: primary (tema) | neutral | auto (pelo wallpaper)
     property alias desktopMenu: adapter.desktopMenu         // menu de clique direito na area de trabalho
     property alias desktopScreens: adapter.desktopScreens   // telas (nomes) onde os widgets aparecem; vazio = a principal
     property alias desktopMenuHidden: adapter.desktopMenuHidden // tipos que nao aparecem em "Adicionar widget" do menu
     property alias desktopLocked: adapter.desktopLocked     // trava a posicao dos widgets (salvo)
     property alias desktopAlwaysDrag: adapter.desktopAlwaysDrag // arrastar widgets sem entrar no modo de edicao
-    property alias desktopSnapLines: adapter.desktopSnapLines   // linhas de alinhamento que piscam ao soltar
-    property alias desktopGridSize: adapter.desktopGridSize   // tamanho da grade: default | compact
-    property alias desktopGrid: adapter.desktopGrid         // grade de pontos enquanto arrasta
     property alias desktopBlur: adapter.desktopBlur         // desfoque do Hyprland atras dos cartoes
     property alias sysCursor: adapter.sysCursor             // tema do cursor escolhido no shell ("" = o shell nao mexe)
     // sombras: janelas (cor do Hyprland: "" = a da sua config, dark, theme = uma cor do tema, custom) e widgets
@@ -544,7 +539,7 @@ Singleton {
     readonly property bool islandOsd: { bars; return islandHas("osd") }
     function toggleTrayHidden(id: string): void { const l = list(trayHidden).slice(), i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id); trayHidden = l }
     function list(v: var): var { if (!v || typeof v === "string") return []; try { return Array.from(v) } catch (e) { return [] } }
-    readonly property int schemaNow: 2
+    readonly property int schemaNow: 3
     function migrate(): void {
         migrateAnims()
         let v = adapter.schema
@@ -558,7 +553,38 @@ Singleton {
                 return Object.assign({}, p, { data: d })
             })
         }
+        if (v < 3) {
+            // widgets mais simples (2026-11-23): uma composicao por widget, fundo e cor so globais, sem "Composicao" nem
+            // fontes do relogio. Limpa o layout salvo e o dos presets (os visuais salvos tambem guardam widgets)
+            adapter.desktopWidgets = cleanWidgets(adapter.desktopWidgets)
+            adapter.desktopCardStyle = cleanCard(adapter.desktopCardStyle)
+            adapter.desktopTone = cleanTone(adapter.desktopTone)
+            adapter.presets = (adapter.presets || []).map(p => Object.assign({}, p, { data: cleanDesk(p.data || {}) }))
+        }
         adapter.schema = schemaNow
+    }
+    // limpeza das opcoes cortadas dos widgets (tambem usada ao aplicar visuais salvos antigos, Looks.applyData)
+    readonly property var deskDropped: ["card", "tone", "fg", "fgColor", "cardRole", "cardAlpha", "scrim", "radius", "innerRole", "innerAlpha", "innerRadius", "badgeShape", "accentRole"]
+    readonly property var deskDroppedByType: ({ clock: ["look", "font", "weight", "scale", "fwidth", "fround"], weather: ["look"], world: ["look"],
+        calendar: ["look", "navStyle", "todayShape"], media: ["look", "controlsStyle", "progressStyle", "coverTint", "artShape", "spin", "blurBg"],
+        visualizer: ["look"], system: ["look", "tileRoles", "badge"] })
+    function cleanWidgets(list: var): var {
+        return (list || []).map(w => {
+            const o = Object.assign({}, w.opts || {})
+            for (const k of deskDropped.concat(deskDroppedByType[w.type] ?? [])) delete o[k]
+            return Object.assign({}, w, { opts: o })
+        })
+    }
+    function cleanCard(c: string): string { return c === "none" ? "none" : "frost" }
+    function cleanTone(t: string): string { return t === "neutral" || t === "auto" ? t : "primary" }
+    // dados de um visual salvo / preset: widgets limpos, fundo e cor nos valores que ainda existem, sem as chaves que sairam
+    function cleanDesk(d: var): var {
+        const out = Object.assign({}, d)
+        for (const k of ["desktopToneColor", "desktopSnap", "desktopSnapLines", "desktopGridSize", "desktopGrid"]) delete out[k]
+        if (out.desktopWidgets !== undefined) out.desktopWidgets = cleanWidgets(out.desktopWidgets)
+        if (out.desktopCardStyle !== undefined) out.desktopCardStyle = cleanCard(out.desktopCardStyle)
+        if (out.desktopTone !== undefined) out.desktopTone = cleanTone(out.desktopTone)
+        return out
     }
 
     // uma vez: leva a animacao global antiga (curva/duracao unicas) para uma animacao nomeada
@@ -885,20 +911,15 @@ Singleton {
             property bool desktopOn: true
             property var desktopWidgets: []
             property int desktopCard: 72
-            property string desktopCardStyle: "card"
+            property string desktopCardStyle: "frost"
             property bool desktopShadow: true
-            property string desktopTone: "auto"
-            property string desktopToneColor: "#ffffff"
-            property bool desktopSnap: true
+            property string desktopTone: "primary"
             property bool desktopMenu: true
             property var desktopScreens: []
             property var desktopMenuHidden: []
             property bool desktopBlur: true
             property bool desktopLocked: false
             property bool desktopAlwaysDrag: true
-            property bool desktopSnapLines: true
-            property string desktopGridSize: "default"
-            property bool desktopGrid: true
             property string sysCursor: ""
             property string winShadowMode: ""
             property string winShadowRole: "primary"

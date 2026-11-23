@@ -539,11 +539,13 @@ Item {
         }
     }
 
-    // ---- editor de recorte (so existe aberto) ----
+    // ---- editor de recorte (so existe aberto): por cima da janela de configuracoes inteira, fora da pagina que rola ----
+    function hostItem() { let p = root; while (p.parent && p.objectName !== "settingsBody") p = p.parent; return p }
     Loader {
         active: root.cropOpen
-        z: 80
-        x: 0; y: 0; width: root.width; height: root.height
+        parent: active ? root.hostItem() : root
+        z: 1000
+        anchors.fill: parent
         sourceComponent: TermCrop { src: root.cropSrc; onClosed: root.cropOpen = false }
     }
 }

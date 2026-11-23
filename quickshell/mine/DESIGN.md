@@ -91,6 +91,12 @@ de navegador, Core Web Vitals, iOS/Android) ficaram de fora de proposito.
   Evento que importa ganha marca e rotulo curto.
 - Pessoas/objetos: avatar/inicial com fallback; capa do album, icone do app; nomes curtos e iguais em
   toda largura.
+- Widgets da area de trabalho (2026-11-23, ver LEARNINGS "Widgets do desktop"): grade fixa de celulas
+  ~128 px com vao de 16, margem de 24 e raio de 22; padding de 14; nunca sobrepoem (soltar em cima vai para
+  a celula livre mais perto). Uma composicao por widget, fundo (fosco ou sem fundo) e cor (tema, neutra,
+  automatica) so globais. No maximo 3 niveis de texto (rotulo 11-12, linha 13-14, valor 28-60) e um ponto
+  de cor (o destaque); icone simples, sem selo com forma. Varias medidas lado a lado = cartao dividido em
+  celulas da grade (DeskView "cells"), nao caixas coloridas dentro do cartao.
 
 ## 5. Estados e robustez (harden + break-ui)
 - Todo controle: normal, hover, pressionado, foco visivel, desabilitado, carregando, erro.
