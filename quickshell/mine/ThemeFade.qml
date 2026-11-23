@@ -17,7 +17,21 @@ Singleton {
     property var held: []
     property int waiting: 0
 
+    // so fotografa com a moldura parada: com um painel ainda fechando (o seletor encolhendo depois de escolher o wallpaper),
+    // a foto congelava o meio do movimento e a fusao trocava o encolher por um esmaecer. Espera parar (ate 2,5 s; depois
+    // troca direto) e, se algo comecar a se mexer no meio da fusao, termina na hora
+    property bool frameMoving: false   // shell.qml: o vidro elastico da moldura ainda balancando
+    readonly property bool still: !frameMoving && !BarState.pickerGlide.running && !BarState.launcherGlide.running && !BarState.homeGlide.running
+        && !BarState.leftGlide.running && !BarState.notifGlide.running && !BarState.osdGlide.running
+    property var later: null
+    onStillChanged: {
+        if (still && later) { const f = later; later = null; stillT.stop(); run(f) }
+        else if (!still) layers.forEach(l => { if (l.busy) l.finish() })
+    }
+    Timer { id: stillT; interval: 2500; onTriggered: { const f = root.later; root.later = null; if (f) f() } }
+
     function run(fn) {
+        if (!still) { later = fn; stillT.restart(); return }
         if (pend) { pend = fn; return }
         const ls = layers.filter(l => l.canFade && !l.busy)
         if (!ls.length) { fn(); return }

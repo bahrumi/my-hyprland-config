@@ -13,7 +13,12 @@ const FRONT = "M5 21a4 4 0 0 1 4-4h30a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4H9a4 4 0 0 1
 const SHEET = "M13 4h14.6a3 3 0 0 1 2.1.9l8.4 8.4a3 3 0 0 1 .9 2.1V40a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z"
 const FOLD = "M28 4.4V12a3 3 0 0 0 3 3h7.6z"
 
-function wrap(body, vb) { return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + (vb || "0 0 48 48") + '">' + body + "</svg>" }
+// px = tamanho em pixels de tela: o Qt ignora o sourceSize de SVG vindo de data: URL e rasteriza no tamanho do proprio SVG
+// (sem width/height = o viewBox, 48), ampliando depois: a 96 px a borda virava uma rampa de 2 px (borrado)
+function wrap(body, vb, px) {
+    const sz = px > 0 ? ' width="' + px + '" height="' + px + '"' : ""
+    return '<svg xmlns="http://www.w3.org/2000/svg"' + sz + ' viewBox="' + (vb || "0 0 48 48") + '">' + body + "</svg>"
+}
 
 // corpo da pasta (sem o <svg>), na cor f
 function folderBody(style, f, light, small) {
@@ -36,16 +41,16 @@ function folderBody(style, f, light, small) {
         + '<rect x="6" y="14.8" width="36" height="2.4" fill="url(#s)"/>'
         + '<path d="' + FRONT + '" fill="url(#f)"/>'
 }
-function folder(style, f, light, small) { return wrap(folderBody(style, f, light, small)) }
+function folder(style, f, light, small, px) { return wrap(folderBody(style, f, light, small), "", px) }
 
 // folha: page/fold = superficie, line = cor do traco (estilo contorno)
-function sheet(style, page, fold, line, small) {
+function sheet(style, page, fold, line, small, px) {
     if (style === "line") {
         const sw = small ? 3.4 : 2.2
         return wrap('<path d="' + SHEET + '" fill="' + line + '" fill-opacity="0.06" stroke="' + line + '" stroke-width="' + sw + '" stroke-linejoin="round"/>'
-            + '<path d="M28 4.6V12a3 3 0 0 0 3 3h7.4" fill="none" stroke="' + line + '" stroke-width="' + sw + '" stroke-linejoin="round"/>')
+            + '<path d="M28 4.6V12a3 3 0 0 0 3 3h7.4" fill="none" stroke="' + line + '" stroke-width="' + sw + '" stroke-linejoin="round"/>', "", px)
     }
-    return wrap('<path d="' + SHEET + '" fill="' + page + '"/><path d="' + FOLD + '" fill="' + fold + '"/>')
+    return wrap('<path d="' + SHEET + '" fill="' + page + '"/><path d="' + FOLD + '" fill="' + fold + '"/>', "", px)
 }
 
 // icone do app (dock e launcher): a pasta do estilo, recortada para ocupar o quadro; no contorno, traco mais grosso e

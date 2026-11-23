@@ -40,9 +40,10 @@ Singleton {
     readonly property bool own: style !== "system"
     readonly property color lineC: Theme.light ? mix(Theme.text, Theme.bg, 0.35) : mix(Theme.text, Theme.bg, 0.3)
     function url(s: string): string { return "data:image/svg+xml;utf8," + encodeURIComponent(s) }
-    function folderUrl(f: color, small: bool): string { return url(Shapes.folder(style, hex(f), Theme.light, small)) }
-    readonly property string folder: folderUrl(front, false)
-    function sheetOf(small: bool): string { return url(Shapes.sheet(style, hex(sheetC), hex(foldC), hex(lineC), small)) }
+    // px: tamanho em pixels de tela (vai dentro do SVG; o sourceSize nao vale para data: URL)
+    function folderUrl(f: color, small: bool, px: int): string { return url(Shapes.folder(style, hex(f), Theme.light, small, px)) }
+    readonly property string folder: folderUrl(front, false, 0)
+    function sheetOf(small: bool, px: int): string { return url(Shapes.sheet(style, hex(sheetC), hex(foldC), hex(lineC), small, px)) }
     // ---------- cor de pasta (menu de contexto): guarda o nome ("green") ou o matiz ("h:210"), nunca o hex ----------
     // as cores prontas giram ate 15 graus na direcao do destaque (Blend.harmonize do Material) e pegam saturacao e claridade
     // do tema: continuam distinguiveis, mas combinam com ele e mudam junto
@@ -64,7 +65,7 @@ Singleton {
         const s = Math.max(0.45, Math.min(0.8, Theme.accent.hslSaturation)), l = Math.max(0.38, Math.min(0.8, Theme.accent.hslLightness))
         return Qt.hsla(h / 360, s, l, 1)
     }
-    function folderOf(key: string, small: bool): string { return folderUrl(!key || hueOf(key) < 0 ? front : tintOf(key), small) }
+    function folderOf(key: string, small: bool, px: int): string { return folderUrl(!key || hueOf(key) < 0 ? front : tintOf(key), small, px) }
     function inkOf(key: string): color {
         if (style === "line") return !key || hueOf(key) < 0 ? front : tintOf(key)   // contorno: emblema na cor do traco
         if (!key || hueOf(key) < 0) return ink

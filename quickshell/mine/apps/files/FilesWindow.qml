@@ -699,7 +699,7 @@ FloatingWindow {
         }
         cardWidth: 400
         onDismissed: close()
-        FileIcon { anchors.horizontalCenter: parent.horizontalCenter; size: 88; dir: true; name: ""; path: ""; tint: "h:" + Math.round(huePick.hue) }
+        FileIcon { x: Math.round((parent.width - width) / 2); size: 88; dir: true; name: ""; path: ""; tint: "h:" + Math.round(huePick.hue) }
         Item {
             width: parent.width
             height: 30

@@ -31,14 +31,14 @@ Item {
         id: card
         width: Math.min(md.cardWidth, md.width - 24)
         height: col.height + 40
-        x: md.at.x < 0 ? (md.width - width) / 2 : Math.max(8, Math.min(md.at.x - width / 2, md.width - width - 8))
-        y: md.at.y < 0 ? (md.height - height) / 2.3 : (md.at.y + height + 8 > md.height ? Math.max(8, md.at.y - height - 40) : md.at.y)
+        x: Math.round(md.at.x < 0 ? (md.width - width) / 2 : Math.max(8, Math.min(md.at.x - width / 2, md.width - width - 8)))   // inteiro: icones nitidos
+        y: Math.round(md.at.y < 0 ? (md.height - height) / 2.3 : (md.at.y + height + 8 > md.height ? Math.max(8, md.at.y - height - 40) : md.at.y))
         radius: Theme.radius + 4
         color: Theme.card
         border.width: 1
         border.color: Theme.line
         opacity: md.prog
-        scale: 0.97 + 0.03 * md.prog
+        scale: md.prog >= 1 ? 1 : 0.97 + 0.03 * md.prog
         Keys.onEscapePressed: md.dismissed()
         MouseArea { anchors.fill: parent }
         Column {

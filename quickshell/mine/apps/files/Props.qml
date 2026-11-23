@@ -82,7 +82,8 @@ Item {
                     }
                 }
                 FileIcon {
-                    anchors.centerIn: parent
+                    x: Math.round((parent.width - width) / 2)
+                    y: Math.round((parent.height - height) / 2)
                     visible: !big.visible && !snip.visible
                     size: 96
                     name: pp.one ? pp.one.name : "itens"

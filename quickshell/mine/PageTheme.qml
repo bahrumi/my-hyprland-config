@@ -642,14 +642,14 @@ SetPage {
                         spacing: 10
                         Image {
                             width: 52; height: 52; sourceSize: Qt.size(52, 52)
-                            source: th.st === "system" ? Icons.path("folder") : th.url(Shapes.folder(th.st, th.col(Theme.accent), th.light, false))
+                            source: th.st === "system" ? Icons.path("folder") : th.url(Shapes.folder(th.st, th.col(Theme.accent), th.light, false, 52))
                         }
                         Item {
                             width: 52; height: 52
                             Image {
                                 anchors.fill: parent; sourceSize: Qt.size(52, 52)
                                 source: th.st === "system" ? Icons.path("text-x-python", "text-x-generic")
-                                    : th.url(Shapes.sheet(th.st, th.mixc(Theme.text, 0.15), th.mixc(Theme.text, 0.32), th.col(Theme.muted), false))
+                                    : th.url(Shapes.sheet(th.st, th.mixc(Theme.text, 0.15), th.mixc(Theme.text, 0.32), th.col(Theme.muted), false, 52))
                             }
                             Text {
                                 visible: th.st !== "system"

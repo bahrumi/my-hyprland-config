@@ -45,13 +45,14 @@ Item {
         id: card
         width: Math.min(pv.width - 64, 1100)
         height: Math.min(pv.height - 64, 820)
-        anchors.centerIn: parent
+        x: Math.round((pv.width - width) / 2)    // inteiro: o icone grande la dentro fica no pixel exato
+        y: Math.round((pv.height - height) / 2)
         radius: Theme.radius + 6
         color: Theme.card
         border.width: 1
         border.color: Theme.line
         opacity: pv.prog
-        scale: 0.94 + 0.06 * pv.prog
+        scale: pv.prog >= 1 ? 1 : 0.94 + 0.06 * pv.prog
         clip: true
         Keys.onPressed: e => {
             if (e.key === Qt.Key_Space || e.key === Qt.Key_Escape) pv.close()
@@ -136,10 +137,11 @@ Item {
                 }
             }
             Column {
-                anchors.centerIn: parent
+                x: Math.round((parent.width - width) / 2)
+                y: Math.round((parent.height - height) / 2)
                 spacing: 12
                 visible: pv.kind === "dir" || (!img.visible && pv.kind !== "video" && pv.kind !== "audio" && (pv.binary || (!pv.textual)))
-                FileIcon { anchors.horizontalCenter: parent.horizontalCenter; size: 128; name: pv.row ? pv.row.name : ""; path: pv.row ? pv.row.path : ""; dir: pv.row ? pv.row.dir : false }
+                FileIcon { x: Math.round((parent.width - width) / 2); size: 128; name: pv.row ? pv.row.name : ""; path: pv.row ? pv.row.path : ""; dir: pv.row ? pv.row.dir : false }
                 Txt {
                     anchors.horizontalCenter: parent.horizontalCenter
                     color: Theme.muted

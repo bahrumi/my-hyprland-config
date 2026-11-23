@@ -268,6 +268,7 @@ FocusScope {
         id: gridC
         GridView {
             id: gv
+            pixelAligned: true   // rolagem em pixel inteiro: icones sem meio pixel (borrados)
             readonly property int pad: 10
             readonly property int cols: Math.max(1, Math.floor((width - pad * 2) / (Prefs.icon + 46)))
             leftMargin: pad; rightMargin: pad; topMargin: 6; bottomMargin: 10
@@ -288,6 +289,7 @@ FocusScope {
         id: listC
         ListView {
             id: lv
+            pixelAligned: true   // rolagem em pixel inteiro: icones sem meio pixel (borrados)
             readonly property int cols: 1
             topMargin: 4; bottomMargin: 10
             model: br.model

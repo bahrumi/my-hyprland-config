@@ -266,6 +266,7 @@ ShellRoot {
         Binding { target: FrameClock; property: "win"; value: panelLayer.Window.window }
         // troca de tema sem tranco (ThemeFade): a moldura e os paineis acoplados se fundem nas cores novas
         FadeLayer { target: frame.contentItem }
+        Binding { target: ThemeFade; property: "frameMoving"; value: frameSdf.moving }
     }
 
     readonly property var geo: frame.geo

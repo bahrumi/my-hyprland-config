@@ -1,6 +1,8 @@
 // Icone de arquivo ou pasta (Art.qml): forma tingida pelo tema + emblema; a miniatura, quando existe, toma o lugar do desenho.
 // Pequeno (< 28 px, listas): arquivo com emblema vira so o glifo (como Zed/VS Code a 16 px); pasta fica sem emblema.
 // Estilo "do sistema" (Art.own falso): o icone do tema instalado, sem emblema.
+// Nitidez: o desenho sai rasterizado no tamanho exato (px vai dentro do SVG: o Qt ignora o sourceSize de data: URL e
+// ampliava o desenho de 48 px) e quem posiciona o icone usa pixel inteiro (x/y arredondados, pixelAligned nas listas).
 import QtQuick
 
 Item {
@@ -12,6 +14,7 @@ Item {
     property string thumb: ""
     property string tint: ""          // cor da pasta (Art.colorNames ou "h:<matiz>"); vazio = a do tema
     readonly property bool small: size < 28
+    readonly property int px: Math.round(size * (Screen.devicePixelRatio || 1))   // rasteriza no tamanho de tela exato
     readonly property var em: dir ? ({ g: 0, c: Theme.muted, label: "" }) : Art.fileEmblem(name)
     readonly property int glyph: dir ? Art.folderEmblem(name, path) : em.g
     readonly property bool drawn: !th.visible
@@ -32,9 +35,8 @@ Item {
         anchors.fill: parent
         visible: fi.drawn && !(Art.own && fi.small && !fi.dir && fi.glyph > 0)
         source: !Art.own ? (fi.dir ? Art.sysFolder(fi.name, fi.path, fi.tint) : Art.sysFile(fi.name))
-            : fi.dir ? Art.folderOf(fi.tint, fi.small) : Art.sheetOf(fi.small)
-        sourceSize: Qt.size(fi.size, fi.size)
-        smooth: false   // rasterizado 1:1: em posicao fracionaria (centro de celula impar, rolagem) o filtro borrava as bordas
+            : fi.dir ? Art.folderOf(fi.tint, fi.small, fi.px) : Art.sheetOf(fi.small, fi.px)
+        sourceSize: Qt.size(fi.px, fi.px)
     }
     Text {
         visible: Art.own && fi.drawn && fi.glyph > 0 && !(fi.small && fi.dir)
