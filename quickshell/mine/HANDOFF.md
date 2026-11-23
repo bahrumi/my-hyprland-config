@@ -92,6 +92,19 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 
 ## Registro (mais recente primeiro)
 
+### 2026-11-23, Claude Code (Opus) — pasta redesenhada (estilo "Camadas") e ícone do app
+
+- **Pedido do usuário:** "melhora o design desse atual".
+- **Desenho novo, num lugar só:** `Art.folderSvg(cor)` desenha a pasta do app e das cores de pasta. O `AppThemes.filesIcon` repete o mesmo SVG para a dock.
+  - a camada de trás usa o mesmo matiz, só mais escura; antes era misturada com o fundo e ficava marrom e apagada;
+  - uma folha de papel aparece entre as camadas;
+  - a frente faz uma sombra leve sobre o papel e tem um fio de luz na borda de cima;
+  - a frente desceu 1 px;
+  - o ícone do app perdeu o "puxador", que fazia a pasta parecer uma gaveta.
+- **Correção anterior:** `mix(f, "#ffffff")` dava NaN e o topo saía preto. Já está no `550f365`.
+- **Verificação:** renderizei o ícone da dock (128, 48, 32 e 18 px) em fundo claro e escuro com `rsvg-convert`.
+- **Para a sessão do Arquivos:** os estilos extras pedidos (Plano, Contorno, Do sistema) estão na fila de mensagens dela. O "Camadas" é este desenho.
+
 ### 2026-11-23, Claude Code (Opus) — Arquivos: ícones, cor de pasta, terminal, prévia, modos, commit `550f365`
 - **O que mudou:** os quatro pedidos do usuário mais o ícone da dock (ver "Estado atual > Arquivos"). Terminal padrão do shell (`Terminal.term`, exportado no `theme-now.json`) aberto na pasta por `execDetached({command, workingDirectory})`: barra, menus, F4 e Ctrl+Alt+T. Prévia com realce de sintaxe feito no ajudante (sem pygments; cores de editor harmonizadas com o tema). Lista compacta (28 px). Modo e ordem lembrados por pasta (`Prefs.folders`, até 400; pasta nova usa a última escolha).
 - **Decisões:** glifos de marca da Nerd Font local em vez do Simple Icons (pediria download; registrado em `FONTES.md` como alternativa). Cores de pasta harmonizadas com o destaque (Blend.harmonize: até 15°) e com saturação/claridade do tema, para combinar e mudar junto. O destaque do Material escuro é pastel: o realce de código usa saturação própria (0,62) para não sair quase branco.

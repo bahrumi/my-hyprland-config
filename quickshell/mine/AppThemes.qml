@@ -189,12 +189,15 @@ Singleton {
     readonly property string filesIcon: {
         const h = c => "" + Qt.rgba(c.r, c.g, c.b, 1)
         const mix = (a, b, t) => Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1)
-        const f = Theme.accent, top = mix(f, Qt.rgba(1, 1, 1, 1), 0.18), bk = mix(f, Theme.bg, 0.42)   // branco como cor: com o texto "#ffffff" a mistura dava NaN (topo preto)
-        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 42 42"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">'
-            + '<stop offset="0" stop-color="' + h(top) + '"/><stop offset="1" stop-color="' + h(f) + '"/></linearGradient></defs>'
-            + '<path d="M5 13a4 4 0 0 1 4-4h9.2a3 3 0 0 1 2.1.9l2.4 2.4a3 3 0 0 0 2.1.9H39a4 4 0 0 1 4 4v19a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z" fill="' + h(bk) + '"/>'
-            + '<path d="M5 20a4 4 0 0 1 4-4h30a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z" fill="url(#g)"/>'
-            + '<rect x="18.5" y="25" width="11" height="3.2" rx="1.6" fill="' + h(Theme.accentText) + '" fill-opacity="0.5"/></svg>'
+        // mesmo desenho do Art.folderSvg do app (camadas no mesmo matiz, papel entre elas, sombra e fio de luz)
+        const k = Qt.rgba(0, 0, 0, 1), w = Qt.rgba(1, 1, 1, 1), f = Theme.light ? mix(Theme.accent, w, 0.1) : Theme.accent
+        const paper = Theme.light ? mix(w, f, 0.05) : mix(Qt.rgba(0.94, 0.94, 0.96, 1), f, 0.08)
+        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 4 42 42"><defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + h(mix(f, k, 0.18)) + '"/><stop offset="1" stop-color="' + h(mix(f, k, 0.3)) + '"/></linearGradient>'
+            + '<linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + h(mix(f, w, 0.4)) + '"/><stop offset="0.06" stop-color="' + h(mix(f, w, 0.12)) + '"/><stop offset="1" stop-color="' + h(mix(f, k, 0.06)) + '"/></linearGradient>'
+            + '<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.2"/></linearGradient></defs>'
+            + '<path d="M5 13a4 4 0 0 1 4-4h9.2a3 3 0 0 1 2.1.9l2.4 2.4a3 3 0 0 0 2.1.9H39a4 4 0 0 1 4 4v19a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z" fill="url(#b)"/>'
+            + '<rect x="8.5" y="13.8" width="31" height="10" rx="1.8" fill="' + h(paper) + '"/><rect x="6" y="14.8" width="36" height="2.4" fill="url(#s)"/>'
+            + '<path d="M5 21a4 4 0 0 1 4-4h30a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z" fill="url(#f)"/></svg>'
     }
     readonly property string filesIconFile: home + "/.cache/quickshell-mine/icons/mine-files-" + Qt.md5(filesIcon).substring(0, 10) + ".svg"
     onFilesIconChanged: filesIconT.restart()

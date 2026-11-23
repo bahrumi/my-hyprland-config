@@ -33,9 +33,22 @@ Singleton {
 
     // ---------- formas (grade de 48, cantos de 4 como o resto do shell) ----------
     readonly property string folderShape: 'M5 13a4 4 0 0 1 4-4h9.2a3 3 0 0 1 2.1.9l2.4 2.4a3 3 0 0 0 2.1.9H39a4 4 0 0 1 4 4v19a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z'
-    readonly property string frontShape: 'M5 20a4 4 0 0 1 4-4h30a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z'
-    readonly property string folder: svg('<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + hex(frontTop) + '"/><stop offset="1" stop-color="' + hex(front) + '"/></linearGradient></defs>'
-        + '<path d="' + folderShape + '" fill="' + hex(back) + '"/><path d="' + frontShape + '" fill="url(#g)"/>')
+    readonly property string frontShape: 'M5 21a4 4 0 0 1 4-4h30a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z'
+    // pasta: as duas camadas no mesmo matiz (a de tras so mais escura; misturada com o fundo escuro ela ficava marrom e
+    // apagada), uma folha de papel aparecendo entre elas, a sombra da frente sobre o papel e um fio de luz na borda de cima
+    // (a mesma luz de cima do vidro do shell). O AppThemes.filesIcon (icone do app) usa o mesmo desenho
+    function folderSvg(f: color): string {
+        const k = Qt.rgba(0, 0, 0, 1), w = Qt.rgba(1, 1, 1, 1)
+        const paper = Theme.light ? mix(w, f, 0.05) : mix(Qt.rgba(0.94, 0.94, 0.96, 1), f, 0.08)
+        return svg('<defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + hex(mix(f, k, 0.18)) + '"/><stop offset="1" stop-color="' + hex(mix(f, k, 0.3)) + '"/></linearGradient>'
+            + '<linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + hex(mix(f, w, 0.4)) + '"/><stop offset="0.06" stop-color="' + hex(mix(f, w, 0.12)) + '"/><stop offset="1" stop-color="' + hex(mix(f, k, 0.06)) + '"/></linearGradient>'
+            + '<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.2"/></linearGradient></defs>'
+            + '<path d="' + folderShape + '" fill="url(#b)"/>'
+            + '<rect x="8.5" y="13.8" width="31" height="10" rx="1.8" fill="' + hex(paper) + '"/>'
+            + '<rect x="6" y="14.8" width="36" height="2.4" fill="url(#s)"/>'
+            + '<path d="' + frontShape + '" fill="url(#f)"/>')
+    }
+    readonly property string folder: folderSvg(front)
     // ---------- cor de pasta (menu de contexto): guarda o nome ("green") ou o matiz ("h:210"), nunca o hex ----------
     // as cores prontas giram ate 15 graus na direcao do destaque (Blend.harmonize do Material) e pegam saturacao e claridade
     // do tema: continuam distinguiveis, mas combinam com ele e mudam junto
@@ -59,9 +72,7 @@ Singleton {
     }
     function folderOf(key: string): string {
         if (!key || hueOf(key) < 0) return folder
-        const f = tintOf(key), top = mix(f, "#ffffff", Theme.light ? 0.22 : 0.16), bk = mix(f, Theme.bg, Theme.light ? 0.3 : 0.42)
-        return svg('<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + hex(top) + '"/><stop offset="1" stop-color="' + hex(f) + '"/></linearGradient></defs>'
-            + '<path d="' + folderShape + '" fill="' + hex(bk) + '"/><path d="' + frontShape + '" fill="url(#g)"/>')
+        return folderSvg(tintOf(key))
     }
     function inkOf(key: string): color {
         if (!key || hueOf(key) < 0) return ink
