@@ -22,7 +22,7 @@ Scope {
         function next(): void { Wallpaper.step(1) }
         function prev(): void { Wallpaper.step(-1) }
         function random(): void { Wallpaper.random() }
-        function peek(): void { Wallpaper.peek = !Wallpaper.peek }   // traz o wallpaper para a frente (conferir transicoes)
+        function peek(): void { Wallpaper.peek = !Wallpaper.peek }
     }
 
     // mantem a janela ate a animacao de saida terminar
@@ -244,12 +244,57 @@ Scope {
                             y: win.vert ? list.height / 2 + list.runLen / 2 : list.height / 2
                         }
                     }
-                    preferredHighlightBegin: 0.5
-                    preferredHighlightEnd: 0.5
-                    highlightRangeMode: PathView.StrictlyEnforceRange
-                    highlightMoveDuration: 280
+                    // o PathView nao anima: pos (em cartoes, sem dar a volta) segue o alvo numa mola critica no relogio da moldura
+                    // (FrameClock). Com a animacao dele, cada repeticao da tecla (35/s) virava um trecho curto fora do compasso da
+                    // tela (60/s) e o carrossel andava aos trancos. Segurando a seta, anda a velocidade constante e freia no cartao seguinte
+                    highlightRangeMode: PathView.NoHighlightRange
+                    highlightMoveDuration: 0     // com duracao, ele anima o offset por conta propria e briga com a mola
                     interactive: false          // so a roda do mouse / setas movem
-                    function onOpen() { const i = Math.max(0, Wallpaper.entries.findIndex(f => f.path === Wallpaper.current)); currentIndex = i; gv.currentIndex = i; positionViewAtIndex(i, PathView.Center); gv.positionViewAtIndex(i, GridView.Center); win.focusView(); Qt.callLater(win.focusView); syncFocus() }
+                    property real pos: 0
+                    property real vel: 0        // cartoes por segundo
+                    property real tgt: 0
+                    property int cruise: 0      // segurando: -1 ou 1
+                    property double cruiseT: 0
+                    property double lastT: 0
+                    property bool running: false
+                    property bool own: false    // a troca de currentIndex veio da propria mola
+                    readonly property real omega: 22   // um passo assenta em ~260 ms
+                    function wrap(i) { const n = Math.max(1, count); return ((i % n) + n) % n }
+                    function place() { offset = wrap(pathItemCount / 2 - pos) }
+                    function setIndex(i) { own = true; currentIndex = wrap(i); own = false }
+                    function snap() { cruise = 0; holdT.stop(); running = false; vel = 0; pos = tgt = currentIndex; place() }
+                    function go(t) {
+                        cruise = 0; holdT.stop(); tgt = t
+                        if (win.detailMs < 50) { pos = t; vel = 0; place(); return }
+                        if (!running) { running = true; lastT = Date.now() }
+                        FrameClock.kick()
+                    }
+                    // alvo no equivalente mais perto (carrossel circular)
+                    function seek(i) { const n = Math.max(1, count); let d = wrap(i - tgt); if (d > n / 2) d -= n; go(tgt + d) }
+                    function tick() {
+                        const now = FrameClock.now, dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000))
+                        lastT = now
+                        if (cruise) {
+                            // 9 -> 16 cartoes/s em 1,2 s segurando; a velocidade chega aos poucos (sem tranco no inicio)
+                            const speed = cruise * (9 + 7 * Math.min(1, (now - cruiseT) / 1200))
+                            vel += (speed - vel) * (1 - Math.exp(-dt * 12))
+                            pos += vel * dt
+                            tgt = Math.round(pos)
+                            if (wrap(tgt) !== currentIndex) setIndex(tgt)
+                        } else {
+                            // solucao exata da mola critica para o passo dt (estavel com qualquer intervalo)
+                            const w = omega, e = pos - tgt, c = vel + w * e, x = Math.exp(-w * dt)
+                            pos = tgt + (e + c * dt) * x
+                            vel = (c - w * (e + c * dt)) * x
+                            if (Math.abs(pos - tgt) < 0.0005 && Math.abs(vel) < 0.01) { running = false; vel = 0; pos = tgt = wrap(tgt) }
+                        }
+                        place()
+                        if (running) FrameClock.kick()
+                    }
+                    Connections { target: FrameClock; enabled: list.running; function onTick() { list.tick() } }
+                    onPathItemCountChanged: place()
+                    onModelChanged: Qt.callLater(snap)
+                    function onOpen() { const i = Math.max(0, Wallpaper.entries.findIndex(f => f.path === Wallpaper.current)); setIndex(i); snap(); gv.currentIndex = i; gv.positionViewAtIndex(i, GridView.Center); win.focusView(); Qt.callLater(win.focusView); syncFocus() }
                     function syncFocus() { if (!Settings.wpPickerOpen) return; const ci = win.gridMode ? gv.currentIndex : currentIndex; const it = root.src === "local" && ci >= 0 && ci < win.items.length ? Wallpaper.entries[ci] : null; Wallpaper.pickerFocus = it && !it.dir ? it.path : "" }
                     Connections { target: Settings; function onWpLayoutChanged() { const i = win.gridMode ? list.currentIndex : gv.currentIndex; if (win.gridMode) gv.currentIndex = i; else list.currentIndex = i; Qt.callLater(win.focusView); Qt.callLater(list.syncFocus) } }
                     Connections {
@@ -257,7 +302,8 @@ Scope {
                         function onAliveChanged() { if (root.alive) list.onOpen(); else Wallpaper.pickerFocus = "" }
                     }
                     Component.onCompleted: if (root.alive) onOpen()
-                    onCurrentIndexChanged: if (Settings.wpPickerOpen) syncFocus()
+                    // o PathView reposiciona sozinho ao trocar o indice: devolve na hora a posicao da mola (senao pula um quadro)
+                    onCurrentIndexChanged: { if (!own) seek(currentIndex); place(); if (Settings.wpPickerOpen) syncFocus() }
                     Component.onDestruction: Wallpaper.pickerFocus = ""
 
                     Keys.onEscapePressed: Settings.wpPickerOpen = false
@@ -268,15 +314,26 @@ Scope {
                         list.currentIndex = i; gv.currentIndex = i; list.syncFocus()
                     } }
                     Connections { target: root; function onSrcChanged() { list.currentIndex = 0; gv.currentIndex = 0; list.syncFocus() } }
-                    // segurar a tecla: movimento curto por passo (senao cada repeticao reinicia a animacao longa e o carrossel arrasta)
-                    property double lastStep: 0
-                    function step(d, fast) {
-                        const now = Date.now()
-                        const interval = Math.max(16, Math.min(70, now - lastStep))
-                        lastStep = now
-                        highlightMoveDuration = win.detailMs < 50 ? 0 : fast ? interval : 260
-                        if (d > 0) incrementCurrentIndex(); else decrementCurrentIndex()
+                    // toque: um cartao (no maximo 3 a frente do que se ve). Repeticao da tecla: modo continuo ate soltar
+                    function step(d, held) {
+                        if (held && win.detailMs >= 50) {
+                            if (cruise !== d) { cruise = d; cruiseT = Date.now(); if (!running) { running = true; lastT = Date.now() }; FrameClock.kick() }
+                            holdT.restart()
+                            return
+                        }
+                        const t = (cruise ? Math.round(pos) : tgt) + d
+                        if (Math.abs(t - pos) > 3) return
+                        go(t); setIndex(t)
                     }
+                    // freia sem passar do ponto: a mola critica nao volta se o alvo esta a pelo menos vel/omega a frente
+                    function release() {
+                        if (!cruise) return
+                        const d = cruise, ahead = pos + vel / omega
+                        const t = d > 0 ? Math.ceil(ahead - 0.001) : Math.floor(ahead + 0.001)
+                        go(t); setIndex(t)
+                    }
+                    Timer { id: holdT; interval: 140; onTriggered: list.release() }   // repeticao parou sem soltar (perdeu o foco)
+                    Keys.onReleased: e => { if (!e.isAutoRepeat && (e.key === Qt.Key_Left || e.key === Qt.Key_Right || e.key === Qt.Key_Up || e.key === Qt.Key_Down)) list.release() }
                     // Alt+setas: move o wallpaper em foco (ordem manual)
                     function shift(d, e) { if (!(e.modifiers & Qt.AltModifier)) return false; const it = Wallpaper.entries[currentIndex]; if (it && !it.dir && Settings.wpSort === "manual") Wallpaper.moveFile(it.path, d); return true }
                     Keys.onLeftPressed: e => { if (!shift(-1, e)) step(-1, e.isAutoRepeat) }
@@ -287,15 +344,15 @@ Scope {
                     Keys.onEnterPressed: apply()
                     Keys.onSpacePressed: apply()
                     Keys.onPressed: e => {
-                        if (e.key === Qt.Key_Home) { highlightMoveDuration = 260; currentIndex = 0 }
-                        else if (e.key === Qt.Key_End) { highlightMoveDuration = 260; currentIndex = count - 1 }
+                        if (e.key === Qt.Key_Home) currentIndex = 0
+                        else if (e.key === Qt.Key_End) currentIndex = count - 1
                         else if (e.key === Qt.Key_Slash || e.key === Qt.Key_F) { sfield.forceActiveFocus(); sfield.selectAll() }
                         else if (e.key === Qt.Key_Backspace && root.src === "local") Wallpaper.up()
                         else if (e.key === Qt.Key_Delete && root.src === "local") { const it = Wallpaper.entries[currentIndex]; if (it && !it.dir) Wallpaper.delPath = it.path }
                         else if (e.key === Qt.Key_R && count > 1) {   // R: vai para um aleatorio (Enter aplica)
                             let n = currentIndex
                             while (n === currentIndex) n = Math.floor(Math.random() * count)
-                            highlightMoveDuration = 380; currentIndex = n
+                            currentIndex = n
                         } else return
                         e.accepted = true
                     }
@@ -308,10 +365,9 @@ Scope {
                         else { Wallpaper.set(it.path); if (Settings.wpCloseAfter) Settings.wpPickerOpen = false }
                     }
 
-                    Timer { id: wheelT; interval: 160 }   // rolagem seguida = passos rapidos
                     WheelHandler {
                         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                        onWheel: e => { list.step((e.angleDelta.y < 0 || e.angleDelta.x < 0) ? 1 : -1, wheelT.running); wheelT.restart() }
+                        onWheel: e => list.step((e.angleDelta.y < 0 || e.angleDelta.x < 0) ? 1 : -1, false)
                     }
 
                     delegate: Item {
