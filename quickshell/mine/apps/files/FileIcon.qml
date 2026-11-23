@@ -1,5 +1,6 @@
 // Icone de arquivo ou pasta (Art.qml): forma tingida pelo tema + emblema; a miniatura, quando existe, toma o lugar do desenho.
 // Pequeno (< 28 px, listas): arquivo com emblema vira so o glifo (como Zed/VS Code a 16 px); pasta fica sem emblema.
+// Estilo "do sistema" (Art.own falso): o icone do tema instalado, sem emblema.
 import QtQuick
 
 Item {
@@ -29,12 +30,13 @@ Item {
     }
     Image {
         anchors.fill: parent
-        visible: fi.drawn && !(fi.small && !fi.dir && fi.glyph > 0)
-        source: fi.dir ? Art.folderOf(fi.tint) : Art.sheet
+        visible: fi.drawn && !(Art.own && fi.small && !fi.dir && fi.glyph > 0)
+        source: !Art.own ? (fi.dir ? Art.sysFolder(fi.name, fi.path, fi.tint) : Art.sysFile(fi.name))
+            : fi.dir ? Art.folderOf(fi.tint, fi.small) : Art.sheetOf(fi.small)
         sourceSize: Qt.size(fi.size, fi.size)
     }
     Text {
-        visible: fi.drawn && fi.glyph > 0 && !(fi.small && fi.dir)
+        visible: Art.own && fi.drawn && fi.glyph > 0 && !(fi.small && fi.dir)
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.verticalCenter: parent.top
         anchors.verticalCenterOffset: fi.small ? fi.size / 2 : fi.size * (fi.dir ? 0.58 : 0.6)
@@ -44,7 +46,7 @@ Item {
         color: fi.dir ? Art.inkOf(fi.tint) : fi.em.c
     }
     Text {
-        visible: fi.drawn && !fi.dir && fi.glyph === 0 && fi.em.label !== "" && fi.size >= 32
+        visible: Art.own && fi.drawn && !fi.dir && fi.glyph === 0 && fi.em.label !== "" && fi.size >= 32
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.verticalCenter: parent.top
         anchors.verticalCenterOffset: fi.size * 0.63

@@ -222,6 +222,9 @@ Singleton {
     // o terminal padrao do shell (Terminal.term, exportado no theme-now.json), aberto ja na pasta (diretorio de trabalho)
     function terminal(dir: string): void { Quickshell.execDetached({ command: [Theme.v("terminal", "kitty")], workingDirectory: dir }) }
 
+    // estilo dos icones: quem guarda e o shell (settings.json, exportado no theme-now.json); o app so pede pelo IPC
+    function setIconStyle(v: string): void { Quickshell.execDetached(["qs", "-c", "mine", "ipc", "call", "panels", "set", "filesIconStyle", JSON.stringify(v)]) }
+
     // ---------- miniaturas: pedidas 150 ms depois que a rolagem para, so dos itens visiveis (DMS, DESEMPENHO.md) ----------
     property var thumbUrl: ({})    // "caminho|tamanho|mtime" -> url ("" = sem miniatura)
     property var pending: ({})

@@ -378,6 +378,7 @@ Singleton {
     property alias launcherFavs: adapter.launcherFavs           // apps favoritos (ids): primeiro na lista
     property alias launcherHidden: adapter.launcherHidden       // apps escondidos (ids)
     property alias launcherTerminal: adapter.launcherTerminal   // terminal do modo comando (antigo; vale no automatico, ver Terminal.qml)
+    property alias filesIconStyle: adapter.filesIconStyle     // icones do app Arquivos: layers | flat | line | system
     property alias defaultTerminal: adapter.defaultTerminal     // terminal padrao ("" = automatico: o primeiro instalado)
     property alias termLook: adapter.termLook                   // visual do terminal: so o que foi trocado (Terminal.qml)
     property alias termFetch: adapter.termFetch                 // boas-vindas do terminal: so o que foi trocado (TermFetch.qml)
@@ -1159,6 +1160,7 @@ Singleton {
             property var launcherFavs: []
             property var launcherHidden: []
             property string launcherTerminal: "kitty"
+            property string filesIconStyle: "layers"
             property string defaultTerminal: ""
             property var termLook: ({})
             property var termPrompt: ({})

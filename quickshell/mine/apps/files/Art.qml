@@ -7,20 +7,20 @@ pragma Singleton
 
 import Quickshell
 import QtQuick
+import "shapes.js" as Shapes
 
 Singleton {
     id: root
     function hex(c: color): string { return Qt.rgba(c.r, c.g, c.b, 1).toString() }
     function mix(a: color, b: color, t: real): color { return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1) }
-    function svg(s: string): string { return "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">' + s + '</svg>') }
 
     // ---------- cores ----------
     readonly property color front: Theme.light ? mix(Theme.accent, "#ffffff", 0.1) : Theme.accent
     readonly property color frontTop: mix(front, "#ffffff", Theme.light ? 0.22 : 0.16)
     readonly property color back: mix(Theme.accent, Theme.bg, Theme.light ? 0.3 : 0.42)
     readonly property color ink: Qt.rgba(Theme.accentText.r, Theme.accentText.g, Theme.accentText.b, 0.72)   // emblema sobre a pasta
-    readonly property color sheetC: Theme.light ? mix(Theme.bg, Theme.text, 0.08) : mix(Theme.cardHi, Theme.text, 0.15)
-    readonly property color foldC: Theme.light ? mix(Theme.bg, Theme.text, 0.18) : mix(Theme.cardHi, Theme.text, 0.32)
+    readonly property color sheetC: Theme.light ? mix(Theme.bg, Theme.text, 0.13) : mix(Theme.cardHi, Theme.text, 0.15)
+    readonly property color foldC: Theme.light ? mix(Theme.bg, Theme.text, 0.26) : mix(Theme.cardHi, Theme.text, 0.32)
     // cor de marca suavizada: o matiz da marca com saturacao e luz do tema (nada berrante sobre o fundo do shell)
     function soft(h: string): color { const c = Qt.color(h); return Qt.hsla(c.hslHue < 0 ? 0 : c.hslHue, Math.min(c.hslSaturation, 0.6), Theme.light ? 0.4 : 0.72, 1) }
 
@@ -34,21 +34,15 @@ Singleton {
     // ---------- formas (grade de 48, cantos de 4 como o resto do shell) ----------
     readonly property string folderShape: 'M5 13a4 4 0 0 1 4-4h9.2a3 3 0 0 1 2.1.9l2.4 2.4a3 3 0 0 0 2.1.9H39a4 4 0 0 1 4 4v19a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z'
     readonly property string frontShape: 'M5 21a4 4 0 0 1 4-4h30a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z'
-    // pasta: as duas camadas no mesmo matiz (a de tras so mais escura; misturada com o fundo escuro ela ficava marrom e
-    // apagada), uma folha de papel aparecendo entre elas, a sombra da frente sobre o papel e um fio de luz na borda de cima
-    // (a mesma luz de cima do vidro do shell). O AppThemes.filesIcon (icone do app) usa o mesmo desenho
-    function folderSvg(f: color): string {
-        const k = Qt.rgba(0, 0, 0, 1), w = Qt.rgba(1, 1, 1, 1)
-        const paper = Theme.light ? mix(w, f, 0.05) : mix(Qt.rgba(0.94, 0.94, 0.96, 1), f, 0.08)
-        return svg('<defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + hex(mix(f, k, 0.18)) + '"/><stop offset="1" stop-color="' + hex(mix(f, k, 0.3)) + '"/></linearGradient>'
-            + '<linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + hex(mix(f, w, 0.4)) + '"/><stop offset="0.06" stop-color="' + hex(mix(f, w, 0.12)) + '"/><stop offset="1" stop-color="' + hex(mix(f, k, 0.06)) + '"/></linearGradient>'
-            + '<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.2"/></linearGradient></defs>'
-            + '<path d="' + folderShape + '" fill="url(#b)"/>'
-            + '<rect x="8.5" y="13.8" width="31" height="10" rx="1.8" fill="' + hex(paper) + '"/>'
-            + '<rect x="6" y="14.8" width="36" height="2.4" fill="url(#s)"/>'
-            + '<path d="' + frontShape + '" fill="url(#f)"/>')
-    }
-    readonly property string folder: folderSvg(front)
+    // estilo dos icones (Configuracoes > Aplicativos > Arquivos, ou o menu do app): layers | flat | line | system.
+    // Os tres proprios saem do shapes.js (o mesmo desenho do icone da dock); "system" usa o tema de icones instalado
+    readonly property string style: ["layers", "flat", "line", "system"].indexOf(Theme.v("iconStyle", "layers")) >= 0 ? Theme.v("iconStyle", "layers") : "layers"
+    readonly property bool own: style !== "system"
+    readonly property color lineC: Theme.light ? mix(Theme.text, Theme.bg, 0.35) : mix(Theme.text, Theme.bg, 0.3)
+    function url(s: string): string { return "data:image/svg+xml;utf8," + encodeURIComponent(s) }
+    function folderUrl(f: color, small: bool): string { return url(Shapes.folder(style, hex(f), Theme.light, small)) }
+    readonly property string folder: folderUrl(front, false)
+    function sheetOf(small: bool): string { return url(Shapes.sheet(style, hex(sheetC), hex(foldC), hex(lineC), small)) }
     // ---------- cor de pasta (menu de contexto): guarda o nome ("green") ou o matiz ("h:210"), nunca o hex ----------
     // as cores prontas giram ate 15 graus na direcao do destaque (Blend.harmonize do Material) e pegam saturacao e claridade
     // do tema: continuam distinguiveis, mas combinam com ele e mudam junto
@@ -70,18 +64,35 @@ Singleton {
         const s = Math.max(0.45, Math.min(0.8, Theme.accent.hslSaturation)), l = Math.max(0.38, Math.min(0.8, Theme.accent.hslLightness))
         return Qt.hsla(h / 360, s, l, 1)
     }
-    function folderOf(key: string): string {
-        if (!key || hueOf(key) < 0) return folder
-        return folderSvg(tintOf(key))
-    }
+    function folderOf(key: string, small: bool): string { return folderUrl(!key || hueOf(key) < 0 ? front : tintOf(key), small) }
     function inkOf(key: string): color {
+        if (style === "line") return !key || hueOf(key) < 0 ? front : tintOf(key)   // contorno: emblema na cor do traco
         if (!key || hueOf(key) < 0) return ink
         const f = tintOf(key)
         return f.hslLightness > 0.6 ? Qt.hsla(f.hslHue, 0.45, 0.2, 0.72) : Qt.hsla(f.hslHue, 0.3, 0.94, 0.85)
     }
 
-    readonly property string sheet: svg('<path d="M13 4h14.6a3 3 0 0 1 2.1.9l8.4 8.4a3 3 0 0 1 .9 2.1V40a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z" fill="' + hex(sheetC) + '"/>'
-        + '<path d="M28 4.4V12a3 3 0 0 0 3 3h7.6z" fill="' + hex(foldC) + '"/>')
+    // ---------- estilo "do sistema": o tema de icones instalado (pastas coloridas do Papirus quando existem) ----------
+    readonly property var sysColors: ({ red: "folder-red", orange: "folder-orange", yellow: "folder-yellow", green: "folder-green", blue: "folder-blue", purple: "folder-violet" })
+    readonly property var sysHues: [[0, "folder-red"], [18, "folder-deeporange"], [32, "folder-orange"], [52, "folder-yellow"], [120, "folder-green"],
+        [170, "folder-teal"], [190, "folder-cyan"], [212, "folder-blue"], [240, "folder-indigo"], [272, "folder-violet"], [300, "folder-magenta"], [330, "folder-pink"], [360, "folder-red"]]
+    readonly property var sysNames: ({ ".git": "folder-git", "node_modules": "folder-nodejs", "src": "folder-code", "docs": "folder-documents", "build": "folder-build" })
+    function sysFolder(name: string, path: string, key: string): string {
+        let c = sysColors[key] ?? ""
+        if (!c && key.startsWith("h:")) { const h = hueOf(key); let best = 999; for (const e of sysHues) if (Math.abs(e[0] - h) < best) { best = Math.abs(e[0] - h); c = e[1] } }
+        if (c) return Mime.first([c, "folder"])
+        const n = sysNames[name.toLowerCase()]
+        return n ? Mime.first([n, "folder"]) : Mime.folder(path)
+    }
+    readonly property var sysMime: ({
+        py: "text-x-python", rs: "text-rust", c: "text-x-csrc", h: "text-x-chdr", cpp: "text-x-c++src", cc: "text-x-c++src", hpp: "text-x-c++hdr",
+        go: "text-x-go", java: "text-x-java", lua: "text-x-lua", js: "application-javascript", mjs: "application-javascript", ts: "text-x-typescript",
+        sh: "application-x-shellscript", bash: "application-x-shellscript", zsh: "application-x-shellscript", json: "application-json",
+        md: "text-x-markdown", html: "text-html", htm: "text-html", css: "text-css", nix: "text-x-nix", toml: "application-toml",
+        yaml: "application-x-yaml", yml: "application-x-yaml", qml: "text-x-qml", rb: "application-x-ruby", php: "application-x-php", sql: "text-x-sql"
+    })
+    function sysFile(name: string): string { const m = sysMime[Mime.suffix(name)]; return m ? Mime.first([m]) || Mime.icon(name, false, "") : Mime.icon(name, false, "") }
+
 
     // ---------- emblemas ----------
     // extensao -> [glifo, cor da marca]

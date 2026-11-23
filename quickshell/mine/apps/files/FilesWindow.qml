@@ -200,6 +200,7 @@ FloatingWindow {
         const p = moreBtn.mapToItem(win.contentItem, moreBtn.width - 252, moreBtn.height + 6)
         const sortBy = (k, t) => ({ text: t, on: sortKey === k, act: () => setSort(k) })
         const viewAs = (v, t, keys) => ({ text: t, on: viewMode === v, keys: keys, act: () => setView(v) })
+        const iconsAs = (v, t) => ({ text: t, on: Art.style === v, act: () => Helper.setIconStyle(v) })
         menu.show([
             { text: "Nova pasta", icon: "folderPlus", keys: "Ctrl+Shift+N", enabled: br.mode === "folder", act: () => newFolder(false) },
             { text: "Nova janela", icon: "openNew", keys: "Ctrl+N", act: () => spawn(path) },
@@ -209,6 +210,8 @@ FloatingWindow {
             { text: "Ordem inversa", on: rev, act: () => setRev(!rev) },
             { sep: true },
             viewAs("grid", "Grade", "Ctrl+1"), viewAs("list", "Lista", "Ctrl+2"), viewAs("compact", "Lista compacta", "Ctrl+3"),
+            { sep: true },
+            iconsAs("layers", "Ícones em camadas"), iconsAs("flat", "Ícones planos"), iconsAs("line", "Ícones em contorno"), iconsAs("system", "Ícones do sistema"),
             { sep: true },
             { text: "Mostrar ocultos", on: Prefs.hidden, keys: "Ctrl+H", act: () => Prefs.hidden = !Prefs.hidden },
             { text: "Painel de propriedades", on: Prefs.props, keys: "Alt+Enter", act: () => Prefs.props = !Prefs.props },
