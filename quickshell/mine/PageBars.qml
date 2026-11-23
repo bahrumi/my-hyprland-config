@@ -27,18 +27,21 @@ SetPage {
     function setSec(k, v) { Settings.setSection(idx, sec, k, v) }
     readonly property var secObj: secs[sec] ?? null
     // estilos prontos: cada um e um conjunto de opcoes da barra e das secoes dela
-    readonly property var styles: [["hug", "Na moldura", "frame"], ["plain", "Reta", "squareRounded"], ["float", "Solta", "cards"], ["panel", "Painel", "dock"], ["islands", "Ilhas", "dotsGrid"], ["m3", "Cores do tema", "palette"]]
+    // tres jeitos que mudam de verdade a cara da barra (Reta e Painel eram quase iguais a Na moldura e Solta; Cores do tema virou
+    // uma opcao das pilulas). O escolhido aparece marcado: ele e lido da propria barra
+    readonly property var styles: [["hug", "Presa na moldura", "frame"], ["float", "Flutuante", "cards"], ["islands", "Pílulas", "dotsGrid"]]
+    readonly property var styleInfo: ({ hug: "Nasce da borda da tela, ligada a ela por curvas suaves",
+        float: "Um cartão arredondado, afastado da borda", islands: "Sem fundo: cada grupo de módulos vira uma pílula solta" })
+    readonly property string styleNow: !bar ? "" : bar.detached ? "float" : bar.noBg ? "islands" : "hug"
+    readonly property bool pillsAccent: secs.length > 0 && secs.every(sc => sc.bgRole === "primaryContainer")
     function applyStyle(id) {
         Settings.mutate(b => {
             const x = b[idx]; if (!x) return
             delete x.fillet; delete x.topRadius
             x.detached = false; x.noBg = false; x.border = false; x.shadow = false
             for (const sc of x.sections) { sc.bg = false; sc.groupStyle = "section"; sc.bgRole = ""; delete sc.bgAlpha }
-            if (id === "plain") { x.fillet = 0; x.topRadius = 0 }
-            else if (id === "float") { x.detached = true; x.gap = 8; x.radius = 14; x.border = true }
-            else if (id === "panel") { x.detached = true; x.gap = 6; x.radius = 12; x.border = true; x.shadow = true }
+            if (id === "float") { x.detached = true; x.gap = 8; x.radius = 14 }
             else if (id === "islands") { x.noBg = true; for (const sc of x.sections) { sc.groupStyle = "pills"; sc.bgRole = "surfaceHigh"; sc.bgAlpha = 85 } }
-            else if (id === "m3") { x.noBg = true; for (const sc of x.sections) { sc.groupStyle = "pills"; sc.bgRole = "primaryContainer"; sc.bgAlpha = 100 } }
         })
     }
     // o mesmo que o estilo "abas" do end4: cada secao vira uma barrinha propria (inicio / centro / fim), presa na moldura
@@ -163,10 +166,10 @@ SetPage {
             below: SidePick { value: page.bar ? page.bar.side : ""; onPicked: v => page.setBar("side", v) }
         }
         SetChoice {
-            icon: "brush"; label: "Estilo pronto"; description: "Mexe nas curvas, no fundo e nas pílulas desta barra de uma vez"
-            style: "tiles"; columns: 6; thumbHeight: 52
+            icon: "brush"; label: "Estilo"; description: page.styleInfo[page.styleNow] ?? "Escolha como a barra aparece"
+            style: "tiles"; columns: 3; thumbHeight: 52
             options: page.styles
-            value: ""
+            value: page.styleNow
             onPicked: v => page.applyStyle(v)
             thumb: Item {
                 id: sg
@@ -174,16 +177,15 @@ SetPage {
                 property bool on
                 property bool hovered
                 readonly property string m: opt ? opt[0] : "hug"
-                readonly property bool det: m === "float" || m === "panel"
-                readonly property bool isl: m === "islands" || m === "m3"
+                readonly property bool det: m === "float"
+                readonly property bool isl: m === "islands"
                 Rectangle { anchors.fill: parent; anchors.margins: 4; radius: 6; color: "transparent"; border.width: 2; border.color: Theme.cardHi }
                 Rectangle {   // faixa presa na moldura
                     visible: !sg.isl
                     x: sg.det ? 12 : 10; y: sg.det ? 10 : 4
                     width: parent.width - x * 2; height: 11
-                    radius: sg.m === "plain" ? 0 : (sg.det ? 5 : 6)
+                    radius: sg.det ? 5 : 6
                     color: Theme.accent
-                    border.width: sg.m === "panel" ? 1 : 0; border.color: Theme.text
                 }
                 Row {   // pilulas
                     visible: sg.isl
@@ -191,12 +193,16 @@ SetPage {
                     spacing: 5
                     Repeater {
                         model: 3
-                        delegate: Rectangle { required property int index; width: index === 1 ? 16 : 24; height: 9; radius: 4.5; color: sg.m === "m3" ? Theme.primaryContainer : Theme.surfaceHighest }
+                        delegate: Rectangle { required property int index; width: index === 1 ? 16 : 24; height: 9; radius: 4.5; color: Theme.surfaceHighest }
                     }
                 }
             }
         }
-        SetRow { icon: "cards"; label: "Solta da moldura"; description: "Flutua afastada, como uma ilha com cantos arredondados"; checked: page.bar ? !!page.bar.detached : false; onToggled: on => page.setBar("detached", on) }
+        SetRow {
+            visible: page.styleNow === "islands"; sub: true; label: "Pílulas na cor de destaque"; description: "Em vez do tom neutro do vidro"
+            checked: page.pillsAccent
+            onToggled: on => Settings.mutate(b => { const x = b[page.idx]; if (x) for (const sc of x.sections) { sc.bgRole = on ? "primaryContainer" : "surfaceHigh"; sc.bgAlpha = on ? 100 : 85 } })
+        }
         SetRow { visible: page.bar ? !page.bar.detached : true; icon: "swap_horizontal"; label: "Ocupar o lado inteiro"; description: "De uma ponta à outra da tela"; checked: page.bar ? !!page.bar.full : false; onToggled: on => page.setBar("full", on) }
         SetSlider {
             id: wSl

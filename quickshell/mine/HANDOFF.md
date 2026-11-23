@@ -89,6 +89,16 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 
 ## Registro (mais recente primeiro)
 
+### 2026-11-23, Claude Code (Opus) — barra solta sem faixa e estilos da barra mais claros
+
+- **Faixa sob a barra solta:** ainda aparecia com a barra "Solta" e o contorno desligado. Agora o `holds` do `Geometry.qml` também ignora barras soltas (`detOf`). A barra flutua a ~6 px da borda, igual às laterais.
+- **Estilos da barra (`PageBars.qml`):**
+  - ficaram três: "Presa na moldura", "Flutuante" e "Pílulas". Reta e Painel eram quase iguais a outros, e "Cores do tema" virou a opção "Pílulas na cor de destaque";
+  - a escolha mostra o estilo atual (lido da barra) e a descrição dele;
+  - o "Flutuante" não liga mais o contorno fino;
+  - saiu o interruptor duplicado "Solta da moldura".
+- **Verificação:** só a rolagem ficou sem conferir, porque não dá para rolar a página sem simular mouse. O log está limpo e o `smoke.sh` passou.
+
 ### 2026-11-23, Claude Code (Opus) — app Arquivos, commit `901ee87`
 - **O que mudou:** gerenciador de arquivos próprio em `apps/files/` (processo separado), exportador de tema em `AppThemes.qml`, `scripts/thumbs.py` generalizado (`make`/`video`/`pdf`; a CLI do seletor ficou byte a byte igual), seção nova no `smoke.sh`, dock padrão com `mine-files` no lugar de `thunar`. No `settings.json` do usuário, `mine-files` entrou na dock depois do Brave (backup `settings.json.bak-20261123`). Novo arquivo fora do shell: `~/.local/share/applications/mine-files.desktop`.
 - **Decisões:**
