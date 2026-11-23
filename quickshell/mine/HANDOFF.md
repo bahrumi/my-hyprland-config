@@ -78,6 +78,16 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 
 ## Registro (mais recente primeiro)
 
+### 2026-11-23, Claude Code (Opus) — foto de perfil nos visuais salvos
+
+- **Novo grupo "Foto de perfil" (`profileFace`), marcado por padrão:**
+  - **Salvar:** copia o `~/.face` para `~/.local/share/quickshell-mine/looks/faces/<data>.jpg`. A extensão faz a foto ir junto no .zip.
+  - **Aplicar:** troca a foto como o `set_face.py` faz. O `~/.face.prev` recebe a anterior e o `~/.face.orig` nunca é sobrescrito. A foto anterior também vai para `faces/undo.jpg`, de onde o desfazer a restaura.
+  - **Remover um visual:** apaga a cópia da foto se nenhum outro visual a usa.
+  - **Atualizar um visual de antes de 23/11:** quem tinha o grupo "Tela de bloqueio" ganha o grupo da foto.
+- **Fundo da tela de bloqueio:** já estava no grupo "Tela de bloqueio" (`lockWallpaper`). Só não era aplicado por causa do erro do raio somente leitura, corrigido em `5a14bdb`.
+- **Teste:** salvar, aplicar e remover um visual temporário. O `~/.face` ficou idêntico e não houve erros. O `.face.prev` do usuário foi restaurado do backup depois.
+
 ### 2026-11-23, Claude Code (Opus) — widgets do desktop, grade nova, corte de opções e bugs das configurações
 
 - **Grade dos widgets:**

@@ -31,6 +31,7 @@ Singleton {
                  "wpPickerDocked", "wpPickerSide", "wpPickerOffset", "wpPickerFillet", "wpPickerRadius", "wpPickerGap", "wpPickerCount", "wpCardRadius",
                  "notifDocked", "notifSide", "notifAnchor", "notifCorner", "notifFillet", "notifRadius", "notifWidth",
                  "osdDocked", "osdSide", "leftDocked"] },
+        { id: "profile", label: "Foto de perfil", icon: "account", def: true, keys: ["profileFace"] },
         { id: "lock", label: "Tela de bloqueio", icon: "lock", def: true, keys: ["lockBlur", "lockDim", "lockMedia", "lockSeconds", "lockClock", "lockClockPos", "lockChars", "lockWallpaper"] },
         { id: "hypr", label: "Hyprland (blur)", icon: "blur", def: false,
           keys: ["blurManaged", "blurEnabled", "blurSize", "blurPasses", "blurNoise", "blurContrast", "blurBrightness", "blurVibrancy"] },
@@ -59,11 +60,31 @@ Singleton {
     function put(k, v) {
         try { Settings[slot(k)] = clone(v) } catch (e) { console.warn("visual: " + k + " nao aplicado: " + e) }   // uma chave ruim nao para as outras
     }
-    function snapshot(gids) {
+    // files: ao salvar de verdade (a previa da pagina inicial tambem tira retratos e nao deve copiar arquivos)
+    function snapshot(gids, files, facePath) {
         const d = {}
         for (const g of groups) if (gids.indexOf(g.id) >= 0) for (const k of g.keys) if (Settings[slot(k)] !== undefined) d[k] = read(k)
+        if (files && gids.indexOf("profile") >= 0) d.profileFace = storeFace(facePath)
         return d
     }
+
+    // ---------------- foto de perfil (~/.face) ----------------
+    // o visual guarda uma copia (com extensao: assim tambem vai no .zip). Aplicar troca a foto como o editor (set_face.py):
+    // a anterior fica em ~/.face.prev e a primeira foto, em ~/.face.orig, nunca e sobrescrita
+    readonly property string faceDir: Quickshell.env("HOME") + "/.local/share/quickshell-mine/looks/faces"
+    function storeFace(dest) {
+        if (!dest || dest.indexOf(faceDir + "/") !== 0) dest = faceDir + "/" + Date.now() + ".jpg"
+        faceCopy.exec(["sh", "-c", 'mkdir -p "$1" && [ -f "$2" ] && cp -f "$2" "$3"', "sh", faceDir, Profile.facePath, dest])
+        return dest
+    }
+    function setFace(src, keepUndo) {
+        if (!src) return
+        faceSet.exec(["sh", "-c", 'f="$HOME/.face"; [ -f "$1" ] || exit 1; mkdir -p "$2"
+            if [ -f "$f" ]; then [ -f "$f.orig" ] || cp -p "$f" "$f.orig"; [ "$3" = 1 ] && cp -p "$f" "$2/undo.jpg"; cp -p "$f" "$f.prev"; fi
+            cp -f "$1" "$f.tmp" && mv -f "$f.tmp" "$f"', "sh", src, faceDir, keepUndo ? "1" : "0"])
+    }
+    Process { id: faceCopy }
+    Process { id: faceSet; onExited: code => { if (code === 0) Profile.version++ } }
     function uniqueName(base) {
         const taken = n => (Settings.presets || []).some(p => p.name === n) || DeskState.builtins.some(p => p.name === n)
         let n = base, i = 2
@@ -74,7 +95,7 @@ Singleton {
     function save(name, gids, desc) {
         name = uniqueName((name || "").trim() || "Meu visual")
         const l = clone(Settings.presets || [])
-        l.push({ name: name, desc: (desc || "").trim(), created: Date.now(), data: snapshot(gids && gids.length ? gids : defaultGroups()) })
+        l.push({ name: name, desc: (desc || "").trim(), created: Date.now(), data: snapshot(gids && gids.length ? gids : defaultGroups(), true) })
         Settings.presets = l
         current = name
         return name
@@ -82,7 +103,10 @@ Singleton {
     function overwrite(name) {
         const l = clone(Settings.presets || []), p = l.find(x => x.name === name)
         if (!p) return
-        p.data = snapshot(groupsOf(p.data)); p.created = Date.now()
+        // visuais de antes do grupo da foto (que vem marcado por padrao) passam a guardar a foto ao atualizar
+        const gids = groupsOf(p.data)
+        if ((p.created || 0) < 1795402800000 && gids.indexOf("lock") >= 0 && gids.indexOf("profile") < 0) gids.push("profile")
+        p.data = snapshot(gids, true, p.data.profileFace); p.created = Date.now()
         Settings.presets = l
     }
     function rename(name, to) {
@@ -94,7 +118,12 @@ Singleton {
         if (current === name) current = to
         return to
     }
-    function remove(name) { Settings.presets = (Settings.presets || []).filter(p => p.name !== name) }
+    function remove(name) {
+        const p = (Settings.presets || []).find(x => x.name === name)
+        Settings.presets = (Settings.presets || []).filter(x => x.name !== name)
+        const f = p && p.data ? p.data.profileFace : ""
+        if (f && f.indexOf(faceDir + "/") === 0 && !Settings.presets.some(x => x.data && x.data.profileFace === f)) faceCopy.exec(["rm", "-f", f])
+    }
     function setGroups(name, gids) {   // tira grupos de um visual salvo (para acrescentar e preciso salvar de novo)
         const l = clone(Settings.presets || []), p = l.find(x => x.name === name)
         if (!p) return
@@ -110,7 +139,7 @@ Singleton {
         const keys = Object.keys(d || {}).map(k => legacy[k] ?? k).filter(k => allKeys.indexOf(k) >= 0)
         if (!keys.length) return false
         const before = {}
-        for (const k of keys.concat(["roundCustom", "roundness"])) before[k] = read(k)
+        for (const k of keys.concat(["roundCustom", "roundness"])) before[k] = k === "profileFace" ? faceDir + "/undo.jpg" : read(k)
         undoData = before; undoName = label
         // visual de antes do arredondamento unico: raios proprios so se diferem do padrao (senao segue a porcentagem em 100%)
         if (d.roundCustom === undefined && Object.keys(roundBase).some(k => d[k] !== undefined)) {
@@ -122,6 +151,7 @@ Singleton {
             const k = legacy[k0] ?? k0
             if (allKeys.indexOf(k) < 0) continue
             if (k === "wallpaper") { if (d[k0] && d[k0] !== Settings.wallpaper) Settings.wallpaper = d[k0]; continue }
+            if (k === "profileFace") { setFace(d[k0], true); continue }
             if (Settings[slot(k)] === undefined) continue
             put(k, d[k0])
         }
@@ -142,6 +172,7 @@ Singleton {
         undoData = null
         for (const k of Object.keys(d)) {
             if (k === "wallpaper") { if (d[k]) Settings.wallpaper = d[k]; continue }
+            if (k === "profileFace") { setFace(d[k], false); continue }
             put(k, d[k])
         }
         current = ""; DeskState.lastApplied = ""
