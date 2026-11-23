@@ -72,6 +72,13 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 
 ## Registro (mais recente primeiro)
 
+### 2026-11-22 (noite 5), Claude Code (Opus) — extração da paleta
+
+- **Gargalo:** `scripts/material.py` passava o wallpaper inteiro ao quantizador nativo (`ImageQuantizeCelebi(path, 1, 128)` analisa todos os pixels). Levava de 0,3 a 3 s por wallpaper novo nos 4K.
+- **Correção:** o quantizador agora recebe uma cópia de 256 px de largura, decodificada já reduzida com `draft`. Custa ~0,1 s. A cor-fonte fica no mesmo matiz; houve uma comparação em 7 wallpapers.
+- **Cache:** as sementes já guardadas (`*.seed`) continuam valendo, então os temas atuais não mudam. A conferência do cache foi movida para antes da análise de colorido do modo "auto".
+- **O que sobra:** ~0,2 s por chamada, entre o início do Python e o esquema dinâmico em Python puro. Roda em outro processo durante a transição, então não trava a interface. O único tranco do tema continua sendo a aplicação das cores no QML (~27 ms de JS e um quadro de ~50 ms).
+
 ### 2026-11-22 (noite 4), Claude Code (Opus) — seletor ao segurar a seta e rework das transições
 
 - **Carrossel do seletor:**

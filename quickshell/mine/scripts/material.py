@@ -14,6 +14,7 @@ import math
 import hashlib
 import json
 import sys
+import tempfile
 from pathlib import Path
 
 from materialyoucolor.dynamiccolor.material_dynamic_colors import MaterialDynamicColors
@@ -116,10 +117,20 @@ def wall_colors(data: dict) -> list:
     return [to_hex(h.to_int()) for h in out]
 
 
-def colorfulness(path: str) -> float:
-    # metrica de Hasler-Suesstrunk numa miniatura (so PIL, sem numpy)
+def reduced(path: str, size: int = 256):
+    # copia reduzida para analisar as cores (o Android usa ~112x112; 256 de largura guarda os detalhes coloridos pequenos).
+    # O JPEG ja sai reduzido do decodificador (draft): ~37 mil pixels em vez dos 8 milhoes de um 4K (850 ms -> ~0,1 s)
     from PIL import Image
-    im = Image.open(path).convert("RGB")
+    im = Image.open(path)
+    im.draft("RGB", (size * 2, size * 2))
+    im = im.convert("RGB")
+    im.thumbnail((size, size))
+    return im
+
+
+def colorfulness(im) -> float:
+    # metrica de Hasler-Suesstrunk numa miniatura (so PIL, sem numpy)
+    im = im.copy()
     im.thumbnail((96, 96))
     px = list(im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata())
     n = max(1, len(px))
@@ -148,15 +159,16 @@ def main() -> None:
     else:
         key = hashlib.sha1(f"{p.resolve()}:{p.stat().st_mtime_ns}".encode()).hexdigest()[:16]
     shown = variant
-    if variant == "auto":
-        try:
-            variant = "neutral" if (seed_hex or colorfulness(image) < 40) and not seed_hex else "tonalspot"
-        except Exception:
-            variant = "tonalspot"
     cache = cache_dir / f"{key}-{shown}-{mode}-v3.json"   # v3: secundaria/terciaria pela area
     if cache.exists():
         print(cache.read_text())
         return
+    small = None if seed_hex else reduced(image)
+    if variant == "auto":
+        try:
+            variant = "neutral" if (seed_hex or colorfulness(small) < 40) and not seed_hex else "tonalspot"
+        except Exception:
+            variant = "tonalspot"
 
     # cor-fonte: quantiza (128 cores) e pontua; a melhor vira a cor primaria do esquema. O arquivo .seed guarda tambem
     # as outras cores marcantes (JSON); o formato antigo (so um numero) e recalculado
@@ -173,7 +185,10 @@ def main() -> None:
         except ValueError:
             data = None
     if data is None:
-        colors = ImageQuantizeCelebi(str(p), 1, 128)
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(suffix=".png", dir=cache_dir) as tmp:   # o quantizador nativo so le de arquivo
+            (small or reduced(image)).save(tmp.name)
+            colors = ImageQuantizeCelebi(tmp.name, 1, 128)
         ranked = Score.score(colors, ScoreOptions(desired=8, filter=True))
         loose = Score.score(colors, ScoreOptions(desired=8, filter=False))
         data = {"seed": ranked[0], "ranked": ranked, "loose": loose, "hues": hue_families(colors)}
