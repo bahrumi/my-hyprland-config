@@ -1,7 +1,7 @@
 #version 440
-// Painel de vidro fosco (previa do estilo "fosco"): preenchimento claro e translucido em degrade, brilho de cima,
-// borda de luz de 1 px em volta toda (forte no alto a esquerda, fraca embaixo a direita), um reflexo alongado no ponto
-// da borda virado para a luz da janela (cada vidro tem o seu, conforme onde esta) e sombra macia embaixo.
+// Painel de vidro fosco: preenchimento claro e translucido em degrade, brilho de cima,
+// borda de luz de 1 px em volta toda (forte no alto a esquerda, fraca embaixo a direita), cintilos pequenos espalhados
+// pela borda (mais fortes onde ela olha para a luz da janela) e sombra macia embaixo.
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
@@ -12,7 +12,7 @@ layout(std140, binding = 0) uniform buf {
     float rad;      // raio dos cantos
     float sheen;    // brilho de cima (0..1)
     float shadowA;  // forca da sombra
-    float spark;    // forca do reflexo (0..1)
+    float spark;    // forca dos cintilos (0..1)
     vec2 lamp;      // a luz, em px a partir do canto de cima a esquerda do cartao
     vec4 fillTop;   // rgba sem pre-multiplicar
     vec4 fillBot;
@@ -20,21 +20,30 @@ layout(std140, binding = 0) uniform buf {
     vec4 rimLo;     // borda embaixo a direita
 };
 float sdBox(vec2 p, vec2 h, float r) { r = min(r, min(h.x, h.y)); vec2 q = abs(p) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+// cintilos: varios pontos pequenos e sutis ao longo da borda, em lugares sem padrao (hash por trecho de 84 px; ~metade fica
+// sem), mais fortes onde a borda olha para a luz (o mesmo da moldura). Semente pelo tamanho: vidros de tamanhos diferentes
+// tem desenhos diferentes e o desenho nao pula quando o vidro so muda de lugar
+float glints(vec2 p, vec2 h, vec2 lampC) {
+    bool horiz = (h.x - abs(p.x)) > (h.y - abs(p.y));
+    vec2 en = horiz ? vec2(0.0, sign(p.y)) : vec2(sign(p.x), 0.0);
+    float lit = max(dot(en, normalize(lampC - p + vec2(0.0, 0.001))), 0.0);
+    float t = (horiz ? p.x + (p.y < 0.0 ? 0.0 : 3000.0) : p.y + (p.x < 0.0 ? 5000.0 : 8000.0)) + floor(h.x * 0.7 + h.y * 1.3) * 13.0;
+    float sp = 84.0, c = floor(t / sp), g = 0.0;
+    for (int i = -1; i <= 1; i++) {
+        float k = c + float(i);
+        float h1 = fract(sin(k * 127.1) * 43758.5453), h2 = fract(sin(k * 311.7) * 24634.6345);
+        float x = (k + 0.2 + 0.6 * h1) * sp, w = 5.0 + 6.0 * h2;
+        g = max(g, smoothstep(0.35, 1.0, h2) * exp(-(t - x) * (t - x) / (w * w)));
+    }
+    return g * (0.3 + 0.7 * lit);
+}
 void main() {
     vec2 p = qt_TexCoord0 * res - res * 0.5;
     vec2 h = max(res * 0.5 - pad, vec2(1.0));
     float d = sdBox(p, h, rad);
     float cov = clamp(0.5 - d, 0.0, 1.0);
-    // reflexo: o ponto da borda na direcao da luz; mancha alongada ao longo da borda e estreita para dentro
-    vec2 L = normalize(lamp - h + vec2(0.0, -0.001));
-    float tx = h.x / max(abs(L.x), 1e-4), ty = h.y / max(abs(L.y), 1e-4);
-    vec2 spot = L * min(tx, ty);
-    vec2 nrm = ty < tx ? vec2(0.0, sign(L.y)) : vec2(sign(L.x), 0.0);
-    vec2 dq = p - spot;
-    float across = dot(dq, nrm);
-    vec2 along = dq - nrm * across;
-    float sA = clamp(length(h) * 0.45, 14.0, 90.0), sN = clamp(min(h.x, h.y) * 0.4, 6.0, 24.0);
-    float hot = spark * exp(-dot(along, along) / (sA * sA) - across * across / (sN * sN));
+    // cintilos espalhados pela borda (so perto dela: no miolo nao servem)
+    float hot = d > -8.0 ? spark * 0.8 * glints(p, h, lamp - h) : 0.0;
     // sombra: mais estreita que o cartao e puxada para baixo (nas laterais quase nao aparece)
     float sh = 0.0;
     if (shadowA > 0.0 && pad > 0.5) {
