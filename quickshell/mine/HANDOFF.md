@@ -89,6 +89,22 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 
 ## Registro (mais recente primeiro)
 
+### 2026-11-23, Claude Code (Opus) — visuais salvos guardam quase toda a aparência
+
+- **Pedido do usuário:** o visual deve "salvar meio que tudo".
+- **Levantamento:** das 322 opções públicas do `Settings`, 213 ficavam de fora. A maioria é comportamento (IA, energia, atalhos, launcher), mas parte era aparência.
+- **Entraram nos grupos:**
+  - **Widgets:** desfoque e sombras dos cartões.
+  - **Wallpaper:** modo (preencher/centralizado/mosaico) com forma, tamanho e giro do centralizado, mosaico inteiro, escurecimento, desfoque e paralaxe por workspace.
+  - **Cores:** se GTK, Qt, kitty e Brave seguem o tema.
+  - **Painéis:** banner, colunas e estilo dos botões do Início, e grade ou carrossel do seletor.
+  - **Perfil** (antes "Foto de perfil"): descrição do cabeçalho.
+  - **Terminal (grupo novo):** `termLook` (com a foto), `termPrompt` e `termFetch`.
+  - **Hyprland (desfoque e sombras):** sombras das janelas.
+  - **Fontes e cursor:** tema e tamanho do cursor.
+- **Visuais de antes de 23/11:** ao atualizar, ganham Perfil e Terminal.
+- **Teste:** salvar, aplicar e remover um visual temporário (138 chaves), sem erros. O `.face.prev` foi restaurado depois.
+
 ### 2026-11-23, Claude Code (Opus) — barra solta sem faixa e estilos da barra mais claros
 
 - **Faixa sob a barra solta:** ainda aparecia com a barra "Solta" e o contorno desligado. Agora o `holds` do `Geometry.qml` também ignora barras soltas (`detOf`). O fundo da barra solta é medido a partir de `Math.max(base, edge)`: com `inset = -2`, ele descia 11 px e o conteúdo, que o `BarWindow` mede a partir de `edge`, ficava fora do centro (o usuário viu). A barra continua a `edge + gap` da borda.

@@ -15,27 +15,34 @@ Singleton {
 
     readonly property var groups: [
         { id: "widgets", label: "Widgets", icon: "dashboard", def: true,
-          keys: ["desktopWidgets", "desktopOn", "desktopCardStyle", "desktopCard", "desktopShadow", "desktopTone"] },
+          keys: ["desktopWidgets", "desktopOn", "desktopCardStyle", "desktopCard", "desktopShadow", "desktopTone",
+                 "desktopBlur", "desktopShadowCards", "desktopShadowMode", "desktopShadowOffset", "desktopShadowSize", "desktopShadowStrength"] },
         { id: "wallpaper", label: "Wallpaper", icon: "wallpaper", def: true,
-          keys: ["wallpaper", "wpTransition", "wpDuration", "wpTransMs", "wpEasing", "wpWipeAngle", "wpParallax"] },
+          keys: ["wallpaper", "wpTransition", "wpDuration", "wpTransMs", "wpEasing", "wpWipeAngle", "wpParallax",
+                 "wpMode", "wpBgRole", "wpDim", "wpDimWhen", "wpBlur", "wpBlurSide", "wpBlurSplit", "wpBlurWhen", "wpWsParallax", "wpWsVertical",
+                 "wpCenterShape", "wpCenterSides", "wpCenterSize", "wpCenterSpin", "wpCenterLocked",
+                 "wpCollage", "wpCollageTree", "wpCollageLayout", "wpCollageGap", "wpCollageMargin", "wpCollageRadius", "wpCollageEntrance"] },
         { id: "bars", label: "Barras e moldura", icon: "bars", def: true,
           keys: ["bars", "edge", "roundness", "roundCustom", "cornerRadius", "fillet", "topRadius", "outline", "frameElastic", "barsPanelMode", "hideDelay", "showDelay"] },
         { id: "colors", label: "Cores e vidro", icon: "palette", def: true,
           keys: ["themeOn", "themeMode", "themeSource", "themePreset", "themePresetPrimary", "themePresetSecondary", "themeVariant", "userAccent", "userBarColor", "userTextColor",
                  "glass", "glassOpacity", "glassRim", "frameRole", "glassAuto", "glassSplit", "glassContent", "uiOled", "cornerMode", "shellBlur", "shellGrain", "shellIgnoreAlpha",
-                 "themeBorders", "themeBorderA", "themeBorderB", "themeBorderIn", "themeBorderAngle", "themeBorderAlpha", "themeBorderInAlpha"] },
+                 "themeBorders", "themeBorderA", "themeBorderB", "themeBorderIn", "themeBorderAngle", "themeBorderAlpha", "themeBorderInAlpha",
+                 "themeGtk", "themeQt", "themeKitty", "themeBrave"] },
         { id: "anims", label: "Animações", icon: "animation", def: true, keys: ["animCfg"] },
         { id: "panels", label: "Painéis e composição", icon: "frame", def: true,
           keys: ["launcherDocked", "launcherSide", "launcherPos", "launcherOffset", "launcherFillet", "launcherRadius", "launcherWidth", "launcherRows", "launcherIcon",
-                 "homeDocked", "homeSide", "homeOffset", "homeFillet", "homeRadius",
-                 "wpPickerDocked", "wpPickerSide", "wpPickerOffset", "wpPickerFillet", "wpPickerRadius", "wpPickerGap", "wpPickerCount", "wpCardRadius",
+                 "homeDocked", "homeSide", "homeOffset", "homeFillet", "homeRadius", "homeBanner", "homeBannerImage", "homeColumns", "homeToggleStyle",
+                 "wpPickerDocked", "wpPickerSide", "wpPickerOffset", "wpLayout", "wpPickerFillet", "wpPickerRadius", "wpPickerGap", "wpPickerCount", "wpCardRadius",
                  "notifDocked", "notifSide", "notifAnchor", "notifCorner", "notifFillet", "notifRadius", "notifWidth",
                  "osdDocked", "osdSide", "leftDocked"] },
-        { id: "profile", label: "Foto de perfil", icon: "account", def: true, keys: ["profileFace"] },
+        { id: "profile", label: "Perfil", icon: "account", def: true, keys: ["profileFace", "profileDesc", "profileDescText"] },
+        { id: "terminal", label: "Terminal", icon: "console", def: true, keys: ["termLook", "termPrompt", "termFetch"] },
         { id: "lock", label: "Tela de bloqueio", icon: "lock", def: true, keys: ["lockBlur", "lockDim", "lockMedia", "lockSeconds", "lockClock", "lockClockPos", "lockChars", "lockWallpaper"] },
-        { id: "hypr", label: "Hyprland (blur)", icon: "blur", def: false,
-          keys: ["blurManaged", "blurEnabled", "blurSize", "blurPasses", "blurNoise", "blurContrast", "blurBrightness", "blurVibrancy"] },
-        { id: "fonts", label: "Fontes", icon: "textBox", def: false, keys: ["fontUi", "fontMono", "fontNumbers", "fontTitle", "fontReading", "fontExpressive"] }
+        { id: "hypr", label: "Hyprland (desfoque e sombras)", icon: "blur", def: false,
+          keys: ["blurManaged", "blurEnabled", "blurSize", "blurPasses", "blurNoise", "blurContrast", "blurBrightness", "blurVibrancy",
+                 "winShadowMode", "winShadowRole", "winShadowColor", "winShadowAlpha", "winShadowOffset", "winShadowFocusOnly"] },
+        { id: "fonts", label: "Fontes e cursor", icon: "textBox", def: false, keys: ["fontUi", "fontMono", "fontNumbers", "fontTitle", "fontReading", "fontExpressive", "sysCursor", "sysCursorSize"] }
     ]
     readonly property var allKeys: groups.reduce((a, g) => a.concat(g.keys), [])
     function group(id) { return groups.find(g => g.id === id) ?? null }
@@ -103,9 +110,9 @@ Singleton {
     function overwrite(name) {
         const l = clone(Settings.presets || []), p = l.find(x => x.name === name)
         if (!p) return
-        // visuais de antes do grupo da foto (que vem marcado por padrao) passam a guardar a foto ao atualizar
+        // visuais de antes dos grupos Perfil e Terminal (marcados por padrao) passam a guarda-los ao atualizar
         const gids = groupsOf(p.data)
-        if ((p.created || 0) < 1795402800000 && gids.indexOf("lock") >= 0 && gids.indexOf("profile") < 0) gids.push("profile")
+        if ((p.created || 0) < 1795402800000 && gids.indexOf("lock") >= 0) for (const g of ["profile", "terminal"]) if (gids.indexOf(g) < 0) gids.push(g)
         p.data = snapshot(gids, true, p.data.profileFace); p.created = Date.now()
         Settings.presets = l
     }
