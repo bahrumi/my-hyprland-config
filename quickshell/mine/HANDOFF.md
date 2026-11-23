@@ -91,7 +91,7 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 
 ### 2026-11-23, Claude Code (Opus) — barra solta sem faixa e estilos da barra mais claros
 
-- **Faixa sob a barra solta:** ainda aparecia com a barra "Solta" e o contorno desligado. Agora o `holds` do `Geometry.qml` também ignora barras soltas (`detOf`). A barra flutua a ~6 px da borda, igual às laterais.
+- **Faixa sob a barra solta:** ainda aparecia com a barra "Solta" e o contorno desligado. Agora o `holds` do `Geometry.qml` também ignora barras soltas (`detOf`). O fundo da barra solta é medido a partir de `Math.max(base, edge)`: com `inset = -2`, ele descia 11 px e o conteúdo, que o `BarWindow` mede a partir de `edge`, ficava fora do centro (o usuário viu). A barra continua a `edge + gap` da borda.
 - **Estilos da barra (`PageBars.qml`):**
   - ficaram três: "Presa na moldura", "Flutuante" e "Pílulas". Reta e Painel eram quase iguais a outros, e "Cores do tema" virou a opção "Pílulas na cor de destaque";
   - a escolha mostra o estilo atual (lido da barra) e a descrição dele;

@@ -199,7 +199,7 @@ Singleton {
             // sem contorno, so barra presa com fundo segura a faixa da moldura. Barra solta, "sem fundo" (pilulas) e painel acoplado (Inicio,
             // seletor, launcher, notificacoes, OSD) saem colados na borda da tela; antes a faixa do lado inteiro acendia junto
             const holds = i => outline || (!(bars[i].noBg && !bars[i].full) && !detOf(i) && !bars[i].picker && i !== nIdx && i !== oIdx)
-            const framed = idx.some(holds)
+            const framed = idx.some(holds)   // barra solta continua medida a partir de "edge" (o conteudo dela, no BarWindow, tambem)
             inset[s] = framed ? (full !== undefined ? edge + (tOf(full) - edge) * pf(full) : edge) : (outline ? edge : -2)
             zone[s] = framed ? Math.max(zmax, edge) : (outline ? edge : zmax)
         }
@@ -322,7 +322,7 @@ Singleton {
             for (const it of items) if (it.sep && !it.det && it.te - base > 1.5) sdf.push(blk(it, -60, it.te, it.ge, it.fe * 1.76, false))
             for (const it of S.dets) {
                 if (bars[it.i].noBg) continue
-                const th = thOf(it.i), v1f = base + it.lift + gapOf(it.i) + th, v1 = v1f - (1 - it.p) * (v1f + 6)
+                const th = thOf(it.i), v1f = Math.max(base, edge) + it.lift + gapOf(it.i) + th, v1 = v1f - (1 - it.p) * (v1f + 6)
                 if (v1 > 0.5) sdf.push(blk(it, v1 - th, v1, Math.min(th / 2, bars[it.i].radius ?? 14), 2 * gapOf(it.i), true))   // solta: so encosta (sem ponte) parada; liquida ao passar pela moldura
             }
             for (const it of items) {
@@ -332,7 +332,7 @@ Singleton {
                     : s === "bottom" ? { x: it.lo, y: H - t, w: it.hi - it.lo, h: t }
                     : { x: 0, y: it.lo, w: t, h: it.hi - it.lo }
                 res[it.i] = { side: s, rect: rect, lo: it.lo, hi: it.hi, zero: it.zero, vertical: !(s === "top" || s === "bottom"), t: t, cover: cover[it.i], fade: exitSet[it.i] ? Math.min(1, qv * 2.2) : 0, corner: it.att,
-                              hidden: it.hidden, detached: it.det, v0: it.det ? base + it.lift + gapOf(it.i) : 0, th: it.det ? thOf(it.i) : 0, overlap: (pRange && s === pSide && it.sep) ? Math.max(0, Math.min(1, (Math.min(it.hi, pRange[1]) - Math.max(it.lo, pRange[0])) / Math.max(1, it.hi - it.lo))) : 0 }
+                              hidden: it.hidden, detached: it.det, v0: it.det ? Math.max(base, edge) + it.lift + gapOf(it.i) : 0, th: it.det ? thOf(it.i) : 0, overlap: (pRange && s === pSide && it.sep) ? Math.max(0, Math.min(1, (Math.min(it.hi, pRange[1]) - Math.max(it.lo, pRange[0])) / Math.max(1, it.hi - it.lo))) : 0 }
             }
         }
 
@@ -386,7 +386,7 @@ Singleton {
             for (const it of S.dets) {
                 if (!drawPath && !bars[it.i].border && !bars[it.i].shadow) continue
                 const a = rev ? L - it.hi : it.lo, b = rev ? L - it.lo : it.hi
-                const th = thOf(it.i), v1f = base + it.lift + gapOf(it.i) + th
+                const th = thOf(it.i), v1f = Math.max(base, edge) + it.lift + gapOf(it.i) + th
                 const v1 = v1f - (1 - it.p) * (v1f + 6)   // p > 1 (curva elastica) passa um pouco do lugar
                 const v0 = v1 - th
                 const rr = Math.min(th / 2, bars[it.i].radius ?? 14)
