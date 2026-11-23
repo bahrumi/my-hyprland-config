@@ -196,8 +196,12 @@ Singleton {
             const zone1 = i => !hides(i) || (bars[i].reserve === "always" && !closed) ? tOf(i)
                 : bars[i].reserve === "follow" ? edge + (tOf(i) - edge) * Math.min(1, pf(i)) : 0
             const zmax = idx.reduce((m, i) => Math.max(m, zone1(i)), 0)
-            inset[s] = idx.length ? (full !== undefined ? edge + (tOf(full) - edge) * pf(full) : edge) : (outline ? edge : -2)
-            zone[s] = idx.length ? Math.max(zmax, edge) : (outline ? edge : 0)
+            // sem contorno, so barra com fundo segura a faixa da moldura. Barra "sem fundo" (pilulas) e painel acoplado (Inicio,
+            // seletor, launcher, notificacoes, OSD) saem colados na borda da tela; antes a faixa do lado inteiro acendia junto
+            const holds = i => outline || (!(bars[i].noBg && !bars[i].full) && !bars[i].picker && i !== nIdx && i !== oIdx)
+            const framed = idx.some(holds)
+            inset[s] = framed ? (full !== undefined ? edge + (tOf(full) - edge) * pf(full) : edge) : (outline ? edge : -2)
+            zone[s] = framed ? Math.max(zmax, edge) : (outline ? edge : zmax)
         }
 
         const res = new Array(bars.length).fill(null)

@@ -78,6 +78,13 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 
 ## Registro (mais recente primeiro)
 
+### 2026-11-23, Claude Code (Opus) — sem contorno, nada acende faixa na borda
+
+- **Sintoma (relatado pelo usuário, com print):** com a barra "Sem fundo" (pílulas) e o contorno desligado, a faixa de 9 px (`edge`) aparecia no lado da barra. Ao abrir o seletor, o launcher ou o Início acoplados num lado sem barra, uma faixa fina acendia no lado inteiro.
+- **Correção em `Geometry.qml`:** sem contorno, só barra com fundo segura a faixa da moldura (`holds`/`framed`). Barra sem fundo e painéis (`picker`, notificações, OSD) saem colados na borda da tela (`inset = -2`).
+- **Espaço reservado:** a zona reservada desse lado vira só a da própria barra (`zmax`). Antes, abrir um painel num lado vazio reservava 9 px e empurrava as janelas.
+- **Verificação:** prints da borda de baixo (pílulas sem faixa) e do seletor à esquerda, abrindo e aberto.
+
 ### 2026-11-23, Claude Code (Opus) — foto de perfil nos visuais salvos
 
 - **Novo grupo "Foto de perfil" (`profileFace`), marcado por padrão:**
