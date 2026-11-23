@@ -46,19 +46,19 @@ float add(float d, vec2 px, vec4 b, vec4 p) {
     return smin(d, sdBox(px, b, p.x), p.y);
 }
 
-// reflexo (vidro fosco): o ponto da borda de um bloco (barra, pilula, painel) virado para a luz; mancha alongada ao longo
-// da borda e estreita para dentro. Se aquele lado estiver colado na moldura, a borda ali nao existe e o reflexo nao aparece
-float spark(vec2 px, vec4 b, vec2 lamp) {
-    vec2 c = (b.xy + b.zw) * 0.5, h = max((b.zw - b.xy) * 0.5, vec2(1.0));
-    vec2 L = normalize(lamp - c + vec2(0.0, 0.001));
-    float tx = h.x / max(abs(L.x), 1e-4), ty = h.y / max(abs(L.y), 1e-4);
-    vec2 spot = c + L * min(tx, ty);
-    vec2 nrm = ty < tx ? vec2(0.0, sign(L.y)) : vec2(sign(L.x), 0.0);
-    vec2 dq = px - spot;
-    float across = dot(dq, nrm);
-    vec2 along = dq - nrm * across;
-    float sA = clamp(length(h) * 0.45, 14.0, 90.0), sN = clamp(min(h.x, h.y) * 0.4, 6.0, 24.0);
-    return exp(-dot(along, along) / (sA * sA) - across * across / (sN * sN));
+// cintilos (vidro fosco): varios pontos pequenos e sutis ao longo da borda, em lugares sem padrao (hash por trecho de 84 px;
+// ~metade dos trechos fica sem), mais fortes onde a borda olha para a luz. Coordenada ao longo da borda: x nas bordas
+// deitadas, y nas de pe (deslocado para nao repetir o desenho das deitadas)
+float glints(vec2 px, vec2 n, float lit) {
+    float t = abs(n.y) > abs(n.x) ? px.x : px.y + 5000.0;
+    float sp = 84.0, c = floor(t / sp), g = 0.0;
+    for (int i = -1; i <= 1; i++) {
+        float k = c + float(i);
+        float h1 = fract(sin(k * 127.1) * 43758.5453), h2 = fract(sin(k * 311.7) * 24634.6345);
+        float x = (k + 0.2 + 0.6 * h1) * sp, w = 5.0 + 6.0 * h2;
+        g = max(g, smoothstep(0.35, 1.0, h2) * exp(-(t - x) * (t - x) / (w * w)));
+    }
+    return g * (0.3 + 0.7 * lit);
 }
 
 void main() {
@@ -85,33 +85,10 @@ void main() {
     // e mais forte num trecho e cai nas pontas, como o reflexo de uma janela no vidro (um fio uniforme parecia neon)
     // expoente baixo: a luz contorna as curvas e some aos poucos (com 3 ela apagava no meio da curva e a beirada escura aparecia)
     float lit = pow(max(dot(n, vec2(-0.33, -0.944)), 0.0), 1.6);
-    // vidro fosco: no lugar do fio continuo nas bordas viradas para cima, um reflexo por bloco (e um na borda de cima do buraco),
-    // no ponto virado para a luz. A luz fica dentro da tela, no alto (a luz da sala na frente do monitor): assim as barras
-    // coladas na moldura tambem brilham na borda que aparece. So perto da borda (a conta e cara)
+    // vidro fosco: no lugar do fio continuo nas bordas viradas para cima, cintilos pequenos espalhados pela borda.
+    // So perto da borda
     float hot = 0.0;
-    if (rimA > 0.001 && d > -14.0 * gl && d < 10.0 * gl) {
-        vec2 lamp = vec2(res.x * 0.38, res.y * 0.28);
-        // bordas do buraco (a beirada de dentro da moldura): um ponto em cada uma, alinhado com a luz, mais forte na mais perto
-        vec2 hc = clamp(lamp, hole.xy + holeR, hole.zw - holeR);
-        float fall = 0.55 * min(res.x, res.y), top = exp(-(lamp.y - hole.y) / fall);
-        vec2 q = px - vec2(hc.x, hole.y);
-        hot = exp(-q.x * q.x / 8100.0 - q.y * q.y / 64.0);
-        q = px - vec2(hc.x, hole.w);
-        hot = max(hot, exp(-(hole.w - lamp.y) / fall) / top * exp(-q.x * q.x / 8100.0 - q.y * q.y / 64.0));
-        q = px - vec2(hole.x, hc.y);
-        hot = max(hot, exp(-(lamp.x - hole.x) / fall) / top * exp(-q.y * q.y / 8100.0 - q.x * q.x / 64.0));
-        q = px - vec2(hole.z, hc.y);
-        hot = max(hot, exp(-(hole.z - lamp.x) / fall) / top * exp(-q.y * q.y / 8100.0 - q.x * q.x / 64.0));
-        if (count > 0) hot = max(hot, spark(px, b0, lamp));
-        if (count > 1) hot = max(hot, spark(px, b1, lamp));
-        if (count > 2) hot = max(hot, spark(px, b2, lamp));
-        if (count > 3) hot = max(hot, spark(px, b3, lamp));
-        if (count > 4) hot = max(hot, spark(px, b4, lamp));
-        if (count > 5) hot = max(hot, spark(px, b5, lamp));
-        if (count > 6) hot = max(hot, spark(px, b6, lamp));
-        if (count > 7) hot = max(hot, spark(px, b7, lamp));
-        hot *= 0.65;
-    }
+    if (rimA > 0.001 && d > -14.0 * gl && d < 10.0 * gl) hot = 0.55 * glints(px, n, lit);
     if (cov <= 0.0) {
         // por fora so um halo curto e discreto: o fundo daqui e desconhecido (wallpaper claro, app escuro) e luz so aparece no escuro;
         // grande, sumia no claro e exagerava no escuro. A difusao de verdade fica dentro do vidro (fundo conhecido, igual sempre).
