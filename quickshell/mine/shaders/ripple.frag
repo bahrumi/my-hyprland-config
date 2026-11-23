@@ -22,8 +22,9 @@ void main() {
     vec2 uv = qt_TexCoord0;
     vec2 d = (uv - 0.5) * vec2(aspect, 1.0);
     float r = length(d);
-    float front = progress * (0.5 * length(vec2(aspect, 1.0)) + 0.2);
-    float w = sin((r - front) * 34.0) * exp(-abs(r - front) * 11.0);
+    float front = progress * (0.5 * length(vec2(aspect, 1.0)) + 0.2) - 0.04;
+    float env = smoothstep(0.0, 0.1, progress) * (1.0 - smoothstep(0.8, 1.0, progress));   // sem onda parada no comeco nem no fim
+    float w = sin((r - front) * 34.0) * exp(-abs(r - front) * 11.0) * env;
     vec2 dir = r > 0.0001 ? d / r : vec2(0.0);
     vec2 off = dir * w * 0.014 * (1.0 - progress * 0.7) / vec2(aspect, 1.0);
     float m = smoothstep(front - 0.035, front + 0.035, r);     // 1 = fora da frente (antiga)

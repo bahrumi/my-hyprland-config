@@ -11,23 +11,24 @@ layout(std140, binding = 0) uniform buf {
 };
 layout(binding = 1) uniform sampler2D src1;
 layout(binding = 2) uniform sampler2D src2;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + seed * 17.0) * 43758.5453); }
-float noise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+vec4 A(vec2 uv) { return texture(src1, clamp(uv, 0.0, 1.0)); }
+vec4 B(vec2 uv) { return texture(src2, clamp(uv, 0.0, 1.0)); }
+// gira d pelo angulo e aproxima (k < 1) antes de voltar para coordenadas de textura
+vec2 twist(vec2 d, float ang, float k) {
+    float s = sin(ang), c = cos(ang);
+    return vec2(d.x * c - d.y * s, d.x * s + d.y * c) * k / vec2(aspect, 1.0) + 0.5;
 }
-float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; } return v; }
+
 void main() {
     vec2 uv = qt_TexCoord0;
     vec2 d = (uv - 0.5) * vec2(aspect, 1.0);
-    float r = length(d);
-    float k = sin(progress * 3.14159265);
-    // gira forte no centro e nada perto das bordas (senao a imagem girada sai da tela e estica faixas)
-    float ang = k * 2.2 * smoothstep(0.62, 0.0, r);
-    float s = sin(ang), co = cos(ang);
-    vec2 rd = vec2(d.x * co - d.y * s, d.x * s + d.y * co);
-    vec2 q = clamp(rd / vec2(aspect, 1.0) + 0.5, 0.0, 1.0);
-    float t = smoothstep(0.3, 0.7, progress);
-    fragColor = mix(texture(src1, q), texture(src2, q), t) * qt_Opacity;
+    // forca do giro: maxima no centro e zero antes dos cantos (a imagem girada nao sai da tela nem estica faixas)
+    float f = 1.0 - smoothstep(0.0, 0.85, length(d));
+    // uma volta inteira, sempre no mesmo sentido: o antigo gira de 0 a meia volta e o novo chega da outra meia volta ate parar.
+    // Antes o giro ia e voltava (desenrolava ao trocar). Os dois se aproximam um pouco no meio, como passando pelo redemoinho
+    const float T = 3.14159265;
+    float p = progress;
+    vec4 a = A(twist(d, T * p * f, 1.0 - 0.14 * p * f));
+    vec4 b = B(twist(d, -T * (1.0 - p) * f, 1.0 - 0.14 * (1.0 - p) * f));
+    fragColor = mix(a, b, smoothstep(0.32, 0.68, p)) * qt_Opacity;
 }

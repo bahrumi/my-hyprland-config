@@ -17,15 +17,20 @@ vec4 B(vec2 uv) { return texture(src2, clamp(uv, 0.0, 1.0)); }
 
 void main() {
     vec2 uv = qt_TexCoord0;
-    vec2 g = floor(vec2(uv.x * aspect, uv.y) * 38.0);
-    float h = hash(g);
-    float p = progress * 1.3 - 0.15;
-    float m = smoothstep(p - 0.08, p + 0.08, h);   // 1 = antigo
-    vec2 f = fract(vec2(uv.x * aspect, uv.y) * 38.0) - 0.5;
-    float star = smoothstep(0.5, 0.0, abs(f.x) + abs(f.y));   // brilho em losango
-    float edge = (1.0 - abs(m - 0.5) * 2.0);
-    vec4 c = mix(B(uv), A(uv), m);
-    c.rgb += glow.rgb * pow(edge, 3.0) * star * 1.1 * glow.a;
-    c.rgb += vec3(1.0) * pow(edge, 8.0) * star * 0.5;
+    float N = 46.0;
+    vec2 g = vec2(uv.x * aspect, uv.y) * N;
+    vec2 id = floor(g), f = fract(g) - 0.5;
+    // cada grao nasce como um ponto que cresce ate cobrir a celula (antes acendia um quadrado inteiro), em ordem
+    // quase aleatoria com uma leve varredura diagonal
+    float t = clamp((progress - hash(id) * 0.55 - (uv.x + uv.y) * 0.075) / 0.28, 0.0, 1.0);
+    t = t * t * (3.0 - 2.0 * t);
+    float lf = length(f), w = fwidth(lf);
+    float r = t * (0.72 + 2.0 * w);                 // passa da meia diagonal mesmo com celulas pequenas
+    float m = 1.0 - smoothstep(r - w, r, lf);       // 1 = nova
+    vec4 c = mix(A(uv), B(uv), m);
+    // estrelinha no nascimento do grao
+    float spark = sin(t * 3.14159265);
+    float star = max(0.0, 1.0 - (abs(f.x) * abs(f.y) * 60.0 + lf * 1.6));
+    c.rgb += glow.rgb * spark * star * 0.9 * glow.a + vec3(pow(spark, 3.0) * star * 0.35);
     fragColor = c * qt_Opacity;
 }

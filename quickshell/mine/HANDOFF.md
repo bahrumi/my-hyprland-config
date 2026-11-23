@@ -72,6 +72,23 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 
 ## Registro (mais recente primeiro)
 
+### 2026-11-22 (noite 4), Claude Code (Opus) — seletor ao segurar a seta e rework das transições
+
+- **Carrossel do seletor:**
+  - o PathView não anima mais nada sozinho (`NoHighlightRange`, `highlightMoveDuration: 0`);
+  - `pos` segue o alvo numa mola crítica no FrameClock. Segurando a seta, rola a velocidade constante, de 9 a 16 cartões/s, e freia sem passar do cartão seguinte;
+  - antes, cada repetição (35/s) virava um trecho próprio fora do compasso de 60 Hz;
+  - pegadinha: com duração, o PathView anima o offset mesmo em `NoHighlightRange` e briga com a mola. A cada troca de índice, `place()` devolve a posição;
+  - na gravação, segurar ficou liso (até 68 px/quadro constante). Restam quedas isoladas quando a NVIDIA troca de modo de energia (P5↔P3).
+- **Pico ao aplicar o wallpaper:** é a troca de paleta depois da transição. `ThemeColors.t = t` custa 26–29 ms de JS e o quadro seguinte 48–53 ms. Nesse instante nada mais se move na tela, e as transições gravadas na tela não perdem quadros. Para baixar esse custo, seria preciso que os painéis escondidos não recalculassem as cores na hora.
+- **Transições:**
+  - todas agora são exatas em p=0 e p=1;
+  - a borda do circlepit com raio zero desenhava um ponto parado no centro enquanto a imagem nova carregava (100–230 ms);
+  - ripple e CRT davam tranco no início e no fim;
+  - reescritas: espiral (uma volta inteira no mesmo sentido), pixelizar (blocos contínuos a partir do centro, média de 4 pontos e virada em onda), listras (borda suave, a imagem nova entra deslizando), peel (estava quebrado e virou um rolo), bolhas (onda do centro) e mágica (grãos redondos com estrela);
+  - banco de teste em `scripts/shader-bench/`.
+- **O usuário ainda precisa avaliar ao vivo:** dissolver, ondulação, persianas, doom, transição, CRT, glitch e estilhaços só receberam correções de ponta.
+
 ### 2026-11-22 (noite 3), Claude Code (Opus) — só notas
 
 - Revisei o commit `64ea01e` e o DESEMPENHO.md. Os diffs batem com o relato. O log do shell em uso tem apenas avisos de `textinput`.

@@ -24,16 +24,16 @@ void main() {
         float h = mix(1.0, 0.004, t * t);           // o antigo colapsa numa linha
         float y = (uv.y - 0.5) / h + 0.5;
         if (y >= 0.0 && y <= 1.0) { c = A(vec2(uv.x, y)); c.rgb *= 1.0 + 1.5 * t; }
-        float line = smoothstep(0.012, 0.0, abs(uv.y - 0.5)) * smoothstep(0.7, 1.0, t);
+        float line = (1.0 - smoothstep(0.0, 0.012, abs(uv.y - 0.5))) * smoothstep(0.7, 1.0, t);
         c.rgb += vec3(line);
     } else {
         float t = (p - 0.5) / 0.5;
         float h = mix(0.004, 1.0, 1.0 - (1.0 - t) * (1.0 - t));   // o novo abre da linha
         float y = (uv.y - 0.5) / h + 0.5;
         if (y >= 0.0 && y <= 1.0) { c = B(vec2(uv.x, y)); c.rgb *= 1.0 + 1.2 * (1.0 - t); }
-        float line = smoothstep(0.012, 0.0, abs(uv.y - 0.5)) * (1.0 - t);
+        float line = (1.0 - smoothstep(0.0, 0.012, abs(uv.y - 0.5))) * (1.0 - t);
         c.rgb += vec3(line);
     }
-    c.rgb *= 0.92 + 0.08 * sin(uv.y * 900.0);       // linhas de varredura
+    c.rgb *= 1.0 - 0.08 * sin(p * 3.14159265) * (0.5 - 0.5 * sin(uv.y * 900.0));   // linhas de varredura, so no meio da troca
     fragColor = c * qt_Opacity;
 }

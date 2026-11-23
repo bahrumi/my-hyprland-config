@@ -30,7 +30,7 @@ void main() {
         c = A(ou);
         if (r < R) c = mix(B(nu), c, smoothstep(R - 0.012, R, r));
     }
-    float rim = (1.0 - smoothstep(0.0, 0.03, abs(r - R))) * (1.0 - progress * 0.6);
+    float rim = (1.0 - smoothstep(0.0, 0.03, abs(r - R))) * (1.0 - progress * 0.6) * smoothstep(0.0, 0.06, progress);
     c.rgb = mix(c.rgb, c.rgb * 0.45, rim * 0.6) + glow.rgb * rim * 0.12 * glow.a;
     fragColor = c * qt_Opacity;
 }

@@ -46,6 +46,11 @@ O usuário alterna entre agentes neste projeto. Para todos ficarem a par, **siga
   - **nada escondido trabalha:** modos inativos não carregam imagens, e as animações de cor só rodam com o item visível (`enabled: targetProperty.object?.visible ?? false`);
   - **cache de trabalho repetido:** use como chave caminho, inode, tamanho, mtime e parâmetros, e grave de forma atômica;
   - **antes de aceitar:** compare pixels em progressos intermediários e repita o A/B com as mesmas entradas. Nas sondas, chame a função QML, nunca tecla simulada.
+- **Transições de wallpaper com shader:**
+  - em p=0, o resultado é exatamente o wallpaper antigo; em p=1, exatamente o novo. A imagem nova pode ainda estar carregando com o efeito já na tela, e qualquer coisa desenhada em p=0 aparece parada (foi o círculo parado no centro);
+  - o movimento segue um sentido só: girar e desgirar, ou pular de tamanho em degraus, parece bruto;
+  - nada de `smoothstep` com bordas invertidas (é indefinido no GLSL);
+  - confira com `scripts/shader-bench/bench.sh <saída> shaders/<nome>.frag`, que gera a folha de contato e a conferência das pontas.
 - **Preferências salvas que não se mudam sem pedir:**
   - o launcher flutuante usa a animação do Hyprland;
   - o menu de energia é a grade de blocos com avatar;
