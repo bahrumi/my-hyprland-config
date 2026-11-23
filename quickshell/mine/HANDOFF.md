@@ -49,6 +49,13 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 - Atalhos em `~/.config/hypr/quickshell.lua`: `switch_next`, `switch_prev` e `switch_go` (soltar Alt). Em `quickshell-keys.lua` eles substituem o Alt+Tab antigo.
 - O usuário ainda não confirmou que funciona com teclas reais.
 
+### Arquivos (gerenciador de arquivos próprio)
+- **Onde:** `apps/files/`, processo próprio (`qs -p apps/files/shell.qml`, `//@ pragma AppId mine-files`). Abra com `apps/files/arquivos [pasta|arquivo]` ou pelo `mine-files.desktop` (instalado em `~/.local/share/applications`). Com o app aberto, `arquivos` só pede uma janela nova pelo IPC; o processo sai quando a última janela fecha.
+- **Tema:** o app não instancia o `Settings` do shell (seria um segundo escritor do `settings.json`). Lê `~/.cache/quickshell-mine/theme-now.json`, que o `AppThemes.appTheme` grava (Timer de 400 ms, espera `Wallpaper.busy`). Sem o arquivo, usa as cores padrão e o vidro/destaque do `settings.json`.
+- **Material:** vidro só na moldura (lateral + barra, `Theme.frameA` = opacidade do vidro do shell); conteúdo a 94% (`Theme.contentA`), recortado por um retângulo de borda larga com buraco, para o vidro não somar por baixo do conteúdo. Menus e diálogos internos são sólidos: o desfoque do Hyprland não pega camadas da própria janela.
+- **Ajudante:** `apps/files/helper.py` (Python + Gio, protocolo de linhas JSON no topo). Nada usa `rm`: substituir manda o antigo para a lixeira; pasta movida entre discos = cópia + origem na lixeira; apagar de vez só em `trash:///`. Exceção: o pedaço incompleto de uma cópia cancelada (criado pela própria cópia).
+- **Testes sem input simulado:** IPC `filesdev` (sel, menu, preview, paste, answer…); `MINE_FILES_TAG=x` marca o título e `MINE_FILES_BOOKMARKS` troca o arquivo de favoritos. O `smoke.sh` tem uma seção do Arquivos.
+
 ### Desempenho medido
 - Seletor e shaders medidos novamente em 22/11. Consulte os resultados do commit `64ea01e` e o [método de otimização](DESEMPENHO.md).
 - Parado, o shell gasta ~4% de CPU. O visualizador fica só na tela principal, na GPU, e pula quadros iguais.
@@ -57,6 +64,10 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 ## Próximos passos (combinados ou propostos)
 
 - [ ] **Widgets:** o usuário testa com o mouse o arrasto com fantasma, soltar sobre outro widget e o arrasto em grupo. Avaliar se os outros widgets (usuário, tarefas, notas, timer, texto, imagem) também ficam com uma composição só, e se os layouts prontos antigos devem ser refeitos para a grade.
+
+- [ ] **Arquivos — o usuário testa com mouse e teclado:** arrastar para outro app e soltar de fora, retângulo de seleção, Shift/Ctrl, setas, digitar para saltar, F2, Del, Ctrl+Z, espaço. Montar/ejetar um pendrive de verdade.
+- [ ] **Arquivos como padrão de pastas:** o usuário decide. Comando: `xdg-mime default mine-files.desktop inode/directory` (hoje é `kitty-open.desktop`). Super+E abre o Thunar (`fileExplorer` em `~/.config/hypr/variables.lua`): trocar só se ele pedir (backup antes).
+- [ ] **Arquivos — depois:** abas, pasta que abre sozinha ao segurar um arraste (700 ms), senha para volume criptografado (hoje manda para o Thunar), "excluir de vez" onde não há lixeira (hoje só avisa). Thunar fica de reserva para smb/sftp, MTP e renomear em lote.
 
 - [ ] **Boas-vindas:** uma tela no primeiro uso (DankMaterialShell e Noctalia têm).
 - [ ] **Combinações que quebram:** testar as de barras e moldura (por exemplo barra solta + sem fundo + dividida em abas) e travar as quebradas.
@@ -77,6 +88,19 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 ---
 
 ## Registro (mais recente primeiro)
+
+### 2026-11-23, Claude Code (Opus) — app Arquivos, commit `901ee87`
+- **O que mudou:** gerenciador de arquivos próprio em `apps/files/` (processo separado), exportador de tema em `AppThemes.qml`, `scripts/thumbs.py` generalizado (`make`/`video`/`pdf`; a CLI do seletor ficou byte a byte igual), seção nova no `smoke.sh`, dock padrão com `mine-files` no lugar de `thunar`. No `settings.json` do usuário, `mine-files` entrou na dock depois do Brave (backup `settings.json.bak-20261123`). Novo arquivo fora do shell: `~/.local/share/applications/mine-files.desktop`.
+- **Decisões:**
+  - material híbrido combinado com o usuário (Apple HIG Materials: "não use Liquid Glass na camada de conteúdo"; Mica do Windows para janela de uso longo);
+  - FolderListModel + SortFilterProxyModel (Qt 6.12): ordem natural, pastas primeiro, filtro que pega pastas, sem recriar modelo por tecla (o Noctalia v4 recria);
+  - um MouseArea por cima da vista (delegates sem MouseArea), seleção num mapa por caminho, retângulo por linha/coluna (DMS);
+  - miniaturas pedidas 150 ms depois de parar de rolar, só dos visíveis (DMS e `DESEMPENHO.md`), cache em `~/.cache/quickshell-mine/thumbs/files` com chave caminho+inode+tamanho+mtime;
+  - progresso num botão que só aparece depois de 500 ms (Dolphin); aviso com "Desfazer" que substitui o anterior e concluídos somem em 3 s (Nautilus); conflito Pular/Manter os dois/Substituir + "fazer o mesmo nos próximos".
+  - Pesquisa completa em `LEARNINGS.md` ("Gerenciador de arquivos: referências").
+- **Medido:** abre em ~350–390 ms; janela nova com o app aberto ~90 ms; 0 de CPU parado (app e ajudante); app ~180 MB PSS, ajudante ~50 MB. `smoke.sh`: tudo certo.
+- **Problemas encontrados:** `gio copy` não copia pasta e sobrescreve sem perguntar; `/tmp` não tem lixeira (o app avisa e não substitui); `Process.write()` antes do `onStarted` se perde; `font.pixelSize` fracionado e propriedade `right` derrubam a carga; delegate com propriedade de mesmo nome do id de fora dá laço. Tudo em `RULES.md`.
+- **Não testado por mim (precisa de mouse/teclado reais):** arrastar e soltar, retângulo, teclas, montar/ejetar de verdade. Na segunda tela (DP-1) a barra do shell cobre o rodapé de uma janela lado a lado (a janela vai até a borda): parece faltar a reserva de espaço lá; não mexi.
 
 ### 2026-11-23, Claude Code (Opus) — sem contorno, nada acende faixa na borda
 
