@@ -18,6 +18,8 @@ O usuário alterna entre agentes neste projeto. Para todos ficarem a par, **siga
    Atualize também o "Estado atual" e a lista "Próximos passos" se mudaram.
 3. Aprendizados técnicos reutilizáveis vão em `~/.cache/quickshell-mine/parity/LEARNINGS.md`, sempre com a fonte. Regras e armadilhas de QML vão em `~/.cache/quickshell-mine/parity/RULES.md`.
 
+4. **Durante a rodada**, registre cada etapa validada enquanto os resultados estão disponíveis. Vale também para sessões só de pesquisa. No caderno, deixe a pergunta investigada, a fonte ou revisão estudada, o que foi observado, como isso afetou a decisão e o que o próximo agente ainda precisa testar. Guarde os números e o procedimento fora de `/tmp`. Para desempenho, siga o [método com exemplos medidos](DESEMPENHO.md).
+
 ## O projeto
 
 - **O que é:** o shell "mine", feito em Quickshell 0.3.2 com Qt 6.12, roda sobre o Hyprland 0.57 configurado em Lua, num Arch com NVIDIA.
@@ -37,6 +39,13 @@ O usuário alterna entre agentes neste projeto. Para todos ficarem a par, **siga
 - **Teste completo antes de commitar:** `~/.config/quickshell/mine/scripts/smoke.sh` precisa imprimir "tudo certo".
 - **Wallpaper:** não troque o do usuário. Para testar transições, use `qs -c mine ipc call panels set wallpaper '"<caminho>"'` e volte ao original (anote qual era antes). O usuário pode estar trocando ao mesmo tempo.
 - **Desempenho medido:** CPU por thread em `/proc/<pid>/task/*/stat`; quadros com `qs -c mine ipc call diag bench 2500`, a ação e depois `diag report`. Nada pode ficar animando ou repintando parado.
+- **Desempenho por padrão** (aprendido no commit `64ea01e`; detalhes em [DESEMPENHO.md](DESEMPENHO.md)). Vale para todo painel, lista ou shader novo:
+  - **trabalho pesado espera o gesto assentar:** a cada passo, atualize só o índice e a miniatura; decodifique a imagem grande depois que o foco parar, e cancele ao fechar;
+  - **visual derivado da posição real:** escala, opacidade e destaque vêm da posição do item, sem um Behavior próprio para cada um;
+  - **shader só onde pode haver pixel:** use malha e vertex shader para pular áreas que ficam sempre vazias; numa transição, só a borda da mistura lê as duas imagens;
+  - **nada escondido trabalha:** modos inativos não carregam imagens, e as animações de cor só rodam com o item visível (`enabled: targetProperty.object?.visible ?? false`);
+  - **cache de trabalho repetido:** use como chave caminho, inode, tamanho, mtime e parâmetros, e grave de forma atômica;
+  - **antes de aceitar:** compare pixels em progressos intermediários e repita o A/B com as mesmas entradas. Nas sondas, chame a função QML, nunca tecla simulada.
 - **Preferências salvas que não se mudam sem pedir:**
   - o launcher flutuante usa a animação do Hyprland;
   - o menu de energia é a grade de blocos com avatar;

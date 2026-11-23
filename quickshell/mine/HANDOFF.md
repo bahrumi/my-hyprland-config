@@ -46,6 +46,7 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 - O usuário ainda não confirmou que funciona com teclas reais.
 
 ### Desempenho medido
+- Seletor e shaders medidos novamente em 22/11. Consulte os resultados do commit `64ea01e` e o [método de otimização](DESEMPENHO.md).
 - Parado, o shell gasta ~4% de CPU. O visualizador fica só na tela principal, na GPU, e pula quadros iguais.
 - Memória: ~830 MB (EGL só da NVIDIA; 17 janelas). Cada janela custa ~12 MB.
 
@@ -59,17 +60,30 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 - [ ] **Barras para dentro da moldura?** Elas também ficam um quadro fora de compasso quando empurradas por um painel. Mas na moldura (tela cheia), o relógio e o visualizador forçariam redesenhar a tela inteira e o desfoque. Medir antes.
 - [ ] **Outras animações no FrameClock:** pílula das abas, OSD, Alt+Tab. Ainda usam NumberAnimation (timer do Qt).
 - [ ] **Juntar as janelas pequenas** (volume, popup, Alt+Tab; ~12 MB cada) e decidir sobre um plugin C++. O usuário liberou programas C++ fora do Quickshell, como parte do pacote.
-- [ ] **Transição de wallpaper:** medir de novo as travadas ocasionais.
+- [ ] **Transição de wallpaper:** localizar o pico isolado na aplicação da imagem. Comparar o momento da leitura, apresentação do último quadro, atualização da paleta e exportação do tema.
 
 ## Problemas conhecidos
 
-- **Primeira abertura:** a primeira vez que se abre o seletor de wallpaper depois de reiniciar trava ~110 ms, porque as miniaturas ainda não estão carregadas. O Codex tirou o carregamento antecipado de todas as miniaturas.
+- **Abertura a frio:** o pico histórico de ~110 ms foi medido antes do cache de miniaturas. A medição recente esperou a inicialização do shell. Uma primeira abertura imediata após o login, com cache vazio, ainda precisa de medição própria.
 - **Troca de cores:** a troca única ainda custa um quadro de ~40 ms no fim da transição de wallpaper.
 - **Avisos no log:** os "qt.svg Duplicate unique style id", "Cannot create children for a parent that is in a different thread" e "Requested image from unknown handle" são antigos e conhecidos.
 
 ---
 
 ## Registro (mais recente primeiro)
+
+### 2026-11-22 (noite 3), Claude Code (Opus) — só notas
+
+- Revisei o commit `64ea01e` e o DESEMPENHO.md. Os diffs batem com o relato. O log do shell em uso tem apenas avisos de `textinput`.
+- Os padrões viraram regra em AGENTS.md, no item "Desempenho por padrão".
+- Hipótese para o pico ao aplicar (31–43 ms, contra 25–28 antes): com a pré-carga esperando 180 ms, um Enter logo depois de navegar chega antes da imagem grande estar decodificada. Para testar, compare o pico aplicando logo após o passo e após 1 s parado.
+
+### 2026-11-22, Codex — desempenho do shell, commit `64ea01e`
+
+- O seletor mantém as miniaturas durante a navegação e prepara o wallpaper grande após o foco estabilizar. O destaque acompanha a posição do cartão. A moldura evita desenhar o centro vazio, e a análise de luminância dos widgets reutiliza o recorte já calculado.
+- Nos quatro ensaios de navegação, os quadros acima de 20 ms passaram de 232 no total para zero. O usuário testou o resultado no desktop e avaliou o desempenho como excelente.
+- A prévia e seu cancelamento passaram no carrossel e na grade em dois monitores. Os 232 QML e os 21 shaders compilaram, e o teste completo do shell terminou com “tudo certo”. As sondas temporárias foram retiradas.
+- A aplicação do wallpaper ainda apresentou um pico de 43 ms na retomada. O p95 foi de 17 ms. O guia reúne os tempos por rodada, os limites do ensaio e o caminho de investigação para o próximo agente. [Como investigar desempenho](DESEMPENHO.md)
 
 ### 2026-11-22 (noite 2), Claude Code (Opus) — commit 471a7e9
 - **Queixa do usuário:** o shell parecia mais lento, com os cards do seletor aparecendo atrasados.
