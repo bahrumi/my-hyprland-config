@@ -170,7 +170,8 @@ Singleton {
             danger: s(Theme.danger), secondary: s(Theme.secondary), tertiary: s(Theme.tertiary), primaryContainer: s(Theme.primaryContainer),
             primaryContainerInk: s(Theme.primaryContainerInk), surfaceLow: s(Theme.surfaceLow), surfaceHighest: s(Theme.surfaceHighest),
             rimLight: s(Theme.rimLight), glass: Settings.glass, glassOpacity: Settings.glassOpacityEff, glassContent: Settings.glassContentEff,
-            glassRim: Settings.glassRim, roundness: Settings.roundness, font: Theme.font, mono: Theme.mono, animSpeed: Motion.speed
+            glassRim: Settings.glassRim, roundness: Settings.roundness, font: Theme.font, mono: Theme.mono, animSpeed: Motion.speed,
+            terminal: Terminal.term
         })
     }
     onAppThemeChanged: appThemeT.restart()
@@ -180,5 +181,38 @@ Singleton {
         interval: 400
         running: true
         onTriggered: { if (Wallpaper.busy) { restart(); return } appThemeOut.setText(root.appTheme) }
+    }
+
+    // icone do app Arquivos: a pasta do shell (mesma forma dos icones do app) no tom do destaque. O dock e o launcher usam o
+    // arquivo versionado pelas cores (Icons.overrides: url nova quando o tema troca); a copia fixa no hicolor serve aos outros
+    // programas (Icon=mine-files no .desktop)
+    readonly property string filesIcon: {
+        const h = c => "" + Qt.rgba(c.r, c.g, c.b, 1)
+        const mix = (a, b, t) => Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1)
+        const f = Theme.accent, top = mix(f, Qt.rgba(1, 1, 1, 1), 0.18), bk = mix(f, Theme.bg, 0.42)   // branco como cor: com o texto "#ffffff" a mistura dava NaN (topo preto)
+        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 42 42"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">'
+            + '<stop offset="0" stop-color="' + h(top) + '"/><stop offset="1" stop-color="' + h(f) + '"/></linearGradient></defs>'
+            + '<path d="M5 13a4 4 0 0 1 4-4h9.2a3 3 0 0 1 2.1.9l2.4 2.4a3 3 0 0 0 2.1.9H39a4 4 0 0 1 4 4v19a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z" fill="' + h(bk) + '"/>'
+            + '<path d="M5 20a4 4 0 0 1 4-4h30a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z" fill="url(#g)"/>'
+            + '<rect x="18.5" y="25" width="11" height="3.2" rx="1.6" fill="' + h(Theme.accentText) + '" fill-opacity="0.5"/></svg>'
+    }
+    readonly property string filesIconFile: home + "/.cache/quickshell-mine/icons/mine-files-" + Qt.md5(filesIcon).substring(0, 10) + ".svg"
+    onFilesIconChanged: filesIconT.restart()
+    Process {
+        id: filesIconW
+        property string out
+        onExited: Icons.overrides = Object.assign({}, Icons.overrides, { "mine-files": "file://" + out })
+    }
+    Timer {
+        id: filesIconT
+        interval: 450
+        running: true
+        onTriggered: {
+            if (Wallpaper.busy) { restart(); return }
+            filesIconW.out = root.filesIconFile
+            filesIconW.command = ["sh", "-c", 'mkdir -p "$(dirname "$2")" "$(dirname "$3")" && printf "%s" "$1" > "$2" && cp "$2" "$3"', "sh",
+                root.filesIcon, root.filesIconFile, root.home + "/.local/share/icons/hicolor/scalable/apps/mine-files.svg"]
+            filesIconW.running = false; filesIconW.running = true
+        }
     }
 }

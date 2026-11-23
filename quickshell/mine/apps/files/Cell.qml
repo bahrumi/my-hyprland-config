@@ -35,24 +35,14 @@ Item {
         border.width: c.cur || br.dropIdx === c.index ? 1.5 : 0
         border.color: Theme.tint(0.7)
     }
-    Image {
-        id: thumb
+    FileIcon {
         anchors.centerIn: plate
-        width: c.isz; height: c.isz
-        source: c.thumbSrc
-        sourceSize: Qt.size(c.isz * 2, c.isz * 2)
-        fillMode: Image.PreserveAspectFit
-        asynchronous: true
-        visible: status === Image.Ready
-    }
-    Image {
-        anchors.centerIn: plate
-        width: c.isz; height: c.isz
-        visible: !thumb.visible
-        source: thumb.visible ? "" : Mime.icon(c.name, c.model.fileIsDir, c.path)
-        sourceSize: Qt.size(c.isz, c.isz)
-        asynchronous: true
-        opacity: c.name.startsWith(".") ? 0.55 : 1
+        size: c.isz
+        name: c.name
+        path: c.path
+        dir: c.model.fileIsDir
+        thumb: c.thumbSrc
+        tint: c.model.fileIsDir ? (br.colors[c.path] ?? "") : ""
     }
     Rectangle {
         anchors.centerIn: label

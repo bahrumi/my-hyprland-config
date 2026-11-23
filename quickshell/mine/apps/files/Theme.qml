@@ -13,7 +13,7 @@ Singleton {
     property var t: ({})
     property var s: ({})
     FileView {
-        path: Quickshell.env("HOME") + "/.cache/quickshell-mine/theme-now.json"
+        path: Quickshell.env("MINE_FILES_THEME") || (Quickshell.env("HOME") + "/.cache/quickshell-mine/theme-now.json")   // MINE_FILES_THEME: outro tema, para testar
         watchChanges: true
         printErrors: false
         onFileChanged: reload()

@@ -13,7 +13,8 @@ FloatingWindow {
     required property string start
     signal gone
     signal spawn(string path)
-    title: (Quickshell.env("MINE_FILES_TAG") !== "" ? "[" + Quickshell.env("MINE_FILES_TAG") + "] " : "") + Places.title(path) + " — Arquivos"
+    readonly property string tag: Quickshell.env("MINE_FILES_TAG") || ""
+    title: (tag !== "" ? "[" + tag + "] " : "") + Places.title(path) + " — Arquivos"
     implicitWidth: 1120
     implicitHeight: 720
     minimumSize: Qt.size(640, 420)
@@ -22,7 +23,18 @@ FloatingWindow {
     onVisibleChanged: if (!visible) gone()
 
     // partes para as sondas de teste (shell.qml, IPC filesdev)
-    readonly property var parts: ({ br: br, menu: menu, preview: preview, search: search, nameField: nameField, chooser: chooser, renamer: renamer, ask: ask, conflict: conflict })
+    readonly property var parts: ({ br: br, menu: menu, preview: preview, search: search, nameField: nameField, chooser: chooser, renamer: renamer, ask: ask, conflict: conflict, huePick: huePick })
+
+    // ---------- modo e ordem (por janela; lembrados por pasta em Prefs) ----------
+    property string viewMode: "grid"
+    property string sortKey: "name"
+    property bool rev: false
+    function loadView(): void { const f = Prefs.forFolder(path); viewMode = f.view; sortKey = f.sort; rev = f.rev }
+    function setView(v: string): void { viewMode = v; Prefs.remember(path, viewMode, sortKey, rev) }
+    function setSort(k: string): void { if (sortKey === k) rev = !rev; else { sortKey = k; rev = false } Prefs.remember(path, viewMode, sortKey, rev) }
+    function setRev(r: bool): void { rev = r; Prefs.remember(path, viewMode, sortKey, rev) }
+    function openTerminal(dir: string): void { if (dir !== "" && dir !== "trash:") Helper.terminal(dir) }
+    onPathChanged: if (path !== "") loadView()
 
     // ---------- navegacao ----------
     property string path: ""
@@ -92,6 +104,15 @@ FloatingWindow {
         if (br.mode !== "folder") return
         Helper.create(path, !file, r => { if ((r.created || []).length) br.expect(r.created[0], true) })
     }
+    // cor de pasta: vale para todas as pastas selecionadas; "" volta ao tom do tema
+    function setColor(rows: var, value: string): void {
+        const ps = rows.filter(r => r.dir).map(r => r.path)
+        if (ps.length) Helper.req("setcolor", { paths: ps, value: value }, r => { Helper.errs(r); br.loadColors() })
+    }
+    function colorOf(rows: var): string {
+        const vs = rows.filter(r => r.dir).map(r => br.colors[r.path] ?? "")
+        return vs.every(v => v === vs[0]) ? (vs[0] ?? "") : "mixed"
+    }
     function copyPaths(): void { if (sel.length) { Quickshell.clipboardText = sel.map(r => r.path).join("\n"); Helper.note("Caminho copiado", false, false) } }
     function renameAt(i: int): void {
         const r = br.rowAt(i)
@@ -144,10 +165,13 @@ FloatingWindow {
             { text: "Colar dentro", icon: "paste", visible: !!one && one.dir, act: () => Helper.paste(one.path) },
             { text: "Renomear…", icon: "pencil", keys: "F2", visible: !!one, act: () => renameAt(br.indexOf(one.path)) },
             { text: "Copiar caminho", icon: "link", act: copyPaths },
+            { sep: true, visible: br.mode === "folder" && rows.some(r => r.dir) },
+            { swatches: true, visible: br.mode === "folder" && rows.some(r => r.dir), current: colorOf(rows),
+              pick: k => setColor(rows, k), custom: () => huePick.show(rows.filter(r => r.dir), colorOf(rows)) },
             { sep: true },
             { text: Places.isFav(one ? one.path : "") ? "Remover dos favoritos" : "Adicionar aos favoritos", icon: "star", visible: !!one && one.dir,
               act: () => Places.isFav(one.path) ? Places.removeFav(one.path) : Places.addFav(one.path) },
-            { text: "Abrir no terminal", icon: "console", visible: !!one && one.dir, act: () => Helper.terminal(one.path) },
+            { text: "Abrir terminal aqui", icon: "console", visible: !!one && one.dir, act: () => openTerminal(one.path) },
             { text: "Pré-visualizar", icon: "eye", keys: "Espaço", visible: !!one, act: () => preview.show(one) },
             { sep: true },
             { text: "Mover para a lixeira", icon: "trash", keys: "Del", danger: true, act: trashSel },
@@ -168,19 +192,23 @@ FloatingWindow {
             { text: "Mostrar ocultos", on: Prefs.hidden, keys: "Ctrl+H", act: () => Prefs.hidden = !Prefs.hidden },
             { sep: true },
             { text: Places.isFav(path) ? "Remover dos favoritos" : "Adicionar aos favoritos", icon: "star", act: () => Places.isFav(path) ? Places.removeFav(path) : Places.addFav(path) },
-            { text: "Abrir no terminal", icon: "console", act: () => Helper.terminal(path) },
+            { text: "Abrir terminal aqui", icon: "console", keys: "F4", act: () => openTerminal(path) },
             { text: "Propriedades da pasta", icon: "info", act: () => { br.clearSel(); Prefs.props = true } }
         ], x, y)
     }
     function mainMenu(): void {
         const p = moreBtn.mapToItem(win.contentItem, moreBtn.width - 252, moreBtn.height + 6)
-        const sortBy = (k, t) => ({ text: t, on: Prefs.sort === k, act: () => { if (Prefs.sort === k) Prefs.rev = !Prefs.rev; else { Prefs.sort = k; Prefs.rev = false } } })
+        const sortBy = (k, t) => ({ text: t, on: sortKey === k, act: () => setSort(k) })
+        const viewAs = (v, t, keys) => ({ text: t, on: viewMode === v, keys: keys, act: () => setView(v) })
         menu.show([
             { text: "Nova pasta", icon: "folderPlus", keys: "Ctrl+Shift+N", enabled: br.mode === "folder", act: () => newFolder(false) },
             { text: "Nova janela", icon: "openNew", keys: "Ctrl+N", act: () => spawn(path) },
+            { text: "Abrir terminal aqui", icon: "console", keys: "F4", enabled: !inTrash, act: () => openTerminal(path) },
             { sep: true },
             sortBy("name", "Ordenar por nome"), sortBy("time", "Ordenar por data"), sortBy("size", "Ordenar por tamanho"), sortBy("type", "Ordenar por tipo"),
-            { text: "Ordem inversa", on: Prefs.rev, act: () => Prefs.rev = !Prefs.rev },
+            { text: "Ordem inversa", on: rev, act: () => setRev(!rev) },
+            { sep: true },
+            viewAs("grid", "Grade", "Ctrl+1"), viewAs("list", "Lista", "Ctrl+2"), viewAs("compact", "Lista compacta", "Ctrl+3"),
             { sep: true },
             { text: "Mostrar ocultos", on: Prefs.hidden, keys: "Ctrl+H", act: () => Prefs.hidden = !Prefs.hidden },
             { text: "Painel de propriedades", on: Prefs.props, keys: "Alt+Enter", act: () => Prefs.props = !Prefs.props },
@@ -196,7 +224,7 @@ FloatingWindow {
             { text: "Abrir", icon: "folderOpen", enabled: e.path !== "", act: () => go(e.path, false) },
             { text: "Abrir em nova janela", icon: "openNew", enabled: e.path !== "" && e.path !== "trash:", act: () => spawn(e.path) },
             { text: "Remover dos favoritos", icon: "star", visible: e.fav, act: () => Places.removeFav(e.path) },
-            { text: "Abrir no terminal", icon: "console", visible: e.path !== "" && e.path !== "trash:", act: () => Helper.terminal(e.path) },
+            { text: "Abrir terminal aqui", icon: "console", visible: e.path !== "" && e.path !== "trash:", act: () => openTerminal(e.path) },
             { text: "Montar", icon: "disk", visible: !!e.dev && !e.dev.mounted, act: () => side.mountAndGo(e.dev) },
             { text: e.dev && e.dev.canEject ? "Ejetar" : "Desmontar", icon: "eject", visible: !!e.dev && e.dev.mounted, act: () => side.eject(e.dev) },
             { text: "Esvaziar a lixeira…", icon: "trash", danger: true, visible: e.path === "trash:", act: emptyTrash }
@@ -217,8 +245,11 @@ FloatingWindow {
     Key { sequence: "Alt+Up"; onActivated: win.up() }
     Key { sequence: "Alt+Home"; onActivated: win.go(Places.home, false) }
     Key { sequence: "Ctrl+Shift+N"; onActivated: win.newFolder(false) }
-    Key { sequence: "Ctrl+1"; onActivated: Prefs.view = "grid" }
-    Key { sequence: "Ctrl+2"; onActivated: Prefs.view = "list" }
+    Key { sequence: "Ctrl+1"; onActivated: win.setView("grid") }
+    Key { sequence: "Ctrl+2"; onActivated: win.setView("list") }
+    Key { sequence: "Ctrl+3"; onActivated: win.setView("compact") }
+    Key { sequence: "F4"; onActivated: win.openTerminal(win.path) }
+    Key { sequence: "Ctrl+Alt+T"; onActivated: win.openTerminal(win.path) }
     Key { sequence: "Ctrl+="; onActivated: Prefs.zoom = Math.min(Prefs.sizes.length - 1, Prefs.zoom + 1) }
     Key { sequence: "Ctrl++"; onActivated: Prefs.zoom = Math.min(Prefs.sizes.length - 1, Prefs.zoom + 1) }
     Key { sequence: "Ctrl+-"; onActivated: Prefs.zoom = Math.max(0, Prefs.zoom - 1) }
@@ -309,8 +340,11 @@ FloatingWindow {
             id: rights
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             spacing: 2
-            IconBtn { icon: "grid"; tip: "Grade (Ctrl+1)"; on: Prefs.view === "grid"; onClicked: Prefs.view = "grid" }
-            IconBtn { icon: "list"; tip: "Lista (Ctrl+2)"; on: Prefs.view === "list"; onClicked: Prefs.view = "list" }
+            IconBtn { icon: "console"; tip: "Abrir terminal aqui (F4)"; enabled: !win.inTrash; onClicked: win.openTerminal(win.path) }
+            Item { width: 6; height: 1 }
+            IconBtn { icon: "grid"; tip: "Grade (Ctrl+1)"; on: win.viewMode === "grid"; onClicked: win.setView("grid") }
+            IconBtn { icon: "list"; tip: "Lista (Ctrl+2)"; on: win.viewMode === "list"; onClicked: win.setView("list") }
+            IconBtn { icon: "compact"; tip: "Lista compacta (Ctrl+3)"; on: win.viewMode === "compact"; onClicked: win.setView("compact") }
             Item {
                 id: jobsBtn
                 width: visible ? 36 : 0; height: 34
@@ -380,6 +414,10 @@ FloatingWindow {
             id: br
             anchors { top: banner.bottom; left: parent.left; right: props.left; bottom: status.top }
             path: win.path
+            viewMode: win.viewMode
+            sortKey: win.sortKey
+            rev: win.rev
+            onSortBy: k => win.setSort(k)
             focus: true
             onActivate: rows => win.openRows(rows)
             onMenuAt: (rows, x, y) => win.itemMenu(rows, x, y)
@@ -394,6 +432,7 @@ FloatingWindow {
             width: visible ? Math.min(300, parent.width * 0.34) : 0
             rows: win.sel
             folder: win.path
+            colors: br.colors
         }
         Item {
             id: status
@@ -615,10 +654,12 @@ FloatingWindow {
                 required property var modelData
                 width: parent.width; height: 52; radius: Theme.radius
                 color: Theme.fill
-                Image {
+                FileIcon {
                     x: 12; anchors.verticalCenter: parent.verticalCenter
-                    width: 30; height: 30; sourceSize: Qt.size(30, 30)
-                    source: conflict.c ? Mime.icon(Helper.base(conflict.c.dst), conflict.c.isDir, conflict.c.dst) : ""
+                    size: 32
+                    name: conflict.c ? Helper.base(conflict.c.dst) : ""
+                    path: conflict.c ? conflict.c.dst : ""
+                    dir: conflict.c ? conflict.c.isDir : false
                 }
                 Column {
                     x: 54; anchors.verticalCenter: parent.verticalCenter
@@ -634,6 +675,64 @@ FloatingWindow {
             Btn { text: "Pular"; onClicked: conflict.answer("skip") },
             Btn { text: "Manter os dois"; onClicked: conflict.answer("keep") },
             Btn { text: "Substituir"; kind: "accent"; onClicked: conflict.answer("replace") }
+        ]
+    }
+
+    // matiz livre da pasta: claridade e saturacao vem do tema (nada berrante nem ilegivel); guarda so o matiz
+    Modal {
+        id: huePick
+        property var rows: []
+        property real hue: 210
+        function show(rs: var, cur: string): void {
+            rows = rs
+            const h = Art.hueOf(cur)
+            hue = h >= 0 ? h : Math.max(0, Theme.accent.hslHue) * 360
+            title = "Cor da pasta"
+            subtitle = rs.length === 1 ? "“" + rs[0].name + "”" : rs.length + " pastas"
+            open()
+        }
+        cardWidth: 400
+        onDismissed: close()
+        FileIcon { anchors.horizontalCenter: parent.horizontalCenter; size: 88; dir: true; name: ""; path: ""; tint: "h:" + Math.round(huePick.hue) }
+        Item {
+            width: parent.width
+            height: 30
+            Rectangle {
+                id: hueBar
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width
+                height: 14
+                radius: 7
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Art.tintOf("h:0") }
+                    GradientStop { position: 1 / 6; color: Art.tintOf("h:60") }
+                    GradientStop { position: 2 / 6; color: Art.tintOf("h:120") }
+                    GradientStop { position: 3 / 6; color: Art.tintOf("h:180") }
+                    GradientStop { position: 4 / 6; color: Art.tintOf("h:240") }
+                    GradientStop { position: 5 / 6; color: Art.tintOf("h:300") }
+                    GradientStop { position: 1; color: Art.tintOf("h:359") }
+                }
+            }
+            Rectangle {
+                x: huePick.hue / 360 * hueBar.width - width / 2
+                anchors.verticalCenter: parent.verticalCenter
+                width: 24; height: 24; radius: 12
+                color: Art.tintOf("h:" + Math.round(huePick.hue))
+                border.width: 3
+                border.color: Theme.text
+            }
+            MouseArea {
+                anchors.fill: parent
+                preventStealing: true
+                function at(x: real): void { huePick.hue = Math.max(0, Math.min(359, x / width * 360)) }
+                onPressed: m => at(m.x)
+                onPositionChanged: m => at(m.x)
+            }
+        }
+        buttons: [
+            Btn { text: "Cancelar"; kind: "ghost"; onClicked: huePick.close() },
+            Btn { text: "Aplicar"; kind: "accent"; onClicked: { huePick.close(); win.setColor(huePick.rows, "h:" + Math.round(huePick.hue)) } }
         ]
     }
 

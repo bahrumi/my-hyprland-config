@@ -15,7 +15,7 @@ Singleton {
         eyeOff: 0xF0209, plus: 0xF0415, copy: 0xF018F, cut: 0xF0190, paste: 0xF0192, pencil: 0xF03EB, info: 0xF02FD, close: 0xF0156,
         check: 0xF012C, console: 0xF018D, refresh: 0xF0450, undo: 0xF054C, redo: 0xF044E, openNew: 0xF03CC, apps: 0xF003B,
         link: 0xF0337, lock: 0xF033E, dots: 0xF01D9, menu: 0xF035C, selectAll: 0xF0486, alert: 0xF0028, zoomIn: 0xF034B,
-        zoomOut: 0xF034A, play: 0xF040A, pause: 0xF03E4, history: 0xF02DA, templates: 0xF09ED, upload: 0xF0552
+        zoomOut: 0xF034A, play: 0xF040A, pause: 0xF03E4, history: 0xF02DA, templates: 0xF09ED, upload: 0xF0552, compact: 0xF0571
     })
     function g(n: string): string { return String.fromCodePoint(map[n] ?? 0xF0214) }
 }

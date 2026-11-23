@@ -1,4 +1,5 @@
 // Linha da lista: icone, nome, data, tamanho e tipo (ou local, na busca e na lixeira). Sem MouseArea.
+// Lista compacta (br.compact): linha de 28 px e icone de 18 (o glifo da linguagem sozinho, como no Zed).
 import QtQuick
 import "util.js" as U
 
@@ -8,7 +9,7 @@ Item {
     required property int index
     property Item br
     width: ListView.view.width
-    height: 40
+    height: br.rowH
     readonly property string path: model.filePath
     readonly property string name: model.fileName
     readonly property bool dir: model.fileIsDir
@@ -33,30 +34,21 @@ Item {
         Item {
             width: parent.width - 170 - 96 - (br.wide ? 150 : 0)
             height: parent.height
-            Image {
-                id: thumb
+            FileIcon {
                 x: 0; anchors.verticalCenter: parent.verticalCenter
-                width: 24; height: 24
-                source: c.thumbSrc
-                sourceSize: Qt.size(48, 48)
-                fillMode: Image.PreserveAspectFit
-                asynchronous: true
-                visible: status === Image.Ready
-            }
-            Image {
-                x: 0; anchors.verticalCenter: parent.verticalCenter
-                width: 24; height: 24
-                visible: !thumb.visible
-                source: thumb.visible ? "" : Mime.icon(c.name, c.dir, c.path)
-                sourceSize: Qt.size(24, 24)
-                asynchronous: true
-                opacity: c.name.startsWith(".") ? 0.55 : 1
+                size: br.compact ? 18 : 24
+                name: c.name
+                path: c.path
+                dir: c.dir
+                thumb: c.thumbSrc
+                tint: c.dir ? (br.colors[c.path] ?? "") : ""
             }
             Txt {
-                x: 34; width: parent.width - 40
+                x: br.compact ? 28 : 34; width: parent.width - x - 6
                 anchors.verticalCenter: parent.verticalCenter
                 text: c.name
                 elide: Text.ElideMiddle
+                font.pixelSize: br.compact ? 12 : 13
                 opacity: c.name.startsWith(".") ? 0.7 : 1
             }
         }

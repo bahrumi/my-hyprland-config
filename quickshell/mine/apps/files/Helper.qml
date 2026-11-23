@@ -219,7 +219,8 @@ Singleton {
     // ---------- abrir ----------
     function open(path: string): void { Quickshell.execDetached(["gio", "open", path]) }
     function openWith(path: string, desktopFile: string): void { Quickshell.execDetached(["gio", "launch", desktopFile, path]) }
-    function terminal(dir: string): void { Quickshell.execDetached(["kitty", "--directory", dir]) }
+    // o terminal padrao do shell (Terminal.term, exportado no theme-now.json), aberto ja na pasta (diretorio de trabalho)
+    function terminal(dir: string): void { Quickshell.execDetached({ command: [Theme.v("terminal", "kitty")], workingDirectory: dir }) }
 
     // ---------- miniaturas: pedidas 150 ms depois que a rolagem para, so dos itens visiveis (DMS, DESEMPENHO.md) ----------
     property var thumbUrl: ({})    // "caminho|tamanho|mtime" -> url ("" = sem miniatura)

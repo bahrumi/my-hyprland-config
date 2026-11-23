@@ -20,8 +20,13 @@ Singleton {
 
     function res(n) { const e = root.ic[n]; return e ? "file://" + root.dirs[e[0]] + "/" + n + e[1] : "" }
     // nome do icone (ou caminho) -> url do arquivo; tenta variacoes comuns e depois o reserva; "" se nada servir
+    // icones gerados pelo shell (ex.: o do app Arquivos no tom do destaque, AppThemes): nome -> url versionada.
+    // Quem chama path() num binding le "overrides" e refaz quando o tema troca (url nova = a imagem recarrega)
+    property var overrides: ({})
     function path(name, fallback) {
         const n = (name || "").trim()
+        const o = root.overrides[n]
+        if (o) return o
         if (n !== "") {
             if (n.startsWith("/")) return "file://" + n
             if (n.indexOf("://") > 0) return n

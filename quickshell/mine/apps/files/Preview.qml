@@ -12,22 +12,26 @@ Item {
     property var row: null
     property real prog: 1
     property string text: ""
+    property string html: ""
     property bool binary: false
     property bool truncated: false
     property var du: null
     readonly property string kind: row ? (row.dir ? "dir" : Mime.kind(row.name)) : ""
-    readonly property bool textual: kind === "text" || kind === "code" || kind === "html" || kind === "" || kind === "svg"
+    readonly property bool textual: row && !row.dir && (Art.textual(row.name) || kind === "" || kind === "svg")
     signal navigate(int dx, int dy)
     signal openIt
     function show(r: var): void { if (!visible) { visible = true; anim.restart() } row = r; load(); card.forceActiveFocus() }
     function close(): void { visible = false; row = null; text = "" }
     function load(): void {
-        text = ""; binary = false; truncated = false; du = null
+        text = ""; html = ""; binary = false; truncated = false; du = null
         if (!row) return
         const p = row.path
         if (kind === "dir") Helper.req("du", { paths: [p] }, r => { if (pv.row && pv.row.path === p) pv.du = r })
         else if (kind === "pdf") Helper.want(p, 1400, 0)
-        else if (textual && kind !== "svg") Helper.req("read", { path: p, max: 200000 }, r => { if (!pv.row || pv.row.path !== p) return; pv.text = r.text || ""; pv.binary = !!r.binary || !!r.error; pv.truncated = !!r.truncated })
+        else if (textual && kind !== "svg") Helper.req("read", { path: p, max: 200000, ext: Mime.suffix(row.name), hl: Art.hl }, r => {
+            if (!pv.row || pv.row.path !== p) return
+            pv.text = r.text || ""; pv.html = r.html || ""; pv.binary = !!r.binary || !!r.error; pv.truncated = !!r.truncated
+        })
     }
     NumberAnimation { id: anim; target: pv; property: "prog"; from: 0; to: 1; duration: Theme.dur(180); easing.type: Easing.OutCubic }
 
@@ -63,11 +67,12 @@ Item {
         Item {
             id: top
             width: parent.width; height: 56
-            Image {
+            FileIcon {
                 x: 18; anchors.verticalCenter: parent.verticalCenter
-                width: 28; height: 28
-                source: pv.row ? Mime.icon(pv.row.name, pv.row.dir, pv.row.path) : ""
-                sourceSize: Qt.size(28, 28)
+                size: 30
+                name: pv.row ? pv.row.name : ""
+                path: pv.row ? pv.row.path : ""
+                dir: pv.row ? pv.row.dir : false
             }
             Column {
                 x: 56; anchors.verticalCenter: parent.verticalCenter
@@ -118,7 +123,7 @@ Item {
                     id: te
                     width: parent.width
                     padding: 18
-                    text: pv.text
+                    text: pv.html !== "" ? pv.html : pv.text
                     readOnly: true
                     selectByMouse: true
                     wrapMode: TextEdit.WrapAnywhere
@@ -127,14 +132,14 @@ Item {
                     selectedTextColor: Theme.accentText
                     font.family: Theme.mono
                     font.pixelSize: 12
-                    textFormat: TextEdit.PlainText
+                    textFormat: pv.html !== "" ? TextEdit.RichText : TextEdit.PlainText
                 }
             }
             Column {
                 anchors.centerIn: parent
                 spacing: 12
                 visible: pv.kind === "dir" || (!img.visible && pv.kind !== "video" && pv.kind !== "audio" && (pv.binary || (!pv.textual)))
-                Image { anchors.horizontalCenter: parent.horizontalCenter; width: 128; height: 128; source: pv.row ? Mime.icon(pv.row.name, pv.row.dir, pv.row.path) : ""; sourceSize: Qt.size(128, 128) }
+                FileIcon { anchors.horizontalCenter: parent.horizontalCenter; size: 128; name: pv.row ? pv.row.name : ""; path: pv.row ? pv.row.path : ""; dir: pv.row ? pv.row.dir : false }
                 Txt {
                     anchors.horizontalCenter: parent.horizontalCenter
                     color: Theme.muted

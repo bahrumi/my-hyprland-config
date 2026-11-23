@@ -42,7 +42,7 @@ ShellRoot {
         target: "filesdev"
         function go(p: string): void { const q = decodeURIComponent(p); root.w().go(q.startsWith("/") || q === "trash:" ? q : root.w().path + "/" + q, false) }
         function sel(names: string): void { const ns = decodeURIComponent(names).split("|"); const b = root.w().parts.br; b.selectPaths(ns.map(n => n.startsWith("/") ? n : root.w().path + "/" + n)) }
-        function view(v: string): void { Prefs.view = v }
+        function view(v: string): void { root.w().setView(v) }
         function zoom(z: int): void { Prefs.zoom = z }
         function props(on: bool): void { Prefs.props = on }
         function menu(): void { const b = root.w().parts.br; root.w().itemMenu(b.selRows, 300, 120) }
@@ -61,6 +61,9 @@ ShellRoot {
         function paste(): void { Helper.paste(root.w().path) }
         function trash(): void { root.w().trashSel() }
         function undo(): void { Helper.undo() }
+        function huepick(): void { const x = root.w(); x.parts.huePick.show(x.sel.filter(r => r.dir), "") }
+        function color(v: string): void { const x = root.w(); x.setColor(x.sel, decodeURIComponent(v)) }
+        function termtest(out: string): void { Quickshell.execDetached({ command: ["sh", "-c", "pwd > " + decodeURIComponent(out)], workingDirectory: root.w().path }) }
         function clip(ps: string): void { Helper.setClip(decodeURIComponent(ps).split("|"), false) }
         function answer(a: string): void { root.w().parts.conflict.answer(a) }
         function chooser(): void { root.w().parts.chooser.show(root.w().sel[0]) }

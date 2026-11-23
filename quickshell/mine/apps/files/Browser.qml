@@ -16,7 +16,13 @@ FocusScope {
     property string filter: ""
     property bool deep: false                 // busca recursiva (Enter na busca)
     readonly property string mode: path === "trash:" ? "trash" : (deep && filter !== "" ? "search" : "folder")
-    readonly property bool grid: Prefs.view === "grid"
+    property string viewMode: "grid"          // grid | list | compact (a janela lembra por pasta)
+    property string sortKey: "name"           // name | time | size | type
+    property bool rev: false
+    readonly property bool grid: viewMode === "grid"
+    readonly property bool compact: viewMode === "compact"
+    readonly property int rowH: compact ? 28 : 40
+    signal sortBy(string key)
     readonly property Item view: loader.item
     readonly property int count: view ? view.count : 0
     readonly property bool loading: mode === "folder" ? fm.status === FolderListModel.Loading : (mode === "search" ? searching : false)
@@ -56,15 +62,15 @@ FocusScope {
         sorters: [
             RoleSorter { roleName: "fileIsDir"; sortOrder: Qt.DescendingOrder; priority: 0 },
             RoleSorter {
-                roleName: Prefs.sort === "size" ? "fileSize" : "fileModified"
-                enabled: Prefs.sort === "time" || Prefs.sort === "size"
-                sortOrder: Prefs.rev ? Qt.AscendingOrder : Qt.DescendingOrder     // mais novo / maior primeiro
+                roleName: br.sortKey === "size" ? "fileSize" : "fileModified"
+                enabled: br.sortKey === "time" || br.sortKey === "size"
+                sortOrder: br.rev ? Qt.AscendingOrder : Qt.DescendingOrder     // mais novo / maior primeiro
                 priority: 1
             },
-            StringSorter { roleName: "fileSuffix"; enabled: Prefs.sort === "type"; caseSensitivity: Qt.CaseInsensitive; sortOrder: Prefs.rev ? Qt.DescendingOrder : Qt.AscendingOrder; priority: 1 },
+            StringSorter { roleName: "fileSuffix"; enabled: br.sortKey === "type"; caseSensitivity: Qt.CaseInsensitive; sortOrder: br.rev ? Qt.DescendingOrder : Qt.AscendingOrder; priority: 1 },
             StringSorter {
                 roleName: "fileName"; numericMode: true; caseSensitivity: Qt.CaseInsensitive; priority: 2
-                sortOrder: Prefs.sort === "name" && Prefs.rev ? Qt.DescendingOrder : Qt.AscendingOrder
+                sortOrder: br.sortKey === "name" && br.rev ? Qt.DescendingOrder : Qt.AscendingOrder
             }
         ]
     }
@@ -88,7 +94,7 @@ FocusScope {
     Timer { id: searchT; interval: 250; onTriggered: br.runSearch() }
     onModeChanged: { clearSel(); if (mode === "search") runSearch(); else if (searchId) { Helper.cancelReq(searchId); searchId = 0; searching = false } if (mode === "trash") loadTrash() }
     onFilterChanged: if (mode === "search") searchT.restart()
-    onPathChanged: { clearSel(); anchor = -1; if (view) view.currentIndex = -1 }
+    onPathChanged: { clearSel(); anchor = -1; if (view) view.currentIndex = -1; loadColors() }
     function runSearch(): void {
         if (searchId) Helper.cancelReq(searchId)
         found.clear()
@@ -112,6 +118,14 @@ FocusScope {
             for (const it of (r.items || []).sort((a, b) => b.date - a.date))
                 trashM.append({ fileName: it.name, filePath: Places.trashDir + "/" + it.name, fileIsDir: it.isDir, fileSize: it.size, fileModified: it.date * 1000, fileSuffix: Mime.suffix(it.name), uri: it.uri, orig: it.orig })
         })
+    }
+
+    // cores de pasta da pasta aberta (metadados do gio, lidos pelo ajudante em lote a cada pasta)
+    property var colors: ({})
+    function loadColors(): void {
+        const p = path
+        if (mode !== "folder" || p === "") { colors = ({}); return }
+        Helper.req("colors", { dir: p }, r => { if (br.path === p) br.colors = r.colors || ({}) })
     }
 
     // ---------- selecao ----------
@@ -173,7 +187,7 @@ FocusScope {
         else { selectOnly(i); anchor = i }
         setCurrent(i)
     }
-    function pageRows(): int { return view ? Math.max(1, Math.floor(view.height / (grid ? view.cellHeight : 40))) : 1 }
+    function pageRows(): int { return view ? Math.max(1, Math.floor(view.height / (grid ? view.cellHeight : rowH))) : 1 }
     Keys.onPressed: e => {
         const shift = e.modifiers & Qt.ShiftModifier, ctrl = e.modifiers & Qt.ControlModifier
         switch (e.key) {
@@ -225,7 +239,7 @@ FocusScope {
         property bool alignRight: false
         property bool sortable: br.mode === "folder"
         height: parent.height
-        readonly property bool on: Prefs.sort === key && sortable
+        readonly property bool on: br.sortKey === key && sortable
         Row {
             anchors.verticalCenter: parent.verticalCenter
             anchors.right: hc.alignRight ? parent.right : undefined
@@ -233,13 +247,13 @@ FocusScope {
             x: hc.alignRight ? 0 : 30
             spacing: 4
             Txt { text: hc.label; font.pixelSize: 12; font.weight: hc.on ? Font.DemiBold : Font.Medium; color: hc.on ? Theme.text : Theme.muted }
-            Glyph { visible: hc.on; name: Prefs.rev ? "chevUp" : "chevDown"; size: 14; color: Theme.muted }
+            Glyph { visible: hc.on; name: br.rev ? "chevUp" : "chevDown"; size: 14; color: Theme.muted }
         }
         MouseArea {
             anchors.fill: parent
             enabled: hc.sortable
             cursorShape: hc.sortable ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onClicked: { if (Prefs.sort === hc.key) Prefs.rev = !Prefs.rev; else { Prefs.sort = hc.key; Prefs.rev = false } }
+            onClicked: br.sortBy(hc.key)
         }
     }
 
@@ -262,6 +276,7 @@ FocusScope {
             model: br.model
             cacheBuffer: Math.max(0, height)
             boundsBehavior: Flickable.StopAtBounds
+            clip: true
             currentIndex: -1
             keyNavigationEnabled: false
             highlightFollowsCurrentItem: false
@@ -278,6 +293,7 @@ FocusScope {
             model: br.model
             cacheBuffer: Math.max(0, height)
             boundsBehavior: Flickable.StopAtBounds
+            clip: true
             currentIndex: -1
             keyNavigationEnabled: false
             highlightFollowsCurrentItem: false
@@ -412,7 +428,7 @@ FocusScope {
                 const r0 = Math.max(0, Math.floor(y0 / ch)), r1 = Math.floor(y1 / ch)
                 for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const i = r * v.cols + c; if (i < br.count) { const row = br.rowAt(i); s[row.path] = row } }
             } else {
-                const r0 = Math.max(0, Math.floor(y0 / 40)), r1 = Math.min(br.count - 1, Math.floor(y1 / 40))
+                const r0 = Math.max(0, Math.floor(y0 / br.rowH)), r1 = Math.min(br.count - 1, Math.floor(y1 / br.rowH))
                 for (let i = r0; i <= r1; i++) { const row = br.rowAt(i); s[row.path] = row }
             }
             br.sel = s; br.selRev++

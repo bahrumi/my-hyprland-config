@@ -7,9 +7,12 @@ Item {
     id: pp
     property var rows: []
     property string folder
+    property var colors: ({})
     property var info: null
     property var du: null
     property int duId: 0
+    property string snippet: ""
+    property bool snippetRich: false
     readonly property var one: rows.length === 1 ? rows[0] : (rows.length === 0 && folder !== "trash:" ? { path: folder, name: Places.title(folder), dir: true } : null)
     onRowsChanged: refresh.restart()
     onFolderChanged: refresh.restart()
@@ -18,10 +21,19 @@ Item {
     function load(): void {
         if (!visible) return
         if (duId) { Helper.cancelReq(duId); duId = 0 }
-        info = null; du = null
+        info = null; du = null; snippet = ""
         const paths = rows.length ? rows.map(r => r.path) : (folder === "trash:" ? [] : [folder])
         if (!paths.length) return
         if (one) { const p = one.path; Helper.req("info", { path: p }, r => { if (pp.one && pp.one.path === p) pp.info = r.error ? null : r }) }
+        if (one && !one.dir && Art.textual(one.name)) {
+            const sp = one.path
+            Helper.req("read", { path: sp, max: 2500, ext: Mime.suffix(one.name), hl: Art.hl }, r => {
+                if (!pp.one || pp.one.path !== sp || r.error || r.binary) return
+                const lines = (r.html || r.text || "").split("\n").slice(0, 16).join("\n")
+                pp.snippetRich = !!r.html
+                pp.snippet = r.html && !lines.endsWith("</pre>") ? lines + "</pre>" : lines
+            })
+        }
         if (rows.length !== 1 || one.dir) duId = Helper.req("du", { paths: paths }, r => { pp.duId = 0; if (!r.error) pp.du = r })
     }
     readonly property string thumbSrc: one && !one.dir && Mime.thumbable(one.name) ? (Helper.thumbRev, Helper.thumb(one.path, 256, info ? info.mtime * 1000 : 0) ?? "") : ""
@@ -38,26 +50,45 @@ Item {
             x: 18; y: 18
             width: parent.width - 36
             spacing: 14
+            // previa: miniatura na largura do painel, trecho do texto com realce, ou o icone
             Item {
                 width: parent.width
-                height: 128
+                height: big.visible ? Math.min(200, Math.max(90, width * big.implicitHeight / Math.max(1, big.implicitWidth))) : snip.visible ? 190 : 116
                 Image {
                     id: big
-                    anchors.centerIn: parent
-                    width: 120; height: 120
+                    anchors.fill: parent
                     source: pp.thumbSrc
-                    sourceSize: Qt.size(240, 240)
+                    sourceSize: Qt.size(560, 400)
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
-                    visible: status === Image.Ready
+                    visible: status === Image.Ready && pp.thumbSrc !== ""
                 }
-                Image {
+                Rectangle {
+                    id: snip
+                    anchors.fill: parent
+                    visible: !big.visible && pp.snippet !== ""
+                    radius: Theme.radius
+                    color: Theme.track
+                    clip: true
+                    Text {
+                        x: 12; y: 10
+                        width: parent.width - 24
+                        text: pp.snippet
+                        textFormat: pp.snippetRich ? Text.RichText : Text.PlainText
+                        color: Theme.text
+                        font.family: Theme.mono
+                        font.pixelSize: 11
+                        wrapMode: Text.NoWrap
+                    }
+                }
+                FileIcon {
                     anchors.centerIn: parent
-                    width: 96; height: 96
-                    visible: !big.visible
-                    source: pp.one ? Mime.icon(pp.one.name, pp.one.dir, pp.one.path) : Mime.first(["folder"])
-                    sourceSize: Qt.size(96, 96)
-                    asynchronous: true
+                    visible: !big.visible && !snip.visible
+                    size: 96
+                    name: pp.one ? pp.one.name : "itens"
+                    path: pp.one ? pp.one.path : ""
+                    dir: pp.one ? pp.one.dir : true
+                    tint: pp.one && pp.one.dir ? (pp.colors[pp.one.path] ?? "") : ""
                 }
             }
             Txt {

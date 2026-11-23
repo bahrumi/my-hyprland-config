@@ -484,7 +484,102 @@ def h_read(m, cancel):
     trunc = len(data) > mx
     data = data[:mx]
     dec = codecs.getincrementaldecoder("utf-8")("replace")
-    return {"text": dec.decode(data, final=not trunc), "truncated": trunc, "binary": False}
+    text = dec.decode(data, final=not trunc)
+    out = {"text": text, "truncated": trunc, "binary": False}
+    pal = m.get("hl")
+    if isinstance(pal, dict) and len(text) <= HL_MAX:
+        try:
+            out["html"] = highlight(text, get(m, "ext", str, "").lower(), pal)
+        except Exception:
+            pass
+    return out
+
+
+# ---------- realce de sintaxe (pre-visualizacao) ----------
+# Pequeno e por familia de linguagem: comentario, texto, numero, palavra-chave (e titulo/codigo no Markdown).
+# As cores vem do QML (tema); sem pygments de proposito (nada instalado alem do que o shell ja usa).
+HL_MAX = 60000
+_KW = set("""if else elif for while do return break continue switch case default goto try catch except finally throw throws raise
+with as in is not and or new delete class struct enum union interface trait impl fn func function def lambda let var const val
+static public private protected internal virtual override abstract final sealed readonly mut ref pub use mod crate super self this
+import from export package module namespace using include require extends implements typedef type template typename auto void
+int long short char float double bool boolean string str byte unsigned signed async await yield defer go chan select range map
+match where loop unsafe extern inline volatile register sizeof typeof instanceof local then end elseif until repeat nil null none
+true false True False None undefined property signal readonly required alias component pragma echo fi esac done""".split())
+_FAM = {"c": "c", "h": "c", "cpp": "c", "cc": "c", "cxx": "c", "hpp": "c", "hh": "c", "rs": "c", "go": "c", "java": "c", "kt": "c",
+        "js": "c", "mjs": "c", "cjs": "c", "ts": "c", "tsx": "c", "jsx": "c", "qml": "c", "cs": "c", "swift": "c", "glsl": "c",
+        "frag": "c", "vert": "c", "css": "c", "scss": "c", "json": "c", "jsonc": "c", "zig": "c", "php": "c", "dart": "c",
+        "py": "hash", "sh": "hash", "bash": "hash", "zsh": "hash", "fish": "hash", "rb": "hash", "pl": "hash", "toml": "hash",
+        "yaml": "hash", "yml": "hash", "conf": "hash", "nix": "hash", "r": "hash", "cmake": "hash", "desktop": "hash", "ini": "hash",
+        "lua": "dash", "sql": "dash", "hs": "dash", "html": "ml", "htm": "ml", "xml": "ml", "svg": "ml", "md": "md", "markdown": "md"}
+_COM = {"c": r"//[^\n]*|/\*[\s\S]*?\*/", "hash": r"#[^\n]*", "dash": r"--[^\n]*", "ml": r"<!--[\s\S]*?-->", "md": r"(?!x)x"}
+_STR = r'"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|`(?:\\.|[^`\\])*`'
+_NUM = r"\b0[xX][0-9a-fA-F_]+\b|\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?\b"
+_RX = {}
+
+
+def _rx(fam):
+    if fam not in _RX:
+        if fam == "md":
+            pat = r"(?P<kw>^#{1,6} [^\n]*)|(?P<str>`[^`\n]+`|```[\s\S]*?```)|(?P<num>\*\*[^*\n]+\*\*)"
+        elif fam == "ml":
+            pat = r"(?P<com>" + _COM["ml"] + r")|(?P<str>" + _STR + r")|(?P<kw></?[A-Za-z][\w:.-]*|/?>)"
+        else:
+            pat = r"(?P<com>" + _COM[fam] + r")|(?P<str>" + _STR + r")|(?P<num>" + _NUM + r")|(?P<word>[A-Za-z_]\w*)"
+        _RX[fam] = re.compile(pat, re.M)
+    return _RX[fam]
+
+
+def highlight(text, ext, pal):
+    fam = _FAM.get(ext)
+    esc = lambda t: t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    if not fam:
+        return None
+    col = {k: str(pal.get(k, "")) for k in ("kw", "str", "num", "com")}
+    out, pos = [], 0
+    for mt in _rx(fam).finditer(text):
+        kind = mt.lastgroup
+        if kind == "word":
+            if mt.group() not in _KW:
+                continue
+            kind = "kw"
+        out.append(esc(text[pos:mt.start()]))
+        style = "color:" + col[kind] + (";font-style:italic" if kind == "com" else ";font-weight:600" if kind == "kw" else "")
+        out.append('<span style="' + style + '">' + esc(mt.group()) + "</span>")
+        pos = mt.end()
+    out.append(esc(text[pos:]))
+    return "<pre>" + "".join(out) + "</pre>"
+
+
+# ---------- cor de pasta (metadados do gio: nada e escrito dentro da pasta; copiar/mover com o Gio leva junto) ----------
+COLOR_ATTR = "metadata::mine-color"
+
+
+def h_colors(m, cancel):
+    d = get(m, "dir", str)
+    out = {}
+    en = Gio.File.new_for_path(d).enumerate_children("standard::name," + COLOR_ATTR, NOFOLLOW, cancel)
+    for info in en:
+        v = info.get_attribute_string(COLOR_ATTR)
+        if v:
+            out[os.path.join(d, info.get_name())] = v
+    en.close(None)
+    return {"colors": out}
+
+
+def h_setcolor(m, cancel):
+    v = str(m.get("value") or "")
+    errs = []
+    for p in m.get("paths") or []:
+        f = Gio.File.new_for_path(str(p))
+        try:
+            if v:
+                f.set_attribute_string(COLOR_ATTR, v, NOFOLLOW, cancel)
+            else:
+                f.set_attribute(COLOR_ATTR, Gio.FileAttributeType.INVALID, None, NOFOLLOW, cancel)
+        except GLib.Error as e:
+            errs.append({"path": str(p), "msg": e.message})
+    return {"errors": errs}
 
 
 def h_trashlist(m, cancel):
@@ -1178,7 +1273,7 @@ def idh(fn):
 
 HANDLERS = {
     "thumb": h_thumb, "unthumb": h_unthumb,
-    "info": idh(h_info), "apps": idh(h_apps), "du": idh(h_du), "fs": idh(h_fs), "read": idh(h_read), "trashlist": idh(h_trashlist),
+    "info": idh(h_info), "apps": idh(h_apps), "du": idh(h_du), "fs": idh(h_fs), "read": idh(h_read), "trashlist": idh(h_trashlist), "colors": idh(h_colors), "setcolor": idh(h_setcolor),
     "search": h_search, "cancel": h_cancel, "resolve": h_resolve,
     "copy": h_job(run_copymove), "move": h_job(run_copymove), "trash": h_job(run_trash), "restore": h_job(run_restore),
     "rename": h_job(run_rename), "mkdir": h_job(run_new), "touch": h_job(run_new), "delete": h_job(run_delete),
