@@ -55,6 +55,9 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 - **Material:** vidro só na moldura (lateral + barra, `Theme.frameA` = opacidade do vidro do shell); conteúdo a 94% (`Theme.contentA`), recortado por um retângulo de borda larga com buraco, para o vidro não somar por baixo do conteúdo. Menus e diálogos internos são sólidos: o desfoque do Hyprland não pega camadas da própria janela.
 - **Ajudante:** `apps/files/helper.py` (Python + Gio, protocolo de linhas JSON no topo). Nada usa `rm`: substituir manda o antigo para a lixeira; pasta movida entre discos = cópia + origem na lixeira; apagar de vez só em `trash:///`. Exceção: o pedaço incompleto de uma cópia cancelada (criado pela própria cópia).
 - **Testes sem input simulado:** IPC `filesdev` (sel, menu, preview, paste, answer…); `MINE_FILES_TAG=x` marca o título e `MINE_FILES_BOOKMARKS` troca o arquivo de favoritos. O `smoke.sh` tem uma seção do Arquivos.
+- **Ícones (2ª rodada):** formas próprias (pasta de duas camadas, folha com dobra) geradas em SVG com as cores do tema em `Art.qml` (data: URL, trocam sozinhas com o tema) + emblema: glifo da linguagem (Nerd Font já instalada; `FONTES.md`) ou da pasta especial. Abaixo de 28 px, arquivo vira só o glifo (Zed). Cor de pasta: `metadata::mine-color` do gio (nome semântico harmonizado com o destaque, ou `h:<matiz>`).
+- **Ícone da dock:** `AppThemes.filesIcon` grava `~/.cache/quickshell-mine/icons/mine-files-<md5>.svg` e põe a url em `Icons.overrides` (quem chama `Icons.path()` num binding refaz quando o tema troca); a cópia `~/.local/share/icons/hicolor/scalable/apps/mine-files.svg` serve aos outros programas (`Icon=mine-files`).
+- **Testes:** a instância de teste roda como `qs -p shell.qml` (caminho relativo) e as sondas vão por `qs ipc --pid`; nunca mire pela classe `mine-files` nem por `qs -p <caminho completo>`: o usuário pode ter o Arquivos aberto. `MINE_FILES_THEME=<json>` troca o tema só da instância de teste.
 
 ### Desempenho medido
 - Seletor e shaders medidos novamente em 22/11. Consulte os resultados do commit `64ea01e` e o [método de otimização](DESEMPENHO.md).
@@ -88,6 +91,12 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 ---
 
 ## Registro (mais recente primeiro)
+
+### 2026-11-23, Claude Code (Opus) — Arquivos: ícones, cor de pasta, terminal, prévia, modos, commit `550f365`
+- **O que mudou:** os quatro pedidos do usuário mais o ícone da dock (ver "Estado atual > Arquivos"). Terminal padrão do shell (`Terminal.term`, exportado no `theme-now.json`) aberto na pasta por `execDetached({command, workingDirectory})`: barra, menus, F4 e Ctrl+Alt+T. Prévia com realce de sintaxe feito no ajudante (sem pygments; cores de editor harmonizadas com o tema). Lista compacta (28 px). Modo e ordem lembrados por pasta (`Prefs.folders`, até 400; pasta nova usa a última escolha).
+- **Decisões:** glifos de marca da Nerd Font local em vez do Simple Icons (pediria download; registrado em `FONTES.md` como alternativa). Cores de pasta harmonizadas com o destaque (Blend.harmonize: até 15°) e com saturação/claridade do tema, para combinar e mudar junto. O destaque do Material escuro é pastel: o realce de código usa saturação própria (0,62) para não sair quase branco.
+- **Erros meus corrigidos:** o título mostrava "[null]" sem `MINE_FILES_TAG`; meu script de teste moveu por alguns segundos a janela do Arquivos do usuário (mirava pela classe) e algumas sondas foram para a instância dele; o `smoke.sh` antigo fechava "a instância" pelo caminho (fecharia a dele). Tudo passou a ir pelo pid. A lista não era recortada (última linha sob a barra de status).
+- **Pendente:** o ícone novo da dock só aparece no próximo reinício do shell (o arquivo gerado no reinício das 09:10 saiu com o topo preto; a sessão MyShell corrigiu a mistura com branco às 09:12). A instância do Arquivos que o usuário abriu às 09:04 fechou às 09:10:18, junto do reinício feito pelo `smoke.sh`; o log não mostra erro e, nos meus testes, o reinício não fecha o app (o `qs -c mine kill` só lista o shell). Vale observar.
 
 ### 2026-11-23, Claude Code (Opus) — visuais salvos guardam quase toda a aparência
 
