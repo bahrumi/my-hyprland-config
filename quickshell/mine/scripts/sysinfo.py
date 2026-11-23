@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Coletor compartilhado pelo SysInfo.qml: uma linha JSON por segundo enquanto houver consumidores.
-# Sem dependencias alem do Python; a GPU NVIDIA vem do nvidia-smi.
-import json, os, platform, shutil, subprocess, sys, time
+# Sem dependencias alem do Python; a GPU NVIDIA vem do nvidia-smi, a AMD do sysfs do amdgpu.
+import glob, json, os, platform, shutil, subprocess, sys, time
 
 def read(p, d=""):
     try:
@@ -93,6 +93,19 @@ def _gpu_reader():
 if GPU:
     _gpu_reader()
 
+# AMD (amdgpu): uso, VRAM e temperatura direto do sysfs, sem processo nenhum (Intel nao expoe o uso ali)
+AMD = None if GPU else next((d for d in sorted(glob.glob("/sys/class/drm/card[0-9]*/device"))
+                             if os.path.exists(d + "/gpu_busy_percent")), None)
+def amd_gpu():
+    try:
+        name = read(AMD + "/product_name").strip() or "AMD Radeon"
+        temp = next((int(read(h).strip()) // 1000 for h in sorted(glob.glob(AMD + "/hwmon/hwmon*/temp1_input"))), 0)
+        return {"name": name, "usage": int(read(AMD + "/gpu_busy_percent").strip()),
+                "memUsed": int(read(AMD + "/mem_info_vram_used", "0").strip() or 0),
+                "memTotal": int(read(AMD + "/mem_info_vram_total", "0").strip() or 0), "temp": temp}
+    except (ValueError, TypeError):
+        return None
+
 def static():
     model = ""
     for line in read("/proc/cpuinfo").splitlines():
@@ -135,7 +148,7 @@ def main():
             "rx": max(0, (rx1 - rx0) / dt), "tx": max(0, (tx1 - tx0) / dt),
             "load": [round(x, 2) for x in os.getloadavg()],
             "uptime": float(read("/proc/uptime", "0").split()[0]),
-            "gpu": _gpu_last,
+            "gpu": _gpu_last if GPU else amd_gpu() if AMD else None,
         }
         if tick % 10 == 0:
             out["disks"] = disks()

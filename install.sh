@@ -120,7 +120,7 @@ NOTES=()                 # avisos para o resumo final
 if [ "$UNINSTALL" = 1 ]; then
     say "Desinstalar o Quickshell \"mine\""
     [ "$DRY" = 1 ] && say "(--dry-run: nada sera alterado)"
-    note "Vou: parar o shell, restaurar os seus arquivos do Hyprland/kitty/GTK que editei, tirar os scripts do ~/.local/bin"
+    note "Vou: parar o shell, restaurar os seus arquivos do Hyprland/kitty/GTK que editei, tirar os scripts do ~/.local/bin, o app Arquivos"
     note "e mover $QS_DIR para um backup. Dependencias instaladas e servicos ligados NAO sao desfeitos."
     [ "$ASSUME_YES" = 1 ] || ask "Continuar?" n || { say "Nada foi feito."; exit 0; }
 
@@ -143,6 +143,13 @@ if [ "$UNINSTALL" = 1 ]; then
     for f in "$BIN_DIR/qs-close-or-kill" "$BIN_DIR/session-action" "$BIN_DIR/mine-shell"; do
         if [ -e "$f$ORIG" ]; then run mv -f "$f$ORIG" "$f"; else run rm -f "$f"; fi
     done
+    # Arquivos: comando, entrada no menu, icone gerado e o gerenciador de pastas de antes
+    run rm -f "$BIN_DIR/arquivos" "$HOME/.local/share/applications/mine-files.desktop" "$HOME/.local/share/icons/hicolor/scalable/apps/mine-files.svg"
+    FM_BEFORE="$(dirname "$VENV")/filemanager-before"
+    if [ -f "$FM_BEFORE" ]; then
+        prev="$(cat "$FM_BEFORE")"; [ -n "$prev" ] && run xdg-mime default "$prev" inode/directory
+        run rm -f "$FM_BEFORE"
+    fi
     KC="$CONF/kitty/kitty.conf"
     if [ -f "$KC" ]; then
         python3 "$HELPER" remove-block --file "$KC" --comment 'Tema do wallpaper gerado pelo Quickshell' --payload 'include themes/quickshell\.conf' "${DRYF[@]}"
@@ -254,6 +261,7 @@ REQUIRED=(
     wl-clipboard cliphist grim slurp hyprpicker                # area de transferencia, capturas, conta-gotas
     polkit                                                     # pkexec e agente de senha do shell (acoes de administrador)
     pacman-contrib sound-theme-freedesktop                     # aviso de atualizacoes (checkupdates), sons
+    xdg-user-dirs python-gobject                               # pastas do usuario (Documentos, Imagens...) e o app Arquivos
 )
 # extras: cada um liga um recurso (o shell funciona sem eles e avisa o que falta)
 OPTIONAL=(
@@ -279,6 +287,7 @@ OPTIONAL=(
     imagemagick                                                # icones dos webapps (.ico)
     starship                                                   # prompt montado na pagina Terminal
     fastfetch chafa                                            # boas-vindas do terminal com imagem (chafa: imagem fora do kitty)
+    poppler                                                    # previa de PDF no Arquivos
 )
 FONT_NEW=0
 if [ "$DEPS" = 1 ]; then
@@ -327,6 +336,13 @@ if [ "$DEPS" = 1 ] && command -v fc-list >/dev/null 2>&1 && ! fc-list 2>/dev/nul
     fc-list 2>/dev/null | grep -qi "JetBrainsMono Nerd\|JetBrainsMono NF" || warn "Fonte JetBrainsMono Nerd Font nao encontrada: os icones aparecem como quadrados. Instale ttf-jetbrains-mono-nerd."
 elif [ "$FONT_NEW" = 1 ]; then run fc-cache -f >/dev/null 2>&1 || true; fi
 
+# ---- pastas do usuario no idioma do sistema (Documentos, Downloads, Imagens, Musica, Videos...) ----
+# Um Arch zerado nao tem nenhuma; o xdg-user-dirs-update cria as que faltam e nunca renomeia as que ja existem
+if command -v xdg-user-dirs-update >/dev/null 2>&1; then
+    run xdg-user-dirs-update || true
+    say "Pastas do usuario: $(tilde "$(xdg_dir DOCUMENTS Documents)"), $(tilde "$(xdg_dir DOWNLOAD Downloads)"), $(tilde "$(xdg_dir PICTURES Pictures)"), $(tilde "$(xdg_dir MUSIC Music)"), $(tilde "$(xdg_dir VIDEOS Videos)")"
+fi
+
 # ================================================================ Quickshell
 say "Instalando o Quickshell em $QS_DIR"
 run mkdir -p "$QS_DIR"
@@ -366,6 +382,21 @@ put_file "$HERE/bin/qs-close-or-kill" "$BIN_DIR/qs-close-or-kill" 755
 put_file "$HERE/bin/session-action" "$BIN_DIR/session-action" 755
 put_file "$HERE/bin/mine-shell" "$BIN_DIR/mine-shell" 755
 say "Scripts instalados em $BIN_DIR (qs-close-or-kill: Super+Q; session-action: bloquear, menu de energia, midia; mine-shell: iniciar/reiniciar o shell)"
+
+# ---- Arquivos (gerenciador de arquivos do shell): comando, entrada no menu de apps e padrao para abrir pastas ----
+FILES_DESK="$HOME/.local/share/applications/mine-files.desktop"
+FM_BEFORE="$(dirname "$VENV")/filemanager-before"   # o padrao anterior, para o --uninstall devolver
+run ln -sfn "$QS_DIR/apps/files/arquivos" "$BIN_DIR/arquivos"
+if [ "$DRY" = 1 ]; then note "[dry-run] $(tilde "$FILES_DESK") com Exec=$BIN_DIR/arquivos"
+else mkdir -p "$(dirname "$FILES_DESK")"; sed "s|^Exec=.*|Exec=$BIN_DIR/arquivos %U|" "$QS_DIR/apps/files/mine-files.desktop" >"$FILES_DESK"; fi
+say "Arquivos instalado (Super+E abre; no terminal: arquivos [pasta])"
+if command -v xdg-mime >/dev/null 2>&1; then
+    cur="$(xdg-mime query default inode/directory 2>/dev/null || true)"
+    if [ "$cur" != "mine-files.desktop" ] && ask "Abrir pastas vindas de outros apps (navegador, downloads...) no Arquivos? Hoje: ${cur:-nenhum}" s; then
+        [ "$DRY" = 1 ] || { [ -f "$FM_BEFORE" ] || { mkdir -p "$(dirname "$FM_BEFORE")"; printf '%s\n' "$cur" >"$FM_BEFORE"; }; }
+        run xdg-mime default mine-files.desktop inode/directory
+    fi
+fi
 
 # ================================================================ Hyprland (config Lua)
 # ---- sistema zerado / so hyprland.conf: cria o hyprland.lua a partir do exemplo oficial ----
@@ -523,5 +554,5 @@ if [ "${#NEED_RELOGIN[@]}" -gt 0 ]; then
 fi
 if [ "$started" = 1 ] || [ "$DRY" = 1 ]; then
     [ "${#NEED_RELOGIN[@]}" -eq 0 ] && say "Tudo pronto: pode usar agora, sem reiniciar."
-    note "Super+C configuracoes, Super+W wallpaper, Super+Tab launcher, Super+V visuais, Print captura (todos em docs/ATALHOS.md)"
+    note "Super+C configuracoes, Super+W wallpaper, Super+Tab launcher, Super+E arquivos, Super+V visuais, Print captura (todos em docs/ATALHOS.md)"
 fi

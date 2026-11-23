@@ -31,6 +31,8 @@ Lista completa: [docs/RECURSOS.md](docs/RECURSOS.md).
 - Hyprland com configuração em **Lua** (testado na 0.56) e Quickshell (testado na 0.3.2, o pacote `quickshell` ou `quickshell-git`).
 - Arch Linux é o caso suportado (o instalador usa pacman e, para pacotes só do AUR, paru ou yay). Em outra distro o instalador mostra a lista de pacotes para instalar à mão.
 - Python 3, para o instalador e os scripts do shell.
+- Placa de vídeo: AMD e Intel funcionam direto (Mesa); NVIDIA precisa do driver proprietário (`nvidia-open` nas placas GTX 16xx/RTX, `nvidia` nas mais antigas), como o próprio Hyprland exige. O monitor de GPU lê o `nvidia-smi` (NVIDIA) ou o sysfs do `amdgpu` (AMD); na Intel ele fica escondido.
+- Memória: 8 GB é confortável; com 4 GB funciona, mas sem folga. O shell ocupa ~0,5–1 GB (boa parte é do driver de vídeo e das texturas dos wallpapers).
 
 ## Instalar
 
@@ -43,12 +45,13 @@ cd my-hyprland-config
 O instalador:
 
 1. confere as versões do Quickshell e do Hyprland e instala o que faltar (pergunta antes de usar sudo);
-2. copia o shell para `~/.config/quickshell/mine` e os scripts para `~/.local/bin`;
-3. integra ao Hyprland (`hypr/quickshell.lua` + uma linha no fim do `hyprland.lua`), com backup (`*.mine-orig`) de tudo que edita;
-4. **mostra os atalhos seus que colidem com os do shell** e pergunta: substituir todos, manter os seus ou decidir um a um;
-5. detecta programas que brigam com o shell (waybar, mako, dunst, hyprpaper, eww, ags...) e oferece parar e desligar o autostart deles;
-6. oferece ligar serviços que os extras usam (ydotool, NetworkManager, Bluetooth, perfis de energia);
-7. recarrega o Hyprland e inicia o shell agora. Só pede logout/login se algo realmente exigir (por exemplo, o grupo `input`).
+2. cria as pastas do usuário no idioma do sistema (Documentos, Downloads, Imagens, Músicas, Vídeos...), sem renomear as que já existem;
+3. copia o shell para `~/.config/quickshell/mine` e os scripts para `~/.local/bin`, instala o **Arquivos** (gerenciador de arquivos do shell, `Super + E`, comando `arquivos`) e pergunta se ele passa a abrir as pastas vindas de outros apps;
+4. integra ao Hyprland (`hypr/quickshell.lua` + uma linha no fim do `hyprland.lua`), com backup (`*.mine-orig`) de tudo que edita;
+5. **mostra os atalhos seus que colidem com os do shell** e pergunta: substituir todos, manter os seus ou decidir um a um;
+6. detecta programas que brigam com o shell (waybar, mako, dunst, hyprpaper, eww, ags...) e oferece parar e desligar o autostart deles;
+7. oferece ligar serviços que os extras usam (ydotool, NetworkManager, Bluetooth, perfis de energia);
+8. recarrega o Hyprland e inicia o shell agora. Só pede logout/login se algo realmente exigir (por exemplo, o grupo `input`).
 
 **Num Arch zerado** (sem `hyprland.lua` nem `hyprland.conf`), o instalador cria `~/.config/hypr/hyprland.lua` a partir do exemplo oficial do Hyprland (`/usr/share/hypr/hyprland.lua`, ou um inicial pequeno se ele não existir), já com o layout de teclado do sistema (`localectl`) e o terminal do shell (`Super + Return` e o terminal do exemplo abrem o terminal padrão escolhido nas configurações). Como não há nada seu para proteger, os atalhos do exemplo que repetem os do shell (por exemplo `Super + Q`, `Super + C`) são trocados pelos do shell sem perguntar; os demais atalhos do exemplo ficam. Com só um `hyprland.conf` antigo, ele avisa e pergunta (padrão: não) se cria o `hyprland.lua` novo; seus atalhos e regras antigos **não** são migrados (o `.conf` fica de backup).
 
@@ -93,6 +96,7 @@ A tabela abaixo (e [docs/ATALHOS.md](docs/ATALHOS.md)) é gerada de `hypr/quicks
 | `Super + .` | Emojis |
 | `Ctrl + Alt + C` | Limpar notificações |
 | `Super + Q` | Fechar o painel do shell aberto ou a janela ativa |
+| `Super + E` | Arquivos (gerenciador de arquivos do shell) |
 | `Alt + Tab` | Alternar janelas (segure Alt; Tab avança) |
 | `Shift + Alt + Tab` | Alternar janelas para trás |
 | `Alt + ALT_L` ou `Shift + Alt + ALT_L` | Soltar Alt: ir até a janela escolhida |

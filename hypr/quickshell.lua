@@ -43,6 +43,8 @@ local keys = {
     { id = "emoji",      key = "SUPER + Period",      cmd = "qs -c mine ipc call launcher search ':'",    desc = "Emojis", grp = "Painéis" },
     { id = "notif_clear", key = "CTRL + ALT + C",     cmd = "qs -c mine ipc call notifications clear",    desc = "Limpar notificações", grp = "Painéis" },
     { id = "close",      key = "SUPER + Q",           cmd = "$HOME/.local/bin/qs-close-or-kill",          desc = "Fechar o painel do shell aberto ou a janela ativa", grp = "Painéis" },
+    -- aplicativos do shell
+    { id = "files",      key = "SUPER + E",           cmd = "$HOME/.local/bin/arquivos",                  desc = "Arquivos (gerenciador de arquivos do shell)", grp = "Aplicativos" },
     -- janelas: alternador visual (Alt+Tab segurado mostra as janelas; soltar o Alt vai ate a escolhida)
     { id = "switch_next", key = "ALT + TAB",          cmd = "qs -c mine ipc call switcher next",          desc = "Alternar janelas (segure Alt; Tab avança)", grp = "Janelas" },
     { id = "switch_prev", key = "SHIFT + ALT + TAB",  cmd = "qs -c mine ipc call switcher prev",          desc = "Alternar janelas para trás", grp = "Janelas" },

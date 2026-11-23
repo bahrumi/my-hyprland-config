@@ -310,6 +310,16 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 - **Troca de tema:** a atribuição da paleta custa só 6–7 ms. O `HyprSync` agora manda ao Hyprland só o que mudou (antes reaplicava blur, animações, ajustes e monitores). Os medidores do `DwSystem` saíram do Canvas e foram para a GPU (`ArcRing` + `arc.frag`).
 - **Pendente:** juntar janelas (20 contextos GL), controle único de arredondamento, plugin C++ (o usuário autorizou programas C++ fora do Quickshell, como parte do pacote), seguir no design e conferir de novo as travadas da transição de wallpaper.
 
+### 2026-11-23, Claude Code (Opus) — Super+E no Arquivos e instalador completo
+- **Super+E:** a tabela `keys` de `hypr/quickshell.lua` ganhou `files` → `$HOME/.local/bin/arquivos` (grupo Aplicativos). Nesta máquina, `quickshell-keys.lua` tem `files = "replace"`, que tira o thunar do `variables.lua`. Backups `.bak-20261123-HHMM`.
+- **Instalador:**
+  - liga `~/.local/bin/arquivos` ao `apps/files/arquivos`;
+  - gera `~/.local/share/applications/mine-files.desktop` com o Exec absoluto (o modelo no repositório usa `Exec=arquivos %U`);
+  - pergunta se o Arquivos vira o padrão de `inode/directory` e guarda o anterior em `~/.local/share/quickshell-mine/filemanager-before`; o `--uninstall` devolve;
+  - roda `xdg-user-dirs-update` (num Arch zerado não existe nem Documentos nem Imagens);
+  - dependências novas: `xdg-user-dirs` e `python-gobject` (o `helper.py` do Arquivos usa `gi`) e `poppler` (prévia de PDF, opcional).
+- **GPU AMD:** `scripts/sysinfo.py` lê uso, VRAM e temperatura do sysfs do `amdgpu` quando não há `nvidia-smi`. Testado com um sysfs falso; sem placa AMD aqui. A Intel continua sem leitura.
+
 ### 2026-11-23, Claude Code (Opus) — commits 444491f … 2ab28f2
 - **Seletor de wallpaper:** testei e commitei a reescrita que o Codex deixou sem commit (máscara única, legenda fora do card, botões com dica). Voltei com a entrada em cascata, agora suave e depois visível: 34 px, ~18% de ultrapassagem. A curva do painel passou de "Expressiva rápida" (67% de ultrapassagem, brusca) para "Mola".
 - **Transição em círculo:** a curva que sai já em movimento passou a valer também para circlepit e circleselect. O efeito do usuário é o circlepit, e a correção anterior só pegava o "circle".
