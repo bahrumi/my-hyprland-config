@@ -28,11 +28,11 @@ float glints(vec2 p, vec2 h, vec2 lampC) {
     vec2 en = horiz ? vec2(0.0, sign(p.y)) : vec2(sign(p.x), 0.0);
     float lit = max(dot(en, normalize(lampC - p + vec2(0.0, 0.001))), 0.0);
     float t = (horiz ? p.x + (p.y < 0.0 ? 0.0 : 3000.0) : p.y + (p.x < 0.0 ? 5000.0 : 8000.0)) + floor(h.x * 0.7 + h.y * 1.3) * 13.0;
-    float sp = 84.0, c = floor(t / sp), g = 0.0;
+    float sp = 120.0, c = floor(t / sp), g = 0.0;   // Arquivos: trechos e cintilos mais longos (pedido do usuario)
     for (int i = -1; i <= 1; i++) {
         float k = c + float(i);
         float h1 = fract(sin(k * 127.1) * 43758.5453), h2 = fract(sin(k * 311.7) * 24634.6345);
-        float x = (k + 0.2 + 0.6 * h1) * sp, w = 5.0 + 6.0 * h2;
+        float x = (k + 0.2 + 0.6 * h1) * sp, w = 13.0 + 14.0 * h2;
         g = max(g, smoothstep(0.35, 1.0, h2) * exp(-(t - x) * (t - x) / (w * w)));
     }
     return g * (0.3 + 0.7 * lit);
