@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Arquivos
+GenericName=Gerenciador de arquivos
+Comment=Navegue e organize seus arquivos
+Exec=/home/bahrami/.config/quickshell/mine/apps/files/arquivos %U
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;
+StartupWMClass=mine-files
+Keywords=pastas;files;explorer;thunar;gerenciador;

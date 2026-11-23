@@ -1,0 +1,17 @@
+#!/bin/bash
+# Abre o Arquivos (gerenciador de arquivos do shell "mine"). Uso: arquivos [pasta|arquivo|file://...] ...
+# Com o app ja aberto, so pede uma janela nova pelo IPC; senao sobe o processo (qs -p, separado do shell).
+# Um arquivo abre a pasta dele com ele selecionado. O caminho vai codificado (%XX): o ipc do qs nao aceita espaco nem virgula.
+D="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+Q="$D/shell.qml"
+enc() { local LC_ALL=C s="$1" o="" c i; for ((i = 0; i < ${#s}; i++)); do c=${s:i:1}; case "$c" in [a-zA-Z0-9/._~-]) o+="$c" ;; *) printf -v c '%%%02X' "'$c"; o+="$c" ;; esac; done; printf '%s' "$o"; }
+dec() { local s="${1//+/%2B}"; printf '%b' "${s//%/\\x}"; }
+[ $# -eq 0 ] && set -- "$HOME"
+for p in "$@"; do
+    case "$p" in file://*) p=$(dec "${p#file://}") ;; esac
+    [ -e "$p" ] && p=$(realpath -- "$p")
+    if pgrep -f "qs -p $Q" >/dev/null && qs -p "$Q" ipc call files open "$(enc "$p")" >/dev/null 2>&1; then continue; fi
+    MINE_FILES_OPEN="$p" setsid qs -p "$Q" >/dev/null 2>&1 < /dev/null &
+    # as proximas pastas da lista esperam a instancia subir
+    [ "$p" != "${@: -1}" ] && for i in $(seq 1 50); do qs -p "$Q" ipc call files windows >/dev/null 2>&1 && break; sleep 0.1; done
+done

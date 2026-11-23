@@ -949,7 +949,7 @@ Singleton {
             property bool idleMedia: true
             property bool polkitOn: false
             property int overviewRows: 2
-            property var dockPinned: ["kitty", "brave-browser", "thunar"]
+            property var dockPinned: ["kitty", "brave-browser", "mine-files"]
             property bool overviewOn: true
             property int overviewScale: 0
             property bool overviewRtl: false

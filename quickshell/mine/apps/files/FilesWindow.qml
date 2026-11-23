@@ -1,0 +1,660 @@
+// Janela do Arquivos. Material hibrido: vidro na moldura (lateral + barra, a mesma opacidade da moldura do shell) e a
+// area dos arquivos quase solida (94%), recortada com cantos concentricos aos da janela do Hyprland.
+// A moldura e um retangulo de borda larga com o buraco do conteudo: o vidro nao fica por baixo do conteudo, entao os
+// 94% valem contra o fundo de verdade (e nao 97,6% de duas camadas somadas).
+import Quickshell
+import QtQuick
+import QtQuick.Shapes
+import "util.js" as U
+
+FloatingWindow {
+    id: win
+    required property int wid
+    required property string start
+    signal gone
+    signal spawn(string path)
+    title: (Quickshell.env("MINE_FILES_TAG") !== "" ? "[" + Quickshell.env("MINE_FILES_TAG") + "] " : "") + Places.title(path) + " — Arquivos"
+    implicitWidth: 1120
+    implicitHeight: 720
+    minimumSize: Qt.size(640, 420)
+    color: "transparent"
+    visible: true
+    onVisibleChanged: if (!visible) gone()
+
+    // partes para as sondas de teste (shell.qml, IPC filesdev)
+    readonly property var parts: ({ br: br, menu: menu, preview: preview, search: search, nameField: nameField, chooser: chooser, renamer: renamer, ask: ask, conflict: conflict })
+
+    // ---------- navegacao ----------
+    property string path: ""
+    property var hist: []
+    property var fut: []
+    property int histRev: 0
+    property string free: ""
+    function go(p: string, fromHist: bool): void {
+        if (p === "" || p === path) return
+        const old = path
+        if (!fromHist) { if (old !== "") hist.push(old); fut = [] }
+        path = p
+        histRev++
+        search.text = ""
+        br.deep = false
+        br.forceActiveFocus()
+        // subindo: seleciona a pasta de onde veio (Nautilus/Thunar)
+        if (old.startsWith(p === "/" ? "/" : p + "/")) br.expect(p === "/" ? "/" + old.split("/")[1] : p + "/" + old.substring(p.length + 1).split("/")[0], false)
+        free = ""
+        if (p !== "trash:") Helper.req("fs", { path: p }, r => {
+            if (win.path !== p) return
+            if (r.error) {
+                Helper.note("Não deu para abrir “" + p + "”: " + r.error, false, true)
+                if (!fromHist) win.hist.pop()
+                win.path = old !== "" ? old : Places.home
+                win.histRev++
+            }
+            else win.free = U.size(r.free) + " livres"
+        })
+    }
+    function back(): void { if (!hist.length) return; fut.push(path); histRev++; go(hist.pop(), true) }
+    function forward(): void { if (!fut.length) return; hist.push(path); histRev++; go(fut.pop(), true) }
+    function up(): void { if (path !== "/" && path !== "trash:") go(Helper.parent(path), false) }
+    Component.onCompleted: {
+        const s = start !== "" ? start.replace(/^file:\/\//, "").replace(/\/+$/, "") || "/" : Places.home
+        go(s, false)
+        // passaram um arquivo: abre a pasta dele com ele selecionado
+        if (s !== "trash:") Helper.req("info", { path: s }, r => { if (!r.error && !r.isDir) { win.path = ""; win.go(Helper.parent(s), true); br.expect(s, false) } })
+    }
+
+    // ---------- acoes ----------
+    readonly property var sel: br.selRows
+    readonly property bool inTrash: br.mode === "trash"
+    function openRows(rows: var): void {
+        if (!rows.length) return
+        if (inTrash) { preview.show(rows[0]); return }
+        const dirs = rows.filter(r => r.dir), files = rows.filter(r => !r.dir)
+        if (dirs.length === 1 && !files.length) { go(dirs[0].path, false); return }
+        for (const d of dirs.slice(0, 8)) spawn(d.path)
+        for (const f of files.slice(0, 20)) Helper.open(f.path)
+    }
+    function trashSel(): void {
+        if (!sel.length) return
+        if (inTrash) { askDelete(sel); return }
+        Helper.trash(sel.map(r => r.path), null)
+    }
+    function askDelete(rows: var): void {
+        ask.show(rows.length === 1 ? "Excluir “" + rows[0].name + "” para sempre?" : "Excluir " + rows.length + " itens para sempre?",
+            "Não dá para desfazer.", "Excluir", () => Helper.run("delete", { uris: rows.map(r => r.uri) }, "Excluindo", r => Helper.errs(r)))
+    }
+    function emptyTrash(): void {
+        ask.show("Esvaziar a lixeira?", "Todos os itens da lixeira serão apagados para sempre. Não dá para desfazer.", "Esvaziar",
+            () => Helper.run("emptytrash", {}, "Esvaziando a lixeira", r => { if (!Helper.errs(r)) Helper.note("Lixeira vazia", false, false) }))
+    }
+    function restoreSel(): void { if (sel.length) Helper.restore(sel.map(r => [r.orig, r.uri]), null) }
+    function newFolder(file: bool): void {
+        if (br.mode !== "folder") return
+        Helper.create(path, !file, r => { if ((r.created || []).length) br.expect(r.created[0], true) })
+    }
+    function copyPaths(): void { if (sel.length) { Quickshell.clipboardText = sel.map(r => r.path).join("\n"); Helper.note("Caminho copiado", false, false) } }
+    function renameAt(i: int): void {
+        const r = br.rowAt(i)
+        if (!r || inTrash) return
+        const it = br.view.itemAtIndex(i)
+        const pt = it ? it.mapToItem(win.contentItem, it.width / 2, it.height) : Qt.point(-1, -1)
+        renamer.row = r
+        renamer.err = ""
+        renamer.at = Qt.point(pt.x, pt.y + 4)
+        renamer.title = r.dir ? "Renomear pasta" : "Renomear"
+        renamer.open()
+        nameField.text = r.name
+        const dot = r.dir ? -1 : r.name.lastIndexOf(".")
+        nameField.select(0, dot > 0 ? dot : r.name.length)
+        nameField.forceActiveFocus()
+    }
+    function doRename(): void {
+        const r = renamer.row, n = nameField.text.trim()
+        if (!r || n === "" || n === r.name) { renamer.close(); br.forceActiveFocus(); return }
+        Helper.rename(r.path, n, res => {
+            if ((res.errors || []).length) { renamer.err = res.errors[0].msg; return }
+            renamer.close()
+            br.forceActiveFocus()
+            if ((res.moved || []).length) br.expect(res.moved[0][1], false)
+        })
+    }
+
+    function itemMenu(rows: var, x: real, y: real): void {
+        const one = rows.length === 1 ? rows[0] : null
+        const p = br.mapToItem(win.contentItem, x, y)
+        if (!rows.length) { bgMenu(p.x, p.y); return }
+        if (inTrash) {
+            menu.show([
+                { text: "Restaurar", icon: "restore", act: restoreSel },
+                { text: "Pré-visualizar", icon: "eye", keys: "Espaço", act: () => preview.show(rows[0]) },
+                { sep: true },
+                { text: "Excluir para sempre…", icon: "trash", danger: true, keys: "Del", act: () => askDelete(rows) },
+                { text: "Propriedades", icon: "info", keys: "Alt+Enter", act: () => Prefs.props = true }
+            ], p.x, p.y)
+            return
+        }
+        menu.show([
+            { text: "Abrir", icon: "openNew", keys: "Enter", act: () => openRows(rows) },
+            { text: "Abrir em nova janela", icon: "folderOpen", visible: !!one && one.dir, act: () => spawn(one.path) },
+            { text: "Abrir com…", icon: "apps", visible: !!one && !one.dir, act: () => chooser.show(one) },
+            { text: "Abrir local do item", icon: "folder", visible: br.mode === "search" && !!one, act: () => { const t = one.path; go(Helper.parent(t), false); br.expect(t, false) } },
+            { sep: true },
+            { text: "Recortar", icon: "cut", keys: "Ctrl+X", act: () => Helper.setClip(rows.map(r => r.path), true) },
+            { text: "Copiar", icon: "copy", keys: "Ctrl+C", act: () => Helper.setClip(rows.map(r => r.path), false) },
+            { text: "Colar dentro", icon: "paste", visible: !!one && one.dir, act: () => Helper.paste(one.path) },
+            { text: "Renomear…", icon: "pencil", keys: "F2", visible: !!one, act: () => renameAt(br.indexOf(one.path)) },
+            { text: "Copiar caminho", icon: "link", act: copyPaths },
+            { sep: true },
+            { text: Places.isFav(one ? one.path : "") ? "Remover dos favoritos" : "Adicionar aos favoritos", icon: "star", visible: !!one && one.dir,
+              act: () => Places.isFav(one.path) ? Places.removeFav(one.path) : Places.addFav(one.path) },
+            { text: "Abrir no terminal", icon: "console", visible: !!one && one.dir, act: () => Helper.terminal(one.path) },
+            { text: "Pré-visualizar", icon: "eye", keys: "Espaço", visible: !!one, act: () => preview.show(one) },
+            { sep: true },
+            { text: "Mover para a lixeira", icon: "trash", keys: "Del", danger: true, act: trashSel },
+            { text: "Propriedades", icon: "info", keys: "Alt+Enter", act: () => Prefs.props = true }
+        ], p.x, p.y)
+    }
+    function bgMenu(x: real, y: real): void {
+        if (inTrash) {
+            menu.show([{ text: "Esvaziar a lixeira…", icon: "trash", danger: true, enabled: br.count > 0, act: emptyTrash }], x, y)
+            return
+        }
+        menu.show([
+            { text: "Nova pasta", icon: "folderPlus", keys: "Ctrl+Shift+N", enabled: br.mode === "folder", act: () => newFolder(false) },
+            { text: "Novo arquivo vazio", icon: "filePlus", enabled: br.mode === "folder", act: () => newFolder(true) },
+            { text: "Colar", icon: "paste", keys: "Ctrl+V", enabled: br.mode === "folder", act: () => Helper.paste(path) },
+            { sep: true },
+            { text: "Selecionar tudo", icon: "selectAll", keys: "Ctrl+A", act: br.selectAll },
+            { text: "Mostrar ocultos", on: Prefs.hidden, keys: "Ctrl+H", act: () => Prefs.hidden = !Prefs.hidden },
+            { sep: true },
+            { text: Places.isFav(path) ? "Remover dos favoritos" : "Adicionar aos favoritos", icon: "star", act: () => Places.isFav(path) ? Places.removeFav(path) : Places.addFav(path) },
+            { text: "Abrir no terminal", icon: "console", act: () => Helper.terminal(path) },
+            { text: "Propriedades da pasta", icon: "info", act: () => { br.clearSel(); Prefs.props = true } }
+        ], x, y)
+    }
+    function mainMenu(): void {
+        const p = moreBtn.mapToItem(win.contentItem, moreBtn.width - 252, moreBtn.height + 6)
+        const sortBy = (k, t) => ({ text: t, on: Prefs.sort === k, act: () => { if (Prefs.sort === k) Prefs.rev = !Prefs.rev; else { Prefs.sort = k; Prefs.rev = false } } })
+        menu.show([
+            { text: "Nova pasta", icon: "folderPlus", keys: "Ctrl+Shift+N", enabled: br.mode === "folder", act: () => newFolder(false) },
+            { text: "Nova janela", icon: "openNew", keys: "Ctrl+N", act: () => spawn(path) },
+            { sep: true },
+            sortBy("name", "Ordenar por nome"), sortBy("time", "Ordenar por data"), sortBy("size", "Ordenar por tamanho"), sortBy("type", "Ordenar por tipo"),
+            { text: "Ordem inversa", on: Prefs.rev, act: () => Prefs.rev = !Prefs.rev },
+            { sep: true },
+            { text: "Mostrar ocultos", on: Prefs.hidden, keys: "Ctrl+H", act: () => Prefs.hidden = !Prefs.hidden },
+            { text: "Painel de propriedades", on: Prefs.props, keys: "Alt+Enter", act: () => Prefs.props = !Prefs.props },
+            { text: "Barra lateral", on: Prefs.side, keys: "F9", act: () => Prefs.side = !Prefs.side },
+            { sep: true },
+            { text: "Desfazer", icon: "undo", keys: "Ctrl+Z", enabled: Helper.undoLabel !== "", act: Helper.undo },
+            { text: "Esvaziar a lixeira…", icon: "trash", danger: true, visible: inTrash, act: emptyTrash }
+        ], p.x, p.y)
+    }
+    function sideMenu(e: var, x: real, y: real): void {
+        const p = side.mapToItem(win.contentItem, x, y)
+        menu.show([
+            { text: "Abrir", icon: "folderOpen", enabled: e.path !== "", act: () => go(e.path, false) },
+            { text: "Abrir em nova janela", icon: "openNew", enabled: e.path !== "" && e.path !== "trash:", act: () => spawn(e.path) },
+            { text: "Remover dos favoritos", icon: "star", visible: e.fav, act: () => Places.removeFav(e.path) },
+            { text: "Abrir no terminal", icon: "console", visible: e.path !== "" && e.path !== "trash:", act: () => Helper.terminal(e.path) },
+            { text: "Montar", icon: "disk", visible: !!e.dev && !e.dev.mounted, act: () => side.mountAndGo(e.dev) },
+            { text: e.dev && e.dev.canEject ? "Ejetar" : "Desmontar", icon: "eject", visible: !!e.dev && e.dev.mounted, act: () => side.eject(e.dev) },
+            { text: "Esvaziar a lixeira…", icon: "trash", danger: true, visible: e.path === "trash:", act: emptyTrash }
+        ], p.x, p.y)
+    }
+
+    // ---------- atalhos (os de selecao/edicao so com a lista em foco: nos campos valem os do texto) ----------
+    component Key: Shortcut { context: Qt.WindowShortcut }
+    Key { sequence: "Ctrl+L"; onActivated: pathBar.edit() }
+    Key { sequence: "F6"; onActivated: pathBar.edit() }
+    Key { sequence: "Ctrl+F"; onActivated: { search.forceActiveFocus(); search.selectAll() } }
+    Key { sequence: "Ctrl+H"; onActivated: Prefs.hidden = !Prefs.hidden }
+    Key { sequence: "Alt+."; onActivated: Prefs.hidden = !Prefs.hidden }
+    Key { sequence: "Ctrl+N"; onActivated: win.spawn(win.path) }
+    Key { sequence: "Ctrl+W"; onActivated: win.visible = false }
+    Key { sequence: "Alt+Left"; onActivated: win.back() }
+    Key { sequence: "Alt+Right"; onActivated: win.forward() }
+    Key { sequence: "Alt+Up"; onActivated: win.up() }
+    Key { sequence: "Alt+Home"; onActivated: win.go(Places.home, false) }
+    Key { sequence: "Ctrl+Shift+N"; onActivated: win.newFolder(false) }
+    Key { sequence: "Ctrl+1"; onActivated: Prefs.view = "grid" }
+    Key { sequence: "Ctrl+2"; onActivated: Prefs.view = "list" }
+    Key { sequence: "Ctrl+="; onActivated: Prefs.zoom = Math.min(Prefs.sizes.length - 1, Prefs.zoom + 1) }
+    Key { sequence: "Ctrl++"; onActivated: Prefs.zoom = Math.min(Prefs.sizes.length - 1, Prefs.zoom + 1) }
+    Key { sequence: "Ctrl+-"; onActivated: Prefs.zoom = Math.max(0, Prefs.zoom - 1) }
+    Key { sequence: "Ctrl+0"; onActivated: Prefs.zoom = 1 }
+    Key { sequence: "F5"; onActivated: br.refresh() }
+    Key { sequence: "Ctrl+R"; onActivated: br.refresh() }
+    Key { sequence: "Alt+Return"; onActivated: Prefs.props = !Prefs.props }
+    Key { sequence: "F9"; onActivated: Prefs.side = !Prefs.side }
+    Key { sequence: "Ctrl+Z"; enabled: br.activeFocus; onActivated: Helper.undo() }
+    Key { sequence: "Ctrl+C"; enabled: br.activeFocus && !win.inTrash; onActivated: if (win.sel.length) Helper.setClip(win.sel.map(r => r.path), false) }
+    Key { sequence: "Ctrl+X"; enabled: br.activeFocus && !win.inTrash; onActivated: if (win.sel.length) Helper.setClip(win.sel.map(r => r.path), true) }
+    Key { sequence: "Ctrl+V"; enabled: br.activeFocus && br.mode === "folder"; onActivated: Helper.paste(win.path) }
+    Key { sequence: "Delete"; enabled: br.activeFocus; onActivated: win.trashSel() }
+    Key { sequence: "Shift+Delete"; enabled: br.activeFocus; onActivated: win.trashSel() }
+    Key { sequence: "Backspace"; enabled: br.activeFocus; onActivated: win.up() }
+    Key { sequence: "Ctrl+Shift+C"; enabled: br.activeFocus; onActivated: win.copyPaths() }
+
+    // ---------- moldura de vidro ----------
+    readonly property int gut: 6
+    readonly property int winR: Math.round(13 * Theme.v("roundness", 100) / 100)
+    Item {
+        anchors.fill: parent
+        clip: true
+        Rectangle {
+            readonly property int b: 900
+            x: sheet.x - b; y: sheet.y - b
+            width: sheet.width + 2 * b; height: sheet.height + 2 * b
+            radius: sheet.radius + b
+            color: "transparent"
+            border.width: b
+            border.color: Theme.glassy(Theme.sidebar)
+        }
+    }
+
+    Sidebar {
+        id: side
+        visible: Prefs.side
+        width: visible ? 224 : 0
+        height: parent.height
+        current: win.path
+        onGo: p => win.go(p, false)
+        onMenuAt: (e, x, y) => win.sideMenu(e, x, y)
+    }
+
+    // ---------- barra de ferramentas ----------
+    Item {
+        id: bar
+        x: side.width + (Prefs.side ? 0 : 8)
+        width: parent.width - x - 8
+        height: 54
+        Row {
+            id: lefts
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 2
+            IconBtn { icon: "menu"; tip: Prefs.side ? "Esconder a barra lateral (F9)" : "Mostrar a barra lateral (F9)"; onClicked: Prefs.side = !Prefs.side }
+            IconBtn { icon: "back"; tip: "Voltar (Alt+←)"; enabled: (win.histRev, win.hist.length > 0); onClicked: win.back() }
+            IconBtn { icon: "forward"; tip: "Avançar (Alt+→)"; enabled: (win.histRev, win.fut.length > 0); onClicked: win.forward() }
+        }
+        PathBar {
+            id: pathBar
+            anchors { left: lefts.right; leftMargin: 8; right: search.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            path: win.path
+            onGo: p => win.go(p, false)
+            onDone: br.forceActiveFocus()
+        }
+        Field {
+            id: search
+            anchors { right: rights.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            width: activeFocus || text !== "" ? Math.min(300, bar.width * 0.3) : Math.min(210, bar.width * 0.22)
+            Behavior on width { NumberAnimation { duration: Theme.dur(160); easing.type: Easing.OutCubic } }
+            leftPadding: 32
+            rightPadding: text !== "" ? 30 : 10
+            placeholderText: br.deep ? "Buscar nas subpastas" : "Buscar nesta pasta"
+            enabled: !win.inTrash
+            onTextChanged: { br.filter = text; if (text === "") br.deep = false }
+            onAccepted: if (text !== "") br.deep = true
+            Keys.onEscapePressed: { text = ""; br.forceActiveFocus() }
+            Keys.onDownPressed: { br.forceActiveFocus(); br.step(0, 0, false) }
+            Glyph { x: 9; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 16; color: br.deep ? Theme.accent : Theme.muted }
+            IconBtn {
+                visible: search.text !== ""
+                anchors { right: parent.right; rightMargin: 3; verticalCenter: parent.verticalCenter }
+                width: 26; height: 26; icon: "close"; size: 14; tone: Theme.muted
+                onClicked: { search.text = ""; br.forceActiveFocus() }
+            }
+        }
+        Row {
+            id: rights
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            spacing: 2
+            IconBtn { icon: "grid"; tip: "Grade (Ctrl+1)"; on: Prefs.view === "grid"; onClicked: Prefs.view = "grid" }
+            IconBtn { icon: "list"; tip: "Lista (Ctrl+2)"; on: Prefs.view === "list"; onClicked: Prefs.view = "list" }
+            Item {
+                id: jobsBtn
+                width: visible ? 36 : 0; height: 34
+                visible: Helper.jobs.count > 0 && (win.jobsLate || jobsPop.visible)
+                readonly property real frac: { let d = 0, t = 0; for (let i = 0; i < Helper.jobs.count; i++) { const j = Helper.jobs.get(i); if (j.state === "run") { d += j.done; t += j.total } } return t > 0 ? d / t : (Helper.busy ? 0 : 1) }
+                IconBtn { anchors.fill: parent; icon: Helper.busy ? "" : "check"; tip: "Operações"; on: jobsPop.visible; onClicked: jobsPop.visible = !jobsPop.visible }
+                Shape {
+                    anchors.centerIn: parent
+                    width: 20; height: 20
+                    visible: Helper.busy > 0
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath { strokeColor: Theme.fillHi; strokeWidth: 3; fillColor: "transparent"; PathAngleArc { centerX: 10; centerY: 10; radiusX: 8; radiusY: 8; startAngle: 0; sweepAngle: 360 } }
+                    ShapePath { strokeColor: Theme.accent; strokeWidth: 3; fillColor: "transparent"; capStyle: ShapePath.RoundCap; PathAngleArc { centerX: 10; centerY: 10; radiusX: 8; radiusY: 8; startAngle: -90; sweepAngle: Math.max(8, 360 * jobsBtn.frac) } }
+                }
+            }
+            IconBtn { id: moreBtn; icon: "dots"; tip: "Menu"; onClicked: win.mainMenu() }
+        }
+    }
+    // a barra de progresso so aparece se a operacao passa de 500 ms (Dolphin)
+    property bool jobsLate: false
+    Timer { id: lateT; interval: 500; onTriggered: win.jobsLate = Helper.busy > 0 }
+    Connections {
+        target: Helper
+        function onBusyChanged() { if (Helper.busy > 0 && !win.jobsLate) lateT.restart() }
+    }
+    Connections {
+        target: Helper.jobs
+        function onCountChanged() { if (Helper.jobs.count === 0) { win.jobsLate = false; jobsPop.visible = false } }
+    }
+
+    // ---------- conteudo (quase solido) ----------
+    Rectangle {
+        id: sheet
+        x: bar.x - (Prefs.side ? 0 : 2)
+        y: bar.height
+        width: parent.width - x - win.gut
+        height: parent.height - y - win.gut
+        radius: Math.max(5, win.winR - win.gut)
+        color: Theme.solid(Theme.bg)
+        clip: true
+
+        // faixa da lixeira / da busca recursiva
+        Rectangle {
+            id: banner
+            visible: win.inTrash || br.mode === "search"
+            width: parent.width
+            height: visible ? 44 : 0
+            color: Theme.fill
+            Txt {
+                x: 16; anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - x - bannerBtns.width - 24
+                elide: Text.ElideRight
+                color: Theme.muted
+                text: win.inTrash ? "Os itens ficam aqui até você esvaziar a lixeira."
+                    : (br.searching ? "Buscando “" + br.filter + "” em " + Places.title(win.path) + "…" : br.count + (br.count === 1 ? " resultado" : " resultados") + " para “" + br.filter + "” em " + Places.title(win.path) + " e subpastas")
+            }
+            Row {
+                id: bannerBtns
+                anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                spacing: 6
+                Btn { visible: win.inTrash && win.sel.length > 0; text: "Restaurar"; icon: "restore"; height: 30; onClicked: win.restoreSel() }
+                Btn { visible: win.inTrash; text: "Esvaziar"; kind: "danger"; height: 30; enabled: br.count > 0; onClicked: win.emptyTrash() }
+                Btn { visible: br.mode === "search"; text: "Só nesta pasta"; kind: "ghost"; height: 30; onClicked: br.deep = false }
+            }
+        }
+        Browser {
+            id: br
+            anchors { top: banner.bottom; left: parent.left; right: props.left; bottom: status.top }
+            path: win.path
+            focus: true
+            onActivate: rows => win.openRows(rows)
+            onMenuAt: (rows, x, y) => win.itemMenu(rows, x, y)
+            onRenameAt: i => win.renameAt(i)
+            onPreview: if (win.sel.length) preview.show(win.sel[win.sel.length - 1])
+            function refresh(): void { const p = path; path = ""; path = Qt.binding(() => win.path) }
+        }
+        Props {
+            id: props
+            visible: Prefs.props
+            anchors { top: banner.bottom; right: parent.right; bottom: status.top }
+            width: visible ? Math.min(300, parent.width * 0.34) : 0
+            rows: win.sel
+            folder: win.path
+        }
+        Item {
+            id: status
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: 30
+            Rectangle { width: parent.width; height: 1; color: Theme.line }
+            Txt {
+                x: 14; anchors.verticalCenter: parent.verticalCenter
+                font.pixelSize: 12; color: Theme.muted
+                text: win.sel.length ? (win.sel.length + (win.sel.length === 1 ? " selecionado" : " selecionados") + (br.selBytes > 0 ? " · " + U.size(br.selBytes) : ""))
+                    : (br.count + (br.count === 1 ? " item" : " itens"))
+            }
+            Txt { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } font.pixelSize: 12; color: Theme.muted; text: win.free }
+        }
+
+        // aviso com desfazer (um novo substitui o anterior; Nautilus)
+        Rectangle {
+            id: toast
+            property bool undoable: false
+            property bool bad: false
+            property string msg: ""
+            property real prog: 0
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: status.y - height - 12 + (1 - prog) * 10
+            width: Math.min(parent.width - 40, tRow.width + 28)
+            height: 40
+            radius: 20
+            visible: prog > 0
+            opacity: prog
+            color: Theme.cardHi
+            border.width: 1
+            border.color: bad ? Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, 0.6) : Theme.line
+            function show(t: string, u: bool, b: bool): void { msg = t; undoable = u; bad = b; tIn.restart(); tTimer.restart() }
+            NumberAnimation { id: tIn; target: toast; property: "prog"; to: 1; duration: Theme.dur(160); easing.type: Easing.OutCubic }
+            NumberAnimation { id: tOut; target: toast; property: "prog"; to: 0; duration: Theme.dur(140); easing.type: Easing.InCubic }
+            Timer { id: tTimer; interval: toast.undoable || toast.bad ? 6000 : 3000; onTriggered: tOut.restart() }
+            Row {
+                id: tRow
+                anchors.centerIn: parent
+                spacing: 12
+                Glyph { visible: toast.bad; anchors.verticalCenter: parent.verticalCenter; name: "alert"; size: 16; color: Theme.danger }
+                Txt { anchors.verticalCenter: parent.verticalCenter; text: toast.msg; width: Math.min(implicitWidth, sheet.width - 200); elide: Text.ElideMiddle }
+                Btn { visible: toast.undoable; anchors.verticalCenter: parent.verticalCenter; height: 28; text: "Desfazer"; kind: "ghost"; onClicked: { tOut.restart(); Helper.undo() } }
+            }
+        }
+    }
+    Connections {
+        target: Helper
+        function onNote(t, u, b) { toast.show(t, u, b) }
+        function onConflict(c) { conflict.queue.push(c); if (!conflict.visible) conflict.next() }
+        function onResolved(j) { if (conflict.c && conflict.c.job === j) conflict.next() }
+    }
+
+    // ---------- operacoes em andamento ----------
+    Rectangle {
+        id: jobsPop
+        visible: false
+        z: 45
+        readonly property point at: jobsBtn.mapToItem(win.contentItem, jobsBtn.width, jobsBtn.height)
+        x: Math.max(8, at.x - width); y: at.y + 6
+        width: 340
+        height: jobsCol.height + 20
+        radius: Theme.radius + 2
+        color: Theme.card
+        border.width: 1
+        border.color: Theme.line
+        Column {
+            id: jobsCol
+            x: 14; y: 10
+            width: parent.width - 28
+            spacing: 12
+            Repeater {
+                model: Helper.jobs
+                delegate: Column {
+                    id: jd
+                    required property int job
+                    required property string label
+                    required property string state
+                    required property real done
+                    required property real total
+                    required property int files
+                    required property int nfiles
+                    required property string name
+                    width: jobsCol.width
+                    spacing: 5
+                    Item {
+                        width: parent.width; height: 22
+                        Txt { width: parent.width - 30; anchors.verticalCenter: parent.verticalCenter; text: jd.label; elide: Text.ElideRight; font.weight: Font.Medium }
+                        IconBtn {
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            width: 24; height: 24; size: 14
+                            icon: jd.state === "done" ? "check" : "close"
+                            tone: jd.state === "done" ? Theme.accent : Theme.muted
+                            tip: jd.state === "done" ? "" : "Cancelar"
+                            onClicked: if (jd.state !== "done") Helper.cancelJob(jd.job)
+                        }
+                    }
+                    Rectangle {
+                        width: parent.width; height: 5; radius: 3; color: Theme.fillHi
+                        Rectangle { height: parent.height; radius: 3; color: Theme.accent; width: jd.state === "done" ? parent.width : jd.total > 0 ? parent.width * jd.done / jd.total : 0 }
+                    }
+                    Txt {
+                        width: parent.width; elide: Text.ElideMiddle; font.pixelSize: 11; color: Theme.muted
+                        text: jd.state === "prep" ? "Preparando…" : jd.state === "done" ? "Concluído"
+                            : U.size(jd.done) + " de " + U.size(jd.total) + (jd.nfiles > 1 ? " · " + jd.files + "/" + jd.nfiles : "") + (jd.name ? " · " + jd.name : "")
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------- camadas por cima ----------
+    Preview {
+        id: preview
+        onNavigate: (dx, dy) => { br.step(dx, dy, false); if (win.sel.length) preview.show(win.sel[0]) }
+        onOpenIt: if (preview.row) win.openRows([preview.row])
+        onVisibleChanged: if (!visible) br.forceActiveFocus()
+    }
+    PopMenu { id: menu; onVisibleChanged: if (!visible && !renamer.visible && !chooser.visible && !ask.visible) br.forceActiveFocus() }
+
+    Modal {
+        id: renamer
+        property var row: null
+        property string err: ""
+        dim: false
+        cardWidth: 340
+        onDismissed: { close(); br.forceActiveFocus() }
+        Field { id: nameField; width: parent.width; onAccepted: win.doRename(); Keys.onEscapePressed: renamer.dismissed() }
+        Txt { visible: renamer.err !== ""; width: parent.width; text: renamer.err; color: Theme.danger; wrapMode: Text.Wrap; font.pixelSize: 12 }
+        buttons: [
+            Btn { text: "Cancelar"; kind: "ghost"; onClicked: renamer.dismissed() },
+            Btn { text: "Renomear"; kind: "accent"; onClicked: win.doRename() }
+        ]
+    }
+
+    Modal {
+        id: ask
+        property var ok: null
+        property alias okText: okBtn.text
+        function show(t: string, s: string, o: string, fn: var): void { title = t; subtitle = s; okText = o; ok = fn; open() }
+        cardWidth: 400
+        onDismissed: close()
+        buttons: [
+            Btn { text: "Cancelar"; kind: "ghost"; onClicked: ask.close() },
+            Btn { id: okBtn; kind: "danger"; onClicked: { ask.close(); if (ask.ok) ask.ok() } }
+        ]
+    }
+
+    // "abrir com": os apps que se registram para o tipo (Gio), o padrao primeiro
+    Modal {
+        id: chooser
+        property var row: null
+        property var apps: []
+        property bool loading: false
+        function show(r: var): void {
+            row = r; apps = []; loading = true
+            title = "Abrir “" + r.name + "” com"
+            subtitle = ""
+            open()
+            Helper.req("apps", { path: r.path }, res => {
+                chooser.loading = false
+                if (res.error) { chooser.subtitle = res.error; return }
+                const list = (res.default ? [Object.assign({ isDefault: true }, res.default)] : []).concat(res.apps || [])
+                chooser.apps = list
+                chooser.subtitle = list.length ? "" : "Nenhum aplicativo registrado para " + res.type
+            })
+        }
+        cardWidth: 420
+        onDismissed: close()
+        ListView {
+            width: parent.width
+            height: Math.min(contentHeight, 360)
+            clip: true
+            model: chooser.apps
+            boundsBehavior: Flickable.StopAtBounds
+            delegate: Rectangle {
+                id: ad
+                required property var modelData
+                width: ListView.view.width
+                height: 44
+                radius: Theme.radius
+                color: am.containsMouse ? Theme.fillHi : "transparent"
+                Image {
+                    x: 10; anchors.verticalCenter: parent.verticalCenter
+                    width: 28; height: 28
+                    sourceSize: Qt.size(28, 28)
+                    source: (ad.modelData.icon || "").startsWith("/") ? "file://" + ad.modelData.icon : Mime.first([ad.modelData.icon || "", "application-x-executable"])
+                    asynchronous: true
+                }
+                Txt { x: 50; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 80; text: ad.modelData.name; elide: Text.ElideRight }
+                Txt { visible: ad.modelData.isDefault === true; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } text: "Padrão"; color: Theme.muted; font.pixelSize: 12 }
+                MouseArea { id: am; anchors.fill: parent; hoverEnabled: true; onClicked: { chooser.close(); Helper.openWith(chooser.row.path, ad.modelData.file) } }
+            }
+        }
+        Txt { visible: chooser.loading; text: "Procurando aplicativos…"; color: Theme.muted }
+        buttons: [Btn { text: "Cancelar"; kind: "ghost"; onClicked: chooser.close() }]
+    }
+
+    // conflito: um de cada vez, com "aplicar aos proximos"; substituir manda o que ja existe para a lixeira
+    Modal {
+        id: conflict
+        property var c: null
+        property var queue: []
+        function next(): void {
+            c = queue.length ? queue.shift() : null
+            if (c) { title = "Já existe “" + Helper.base(c.dst) + "”"; subtitle = "em " + Helper.parent(c.dst).replace(Places.home, "~"); allBox.checked = false; open() }
+            else close()
+        }
+        function answer(a: string): void { const cc = c; if (!cc) return; c = null; Helper.resolve(cc.job, a, allBox.checked); next() }
+        cardWidth: 480
+        onDismissed: {}
+        Repeater {
+            model: conflict.c ? [
+                { k: "Já existe", s: conflict.c.dstSize, t: conflict.c.dstMtime, newer: conflict.c.dstMtime > conflict.c.srcMtime },
+                { k: conflict.c.isDir ? "Pasta nova" : "Novo", s: conflict.c.srcSize, t: conflict.c.srcMtime, newer: conflict.c.srcMtime > conflict.c.dstMtime }
+            ] : []
+            delegate: Rectangle {
+                required property var modelData
+                width: parent.width; height: 52; radius: Theme.radius
+                color: Theme.fill
+                Image {
+                    x: 12; anchors.verticalCenter: parent.verticalCenter
+                    width: 30; height: 30; sourceSize: Qt.size(30, 30)
+                    source: conflict.c ? Mime.icon(Helper.base(conflict.c.dst), conflict.c.isDir, conflict.c.dst) : ""
+                }
+                Column {
+                    x: 54; anchors.verticalCenter: parent.verticalCenter
+                    Txt { text: modelData.k + (modelData.newer ? " · mais novo" : ""); font.weight: Font.Medium }
+                    Txt { text: (conflict.c && conflict.c.isDir ? "" : U.size(modelData.s) + " · ") + U.full(modelData.t * 1000); color: Theme.muted; font.pixelSize: 12 }
+                }
+            }
+        }
+        Check { id: allBox; text: "Fazer o mesmo nos próximos conflitos" }
+        Txt { width: parent.width; text: "Ao substituir, o que já existe vai para a lixeira."; color: Theme.muted; font.pixelSize: 12; wrapMode: Text.Wrap }
+        buttons: [
+            Btn { text: "Cancelar"; kind: "ghost"; onClicked: { const cc = conflict.c; conflict.c = null; conflict.queue = conflict.queue.filter(x => !cc || x.job !== cc.job); if (cc) { Helper.resolve(cc.job, "skip", true); Helper.cancelJob(cc.job) } conflict.next() } },
+            Btn { text: "Pular"; onClicked: conflict.answer("skip") },
+            Btn { text: "Manter os dois"; onClicked: conflict.answer("keep") },
+            Btn { text: "Substituir"; kind: "accent"; onClicked: conflict.answer("replace") }
+        ]
+    }
+
+    // dica do botao sob o mouse (depois de 600 ms)
+    Rectangle {
+        id: tip
+        z: 70
+        readonly property Item t: Tips.target && Tips.target.Window.window === tip.Window.window ? Tips.target : null
+        property bool late: false
+        onTChanged: { late = false; if (t) tipT.restart() }
+        Timer { id: tipT; interval: 600; onTriggered: tip.late = true }
+        visible: t !== null && late && Tips.text !== ""
+        readonly property point p: t ? t.mapToItem(win.contentItem, t.width / 2, t.height) : Qt.point(0, 0)
+        x: Math.max(6, Math.min(p.x - width / 2, win.width - width - 6))
+        y: p.y + 6
+        width: tipTxt.implicitWidth + 18
+        height: 26
+        radius: 8
+        color: Theme.cardHi
+        border.width: 1
+        border.color: Theme.line
+        Txt { id: tipTxt; anchors.centerIn: parent; text: Tips.text; font.pixelSize: 12 }
+    }
+}

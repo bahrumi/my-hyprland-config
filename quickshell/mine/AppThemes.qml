@@ -159,4 +159,26 @@ Singleton {
             brave.running = false; brave.running = true
         }
     }
+
+    // tema resolvido para os apps do shell que rodam em processo proprio (apps/files): so leitura do lado deles,
+    // assim nao instanciam o Settings (duas escritas no settings.json) nem precisam do PaletteExtractor
+    readonly property string appTheme: {
+        const s = c => "" + c
+        return JSON.stringify({
+            v: 1, mode: Settings.themeModeEff, bg: s(Theme.bg), sidebar: s(Theme.sidebar), card: s(Theme.card), cardHi: s(Theme.cardHi),
+            border: s(Theme.border), text: s(Theme.text), muted: s(Theme.muted), accent: s(Theme.accent), accentText: s(Theme.accentText),
+            danger: s(Theme.danger), secondary: s(Theme.secondary), tertiary: s(Theme.tertiary), primaryContainer: s(Theme.primaryContainer),
+            primaryContainerInk: s(Theme.primaryContainerInk), surfaceLow: s(Theme.surfaceLow), surfaceHighest: s(Theme.surfaceHighest),
+            rimLight: s(Theme.rimLight), glass: Settings.glass, glassOpacity: Settings.glassOpacityEff, glassContent: Settings.glassContentEff,
+            glassRim: Settings.glassRim, roundness: Settings.roundness, font: Theme.font, mono: Theme.mono, animSpeed: Motion.speed
+        })
+    }
+    onAppThemeChanged: appThemeT.restart()
+    FileView { id: appThemeOut; path: root.home + "/.cache/quickshell-mine/theme-now.json"; printErrors: false }
+    Timer {
+        id: appThemeT
+        interval: 400
+        running: true
+        onTriggered: { if (Wallpaper.busy) { restart(); return } appThemeOut.setText(root.appTheme) }
+    }
 }
