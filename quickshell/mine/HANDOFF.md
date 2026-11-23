@@ -56,6 +56,7 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 - **Ajudante:** `apps/files/helper.py` (Python + Gio, protocolo de linhas JSON no topo). Nada usa `rm`: substituir manda o antigo para a lixeira; pasta movida entre discos = cópia + origem na lixeira; apagar de vez só em `trash:///`. Exceção: o pedaço incompleto de uma cópia cancelada (criado pela própria cópia).
 - **Testes sem input simulado:** IPC `filesdev` (sel, menu, preview, paste, answer…); `MINE_FILES_TAG=x` marca o título e `MINE_FILES_BOOKMARKS` troca o arquivo de favoritos. O `smoke.sh` tem uma seção do Arquivos.
 - **Ícones (2ª rodada):** formas próprias (pasta de duas camadas, folha com dobra) geradas em SVG com as cores do tema em `Art.qml` (data: URL, trocam sozinhas com o tema) + emblema: glifo da linguagem (Nerd Font já instalada; `FONTES.md`) ou da pasta especial. Abaixo de 28 px, arquivo vira só o glifo (Zed). Cor de pasta: `metadata::mine-color` do gio (nome semântico harmonizado com o destaque, ou `h:<matiz>`).
+- **Estilos:** `Settings.filesIconStyle` (layers | flat | line | system), exportado como `iconStyle`; desenho em `apps/files/shapes.js`.
 - **Ícone da dock:** `AppThemes.filesIcon` grava `~/.cache/quickshell-mine/icons/mine-files-<md5>.svg` e põe a url em `Icons.overrides` (quem chama `Icons.path()` num binding refaz quando o tema troca); a cópia `~/.local/share/icons/hicolor/scalable/apps/mine-files.svg` serve aos outros programas (`Icon=mine-files`).
 - **Testes:** a instância de teste roda como `qs -p shell.qml` (caminho relativo) e as sondas vão por `qs ipc --pid`; nunca mire pela classe `mine-files` nem por `qs -p <caminho completo>`: o usuário pode ter o Arquivos aberto. `MINE_FILES_THEME=<json>` troca o tema só da instância de teste.
 
@@ -91,6 +92,11 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 ---
 
 ## Registro (mais recente primeiro)
+
+### 2026-11-23, Claude Code (Opus) — Arquivos: estilos de ícone e ícone da dock, commit `4a658f6`
+- **O que mudou:** quatro estilos para os ícones de pasta e arquivo do app, escolhidos em Configurações > Aplicativos > Arquivos (cartões com prévia) ou no menu ⋮ do app (pede ao shell por `panels set filesIconStyle`). Camadas (o redesenho do `7ca2e1e`), Plano (duas cores chapadas), Contorno (traço na cor da pasta) e Do sistema (tema de ícones instalado; cores de pasta viram as pastas coloridas do Papirus). O desenho mora num lugar só, `apps/files/shapes.js`, importado pelo app, pela dock (`AppThemes.filesIcon`) e pela página.
+- **Erro corrigido:** a dock mostrava um espaço vazio no lugar do Arquivos e o log dizia "file:///" (`TaskbarModule.qml[174]`) a cada reinício. Num handler do `Process`, `out` resolvia para o id `out` (FileView do kitty) e a url virava `file://FileView_QMLTYPE…`. Regra em `RULES.md`.
+- **Conferido:** `smoke.sh` tudo certo; ícone nas duas docks; seção nova na página; os 4 estilos em tema escuro e claro, grade (64 px) e lista compacta (18 px), com prints em `side-session-notes/.../arquivos-capturas/12…15`.
 
 ### 2026-11-23, Claude Code (Opus) — pasta redesenhada (estilo "Camadas") e ícone do app
 
