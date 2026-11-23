@@ -6,7 +6,12 @@ Item {
     id: lp
     property var look: ({})
     readonly property real k: width / 1920
-    function v(key) { return lp.look && lp.look[key] !== undefined ? lp.look[key] : Settings[key] }
+    function v(key) {
+        const l = lp.look
+        // raio de um visual que segue o "Arredondamento": vem da porcentagem (o valor guardado so vale com cantos proprios)
+        if (l && l.roundCustom === false && Looks.roundBase[key] !== undefined) return Math.round(Looks.roundBase[key] * (l.roundness ?? 100) / 100)
+        return l && l[key] !== undefined ? l[key] : Settings[key]
+    }
     readonly property real edge: Math.max(1.5, (v("edge") ?? 6) * k)
     readonly property real corner: (v("cornerRadius") ?? 16) * k
     readonly property color frameCol: (lp.look && lp.look.themeOn === false) ? (lp.look.userBarColor || Settings.userBarColor) : Theme.bg

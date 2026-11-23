@@ -72,6 +72,18 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 
 ## Registro (mais recente primeiro)
 
+### 2026-11-23, Claude Code (Opus) — visuais salvos aplicavam só metade
+
+- **Sintoma (relatado pelo usuário):** aplicar um visual não restaurava o contorno da moldura nem a posição do Início, do seletor e do launcher.
+- **Causa:** regressão do "Arredondamento" único (`eebe174`). `Settings.cornerRadius` e os outros raios viraram somente leitura, e `Looks.applyData` gravava neles. O `TypeError` interrompia a aplicação logo depois de `edge`, então tudo o que vinha depois ficava de fora.
+- **Correção em `Looks.qml`:**
+  - os raios são lidos e gravados em `<raio>Raw`, e cada gravação passa por `put()` com try/catch;
+  - os visuais passam a guardar `roundness`, `roundCustom`, `glassRim`, `frameRole`, `frameElastic` e `leftDocked`;
+  - visuais antigos sem `roundCustom` só ligam os cantos próprios se os raios fogem do padrão;
+  - o `LookPreview` calcula o raio pela porcentagem.
+- **Teste:** salvei o estado atual como visual temporário, apliquei sem erros no log e removi.
+- **Para a sessão dos widgets:** o `Looks.qml` do espelho não tem o seu `cleanDesk`. Ele continua só no arquivo em uso, e você o leva quando fizer o commit.
+
 ### 2026-11-22 (noite 5), Claude Code (Opus) — extração da paleta
 
 - **Gargalo:** `scripts/material.py` passava o wallpaper inteiro ao quantizador nativo (`ImageQuantizeCelebi(path, 1, 128)` analisa todos os pixels). Levava de 0,3 a 3 s por wallpaper novo nos 4K.

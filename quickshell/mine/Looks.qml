@@ -19,10 +19,10 @@ Singleton {
         { id: "wallpaper", label: "Wallpaper", icon: "wallpaper", def: true,
           keys: ["wallpaper", "wpTransition", "wpDuration", "wpTransMs", "wpEasing", "wpWipeAngle", "wpParallax"] },
         { id: "bars", label: "Barras e moldura", icon: "bars", def: true,
-          keys: ["bars", "edge", "cornerRadius", "fillet", "topRadius", "outline", "barsPanelMode", "hideDelay", "showDelay"] },
+          keys: ["bars", "edge", "roundness", "roundCustom", "cornerRadius", "fillet", "topRadius", "outline", "frameElastic", "barsPanelMode", "hideDelay", "showDelay"] },
         { id: "colors", label: "Cores e vidro", icon: "palette", def: true,
           keys: ["themeOn", "themeMode", "themeSource", "themePreset", "themePresetPrimary", "themePresetSecondary", "themeVariant", "userAccent", "userBarColor", "userTextColor",
-                 "glass", "glassOpacity", "glassAuto", "glassSplit", "glassContent", "uiOled", "cornerMode", "shellBlur", "shellGrain", "shellIgnoreAlpha",
+                 "glass", "glassOpacity", "glassRim", "frameRole", "glassAuto", "glassSplit", "glassContent", "uiOled", "cornerMode", "shellBlur", "shellGrain", "shellIgnoreAlpha",
                  "themeBorders", "themeBorderA", "themeBorderB", "themeBorderIn", "themeBorderAngle", "themeBorderAlpha", "themeBorderInAlpha"] },
         { id: "anims", label: "Animações", icon: "animation", def: true, keys: ["animCfg"] },
         { id: "panels", label: "Painéis e composição", icon: "frame", def: true,
@@ -30,7 +30,7 @@ Singleton {
                  "homeDocked", "homeSide", "homeOffset", "homeFillet", "homeRadius",
                  "wpPickerDocked", "wpPickerSide", "wpPickerOffset", "wpPickerFillet", "wpPickerRadius", "wpPickerGap", "wpPickerCount", "wpCardRadius",
                  "notifDocked", "notifSide", "notifAnchor", "notifCorner", "notifFillet", "notifRadius", "notifWidth",
-                 "osdDocked", "osdSide"] },
+                 "osdDocked", "osdSide", "leftDocked"] },
         { id: "lock", label: "Tela de bloqueio", icon: "lock", def: true, keys: ["lockBlur", "lockDim", "lockMedia", "lockSeconds", "lockClock", "lockClockPos", "lockChars", "lockWallpaper"] },
         { id: "hypr", label: "Hyprland (blur)", icon: "blur", def: false,
           keys: ["blurManaged", "blurEnabled", "blurSize", "blurPasses", "blurNoise", "blurContrast", "blurBrightness", "blurVibrancy"] },
@@ -49,9 +49,19 @@ Singleton {
     property string lastError: ""
 
     function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)) }
+    // raios: com o "Arredondamento" unico, Settings.<raio> virou so leitura (vem da porcentagem) e o valor proprio fica em
+    // <raio>Raw. Gravar no de leitura lancava erro e interrompia a aplicacao no meio: contorno, cores, animacoes e a posicao
+    // dos paineis ficavam de fora. O visual guarda o proprio e "roundCustom" diz qual vale
+    readonly property var roundBase: ({ cornerRadius: 24, fillet: 13, topRadius: 11, homeFillet: 13, homeRadius: 14, notifFillet: 12, notifRadius: 14,
+        launcherRadius: 20, launcherFillet: 33, wpPickerRadius: 21, wpPickerFillet: 40, wpCardRadius: 13 })
+    function slot(k) { return roundBase[k] !== undefined ? k + "Raw" : k }
+    function read(k) { return clone(Settings[slot(k)]) }
+    function put(k, v) {
+        try { Settings[slot(k)] = clone(v) } catch (e) { console.warn("visual: " + k + " nao aplicado: " + e) }   // uma chave ruim nao para as outras
+    }
     function snapshot(gids) {
         const d = {}
-        for (const g of groups) if (gids.indexOf(g.id) >= 0) for (const k of g.keys) if (Settings[k] !== undefined) d[k] = clone(Settings[k])
+        for (const g of groups) if (gids.indexOf(g.id) >= 0) for (const k of g.keys) if (Settings[slot(k)] !== undefined) d[k] = read(k)
         return d
     }
     function uniqueName(base) {
@@ -99,14 +109,20 @@ Singleton {
         const keys = Object.keys(d || {}).map(k => legacy[k] ?? k).filter(k => allKeys.indexOf(k) >= 0)
         if (!keys.length) return false
         const before = {}
-        for (const k of keys) before[k] = clone(Settings[k])
+        for (const k of keys.concat(["roundCustom", "roundness"])) before[k] = read(k)
         undoData = before; undoName = label
+        // visual de antes do arredondamento unico: raios proprios so se diferem do padrao (senao segue a porcentagem em 100%)
+        if (d.roundCustom === undefined && Object.keys(roundBase).some(k => d[k] !== undefined)) {
+            const custom = Object.keys(roundBase).some(k => d[k] !== undefined && d[k] !== roundBase[k])
+            put("roundCustom", custom)
+            if (!custom) put("roundness", 100)
+        }
         for (const k0 of Object.keys(d)) {
             const k = legacy[k0] ?? k0
             if (allKeys.indexOf(k) < 0) continue
             if (k === "wallpaper") { if (d[k0] && d[k0] !== Settings.wallpaper) Settings.wallpaper = d[k0]; continue }
-            if (Settings[k] === undefined) continue
-            Settings[k] = clone(d[k0])
+            if (Settings[slot(k)] === undefined) continue
+            put(k, d[k0])
         }
         return true
     }
@@ -125,7 +141,7 @@ Singleton {
         undoData = null
         for (const k of Object.keys(d)) {
             if (k === "wallpaper") { if (d[k]) Settings.wallpaper = d[k]; continue }
-            Settings[k] = clone(d[k])
+            put(k, d[k])
         }
         current = ""; DeskState.lastApplied = ""
     }
