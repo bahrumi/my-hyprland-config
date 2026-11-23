@@ -14,6 +14,7 @@ layout(std140, binding = 0) uniform buf {
     float qt_Opacity;
     vec4 fill;      // cor da moldura (rgba, sem pre-multiplicar)
     vec2 res;       // tamanho em px
+    vec4 clearBox;
     vec4 hole;      // x0 y0 x1 y1 do buraco
     float holeR;    // raio dos cantos do buraco
     int count;      // blocos em uso (0..8)
@@ -63,6 +64,7 @@ void main() {
     float gn = max(length(g), 0.0001), gl = clamp(gn, 0.5, 2.0);
     vec2 n = g / gn;                                       // aponta para fora da forma (para o buraco)
     float cov = clamp(0.5 - d / gl, 0.0, 1.0);
+    if (d > 20.0 * gl) { fragColor = vec4(0.0); return; }
     // luz do vidro: vem de cima e um pouco da esquerda (as curvas viradas para ela brilham mais que a reta) e, ao longo da tela,
     // e mais forte num trecho e cai nas pontas, como o reflexo de uma janela no vidro (um fio uniforme parecia neon)
     // expoente baixo: a luz contorna as curvas e some aos poucos (com 3 ela apagava no meio da curva e a beirada escura aparecia)
@@ -74,7 +76,7 @@ void main() {
         // grande, sumia no claro e exagerava no escuro. A difusao de verdade fica dentro do vidro (fundo conhecido, igual sempre).
         // Quase toda aditiva (alfa baixo): soma luz em vez de cobrir com cor (e fica abaixo do limite do desfoque do Hyprland)
         float o = d / gl;
-        if (rimA <= 0.001 || lit <= 0.001 || o > 20.0) { fragColor = vec4(0.0); return; }
+        if (rimA <= 0.001 || lit <= 0.001) { fragColor = vec4(0.0); return; }
         float h = (0.3 * exp(-o * 0.8) + 0.14 * exp(-o * 0.22)) * lit * rimA * qt_Opacity;
         fragColor = vec4(rimCol.rgb * h, h * 0.3);
         return;

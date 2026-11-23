@@ -94,12 +94,6 @@ Singleton {
             Qt.callLater(root.nextFrame)
         }
     }
-    readonly property var curves: ({
-        smooth: [0.4, 0, 0.2, 1, 1, 1],
-        decel: [0.05, 0.7, 0.1, 1, 1, 1],
-        snappy: [0.2, 0.8, 0.2, 1, 1, 1],
-        linear: [0, 0, 1, 1, 1, 1]
-    })
     readonly property var curve: Settings.animOf("wallpaper").curve
     readonly property int duration: Settings.wpTransMs > 0 ? Settings.wpTransMs : Settings.animOf("wallpaper").duration
     readonly property var shaderTransitions: ["dissolve", "pixelate", "ripple", "blinds", "swirl", "circlepit", "circleselect", "magic", "doom", "peel", "transition", "stripes", "crt", "glitch", "shatter"]
@@ -118,10 +112,32 @@ Singleton {
     property string upcoming: ""
     // previa: com o seletor aberto, o wallpaper em destaque aparece na hora (so na janela do wallpaper; volta ao fechar)
     property string preview: ""
-    Timer { id: prevT; interval: 380; onTriggered: root.preview = (Settings.wpPreview && Settings.wpPickerOpen && root.pickerFocus !== "" && root.pickerFocus !== root.current) ? root.pickerFocus : "" }
-    onPickerFocusChanged: { if (pickerFocus === "") preview = ""; else prevT.restart() }
-    Connections { target: Settings; function onWpPickerOpenChanged() { if (!Settings.wpPickerOpen) root.preview = "" } }
-    readonly property string preload: pickerFocus !== "" ? pickerFocus : upcoming
+    // O carrossel usa miniaturas. So decodifica a imagem de tela inteira quando o foco assenta.
+    property string preload: ""
+    readonly property string wantedPreload: Settings.wpPickerOpen && pickerFocus && pickerFocus !== current ? pickerFocus : upcoming
+    Timer {
+        id: preloadTimer
+        interval: 180
+        onTriggered: if (!root.busy) root.preload = root.wantedPreload
+    }
+    onWantedPreloadChanged: preloadTimer.restart()
+    onBusyChanged: { if (busy) preloadTimer.stop(); else preloadTimer.restart() }
+    Timer {
+        id: prevT
+        interval: 380
+        onTriggered: if (Settings.wpPreview && Settings.wpPickerOpen)
+            root.preview = root.pickerFocus === root.current ? "" : root.pickerFocus
+    }
+    function schedulePreview() {
+        if (Settings.wpPreview && Settings.wpPickerOpen && pickerFocus) prevT.restart()
+        else { prevT.stop(); preview = "" }
+    }
+    onPickerFocusChanged: schedulePreview()
+    Connections {
+        target: Settings
+        function onWpPickerOpenChanged() { root.schedulePreview() }
+        function onWpPreviewChanged() { root.schedulePreview() }
+    }
     function planNext(): void {
         if (files.length < 2) { upcoming = ""; return }
         if (Settings.wpShuffle) {
@@ -159,11 +175,16 @@ Singleton {
             else out.push({ path: model.get(i, "filePath"), name: model.get(i, "fileBaseName") })
         }
         dirs = d
-        if (Settings.wpSort === "manual") out.sort((a, b) => ordKey(a.path) - ordKey(b.path))
+        if (Settings.wpSort === "manual") {
+            const rank = new Map()
+            for (const name of Settings.list(Settings.wpOrder)) {
+                if (!rank.has(name)) rank.set(name, rank.size)
+            }
+            const order = f => rank.get(f.path.split("/").pop()) ?? rank.size
+            out.sort((a, b) => order(a) - order(b))
+        }
         files = out
     }
-    // ordem manual: posicao na lista salva (os novos vao para o fim, em ordem de nome)
-    function ordKey(p: string): real { const i = Settings.list(Settings.wpOrder).indexOf(p.split("/").pop()); return i < 0 ? 1e9 : i }
     Connections { target: Settings; function onWpSortChanged() { root.refresh() } function onWpOrderChanged() { if (Settings.wpSort === "manual") root.refresh() } }
     // move o arquivo d posicoes na lista (so com ordem manual); grava a lista inteira da pasta vista
     function moveFile(path: string, d: int): void {

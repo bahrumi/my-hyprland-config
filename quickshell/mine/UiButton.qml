@@ -24,7 +24,7 @@ Rectangle {
     opacity: mouse.pressed ? 0.8 : (enabled ? 1 : 0.45)
     scale: mouse.pressed ? 0.97 : 1
     Behavior on scale { enabled: b.visible; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-    Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: 120 } }
+    Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: 120 } }
 
     readonly property color fg: hot ? Theme.accentText : (kind === "danger" ? Theme.danger : Theme.text)
     Row {

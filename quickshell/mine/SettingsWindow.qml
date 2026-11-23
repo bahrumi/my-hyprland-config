@@ -408,7 +408,7 @@ Scope {
                                 Component.onCompleted: if (on) navSel.target = ny
                                 width: grp.width; height: 38; radius: 11
                                 color: !on && navMouse.containsMouse ? Theme.fill : "transparent"
-                                Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: 120 } }
+                                Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: 120 } }
                                 scale: navMouse.pressed ? 0.97 : 1
                                 Behavior on scale { enabled: root.open; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                                 UiIcon {
@@ -707,7 +707,7 @@ Scope {
                             Behavior on scale { enabled: root.open; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                             color: on ? Theme.tint(0.22) : jm.containsMouse ? Theme.fillHi : Theme.fill   // tom, sem contorno
                             border.width: 0
-                            Behavior on color { enabled: root.open && !ThemeColors.fading; ColorAnimation { duration: SetK.fast } }
+                            Behavior on color { enabled: root.open && (targetProperty.object?.visible ?? false); ColorAnimation { duration: SetK.fast } }
                             Row {
                                 id: jr
                                 anchors.centerIn: parent

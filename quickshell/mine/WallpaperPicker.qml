@@ -233,7 +233,7 @@ Scope {
                     // carrossel circular: ao passar do ultimo volta ao primeiro (e vice-versa). Os itens correm por uma reta centrada
                     readonly property real span: (win.vert ? height : width)
                     pathItemCount: Math.min(list.count, Math.ceil(span / win.cellLen) + 2)
-                    cacheItemCount: Math.min(4, Math.max(0, count - pathItemCount))
+                    cacheItemCount: Math.min(8, Math.max(0, count - pathItemCount))
                     readonly property real thumbHeight: Math.max(1, Math.min(135, height - 8, (width - 8) * 9 / 16))
                     readonly property real runLen: pathItemCount * win.cellLen
                     path: Path {
@@ -269,8 +269,12 @@ Scope {
                     } }
                     Connections { target: root; function onSrcChanged() { list.currentIndex = 0; gv.currentIndex = 0; list.syncFocus() } }
                     // segurar a tecla: movimento curto por passo (senao cada repeticao reinicia a animacao longa e o carrossel arrasta)
+                    property double lastStep: 0
                     function step(d, fast) {
-                        highlightMoveDuration = fast ? 70 : 260
+                        const now = Date.now()
+                        const interval = Math.max(16, Math.min(70, now - lastStep))
+                        lastStep = now
+                        highlightMoveDuration = win.detailMs < 50 ? 0 : fast ? interval : 260
                         if (d > 0) incrementCurrentIndex(); else decrementCurrentIndex()
                     }
                     // Alt+setas: move o wallpaper em foco (ordem manual)
@@ -315,6 +319,12 @@ Scope {
                         required property int index
                         required property var modelData
                         readonly property bool cur: PathView.isCurrentItem
+                        // Um so movimento: o destaque acompanha o cartao enquanto ele passa pelo centro.
+                        readonly property real emphasis: {
+                            if (!PathView.onPath || win.detailMs < 50) return cur ? 1 : 0
+                            const offset = win.vert ? y + (height - list.height) / 2 : x + (width - list.width) / 2
+                            return Math.max(0, 1 - Math.abs(offset) / win.cellLen)
+                        }
                         readonly property bool isDir: !!modelData.dir
                         readonly property bool isWh: root.src === "wh"
                         readonly property bool applied: !isWh && !isDir && modelData.path === Wallpaper.current
@@ -323,8 +333,14 @@ Scope {
                         // entrada: os cartoes aparecem em cascata (do centro para fora) derivada do proprio progresso do painel: um so
                         // relogio (FrameClock, no compasso da tela) move vidro, painel e cartoes; com animacao propria (cronometro do Qt)
                         // eles escorregavam em relacao ao vidro. Aberto (pp = 1) todos ficam inteiros, seja qual for a selecao
-                        readonly property int dist: { const n = list.count, d = Math.abs(index - list.currentIndex); return Math.min(4, Math.min(d, n - d)) }
-                        readonly property real rise: win.gridMode ? 1 : (t => 1 - Math.pow(1 - t, 3))(Math.max(0, Math.min(1, (win.pp - card.dist * 0.07) / 0.6)))
+                        readonly property real rise: {
+                            if (win.pp >= 0.88 || win.gridMode) return 1
+                            if (win.pp <= 0) return 0
+                            const d = Math.abs(index - list.currentIndex)
+                            const delay = Math.min(4, d, list.count - d) * 0.07
+                            const t = 1 - Math.max(0, Math.min(1, (win.pp - delay) / 0.6))
+                            return 1 - t * t * t
+                        }
                         opacity: rise
                         Item {
                             id: tile
@@ -337,8 +353,7 @@ Scope {
                                     y: win.side === "bottom" ? o : win.side === "top" ? -o : 0
                                 }
                             ]
-                            scale: card.cur ? 1 : (cm.containsMouse ? 0.99 : 0.975)
-                            Behavior on scale { enabled: win.detailMs >= 50; ScaleAnimator { duration: win.detailMs; easing.type: Easing.OutCubic } }
+                            scale: Math.max(cm.containsMouse ? 0.99 : 0.975, 0.975 + 0.025 * card.emphasis)
 
                             Image {
                                 id: thumb
@@ -367,15 +382,13 @@ Scope {
                                 maskEnabled: true
                                 maskSource: carouselMask
                                 autoPaddingEnabled: false
-                                opacity: card.cur || cm.containsMouse ? 1 : 0.88
-                                Behavior on opacity { enabled: win.detailMs >= 50; OpacityAnimator { duration: win.detailMs } }
+                                opacity: cm.containsMouse ? 1 : 0.88 + 0.12 * card.emphasis
                             }
                             Rectangle {
                                 anchors.fill: parent; anchors.margins: -3
                                 radius: Settings.wpCardRadius + 3; color: "transparent"
                                 border.width: 2; border.color: Theme.accent
-                                opacity: card.cur ? 1 : 0
-                                Behavior on opacity { enabled: win.detailMs >= 50; OpacityAnimator { duration: win.detailMs } }
+                                opacity: card.emphasis
                             }
                             // marca do wallpaper aplicado
                             Rectangle {

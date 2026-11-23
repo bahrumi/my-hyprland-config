@@ -129,5 +129,27 @@ ShaderEffect {
     readonly property vector4d p6: bp(6)
     readonly property vector4d p7: bp(7)
 
+    // Quatro faixas cobrem a moldura. No centro garantidamente transparente nem roda o fragment shader.
+    mesh: Qt.size(1, 4)
+    readonly property vector4d clearBox: {
+        // O halo vai ate 20 px com gradiente limitado a 2. Dois px extras protegem as derivadas na borda.
+        const margin = holeR + 42
+        let l = hole.x + margin, t = hole.y + margin
+        let r = hole.z - margin, b = hole.w - margin
+        for (let i = 0; i < count; ++i) {
+            const block = dbl[i], original = bl[i]
+            if (!block || !original) return Qt.vector4d(width / 2, height / 2, width / 2, height / 2)
+            const box = block.b, pad = block.k + 42
+            switch (original.s) {
+            case "left":   l = Math.max(l, box[2] + pad); break
+            case "right":  r = Math.min(r, box[0] - pad); break
+            case "top":    t = Math.max(t, box[3] + pad); break
+            case "bottom": b = Math.min(b, box[1] - pad); break
+            }
+        }
+        if (l >= r || t >= b) return Qt.vector4d(width / 2, height / 2, width / 2, height / 2)
+        return Qt.vector4d(l, t, r, b)
+    }
+    vertexShader: Qt.resolvedUrl("shaders/frame.vert.qsb")
     fragmentShader: Qt.resolvedUrl("shaders/frame.frag.qsb")
 }

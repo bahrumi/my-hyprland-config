@@ -236,7 +236,7 @@ Item {
                 border.color: card.glassy ? Qt.rgba(1, 1, 1, 0.14) : card.frosted ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(Theme.border.r, Theme.border.g, Theme.border.b, 0.6)
                 clip: !card.bare
                 Behavior on radius { MotionAnim { use: "desktop" } }
-                Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: 220 } }
+                Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: 220 } }
                 // vidro como lente: bruma, brilho diagonal e aro de luz (so estatico, so no estilo vidro)
                 // fosco: a regiao do cartao na textura compartilhada, tingida com a cor do cartao (um ShaderEffect pequeno, sem camada propria)
                 ShaderEffect {

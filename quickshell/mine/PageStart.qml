@@ -101,7 +101,7 @@ SetPage {
                     border.width: 0
                     scale: qm.pressed ? 0.97 : 1
                     Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                    Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: SetK.fast } }
+                    Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: SetK.fast } }
                     Rectangle {
                         id: qi
                         x: SetK.md; anchors.verticalCenter: parent.verticalCenter

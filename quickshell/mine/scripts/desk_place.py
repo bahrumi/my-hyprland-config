@@ -8,23 +8,54 @@ Saida (stdout, JSON): { id: { "fx", "fy", "lum" } }
   - lum: brilho medio (0..1) do wallpaper embaixo do widget (para escolher texto claro ou escuro)
 O wallpaper e recortado como na tela (preenche cortando, PreserveAspectCrop) e reduzido para ficar rapido.
 """
+import hashlib
 import json
+import os
+from pathlib import Path
 import sys
+import tempfile
 
-from PIL import Image, ImageFilter, ImageOps
+from PIL import Image, ImageFilter, ImageOps, ImageStat
+
+
+def wallpaper_gray(path, size):
+    # Cada slot guarda uma amostra sem perdas. Reposicionar widgets reutiliza o mesmo recorte.
+    stat = os.stat(path)
+    key = json.dumps([os.path.abspath(path), stat.st_ino, stat.st_size, stat.st_mtime_ns, size]).encode() + b"\n"
+    slot = hashlib.sha256(os.fsencode(os.path.abspath(path))).digest()[0] % 64
+    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "quickshell-mine" / "luminance"
+    target = cache / str(slot)
+    length = size[0] * size[1]
+    try:
+        with target.open("rb") as f:
+            if f.readline(len(key) + 1) == key:
+                data = f.read(length + 1)
+                if len(data) == length:
+                    return Image.frombytes("L", size, data)
+    except OSError:
+        pass
+
+    with Image.open(path) as original:
+        img = original if original.mode == "RGB" else original.convert("RGB")
+        gray = ImageOps.grayscale(ImageOps.fit(img, size, Image.Resampling.BILINEAR))
+    try:
+        cache.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=cache) as tmp:
+            staged = Path(tmp) / "gray"
+            staged.write_bytes(key + gray.tobytes())
+            os.replace(staged, target)
+    except OSError:
+        pass  # cache indisponivel: a medicao continua valendo
+    return gray
 
 
 def main():
     path, sw, sh, spec = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), json.loads(sys.argv[4])
     k = 8  # 1 pixel reduzido = k pixels da tela
     gw, gh = max(8, sw // k), max(8, sh // k)
-    img = Image.open(path).convert("RGB")
-    img = ImageOps.fit(img, (gw, gh), Image.BILINEAR)
-    gray = ImageOps.grayscale(img)
-    edges = gray.filter(ImageFilter.FIND_EDGES)
-    flat = lambda im: list(im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata())
-    L = flat(gray)
-    E = flat(edges)
+    gray = wallpaper_gray(path, (gw, gh))
+    ws = spec["widgets"]
+    automatic = [wd for wd in ws if wd.get("mode") in ("calm", "busy")]
 
     def integral(vals):
         I = [[0.0] * (gw + 1) for _ in range(gh + 1)]
@@ -35,7 +66,10 @@ def main():
                 I[y + 1][x + 1] = I[y][x + 1] + row
         return I
 
-    IL, IE = integral(L), integral(E)
+    if automatic:
+        edges = gray.filter(ImageFilter.FIND_EDGES)
+        pixels = edges.get_flattened_data() if hasattr(edges, "get_flattened_data") else edges.getdata()
+        IE = integral(pixels)
 
     def box(I, x, y, w, h):
         x0, y0 = max(0, min(gw, x)), max(0, min(gh, y))
@@ -46,11 +80,10 @@ def main():
     ax, ay, aw, ah = [v / k for v in spec["area"]]
     out, taken = {}, []
     # widgets livres ocupam o lugar deles; os automaticos procuram lugar depois (os maiores primeiro)
-    ws = spec["widgets"]
     for wd in ws:
         if wd.get("mode", "free") == "free":
             taken.append((wd["x"] / k, wd["y"] / k, wd["w"] / k, wd["h"] / k))
-    for wd in sorted([w for w in ws if w.get("mode") in ("calm", "busy")], key=lambda w: -w["w"] * w["h"]):
+    for wd in sorted(automatic, key=lambda w: -w["w"] * w["h"]):
         w, h = wd["w"] / k, wd["h"] / k
         best, bx, by = None, ax, ay
         step = 2
@@ -74,7 +107,10 @@ def main():
     for wd in ws:
         r = out.get(wd["id"])
         x, y = (r["x"], r["y"]) if r else (wd["x"], wd["y"])
-        lum = box(IL, int(x / k), int(y / k), int(wd["w"] / k), int(wd["h"] / k)) / 255.0
+        l, t = int(x / k), int(y / k)
+        r, b = min(gw, l + int(wd["w"] / k)), min(gh, t + int(wd["h"] / k))
+        l, t = max(0, l), max(0, t)
+        lum = ImageStat.Stat(gray.crop((l, t, r, b))).mean[0] / 255.0 if r > l and b > t else 0.0
         out.setdefault(wd["id"], {})["lum"] = round(lum, 3)
     print(json.dumps(out))
 

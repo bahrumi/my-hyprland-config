@@ -109,7 +109,7 @@ Scope {
                                     required property var modelData
                                     height: 24; width: lt.implicitWidth + 16; radius: 12
                                     color: Settings.oskLayout === modelData[0] ? Theme.accent : (lm.containsMouse ? Theme.cardHi : Theme.track)
-                                    Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: 140 } }
+                                    Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: 140 } }
                                     scale: lm.pressed ? 0.97 : 1
                                     Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                                     UiText { id: lt; anchors.centerIn: parent; text: modelData[1]; font.pixelSize: 11; color: Settings.oskLayout === modelData[0] ? Theme.accentText : Theme.text }
@@ -119,14 +119,14 @@ Scope {
                             Rectangle { height: 24; width: 24; radius: 12; color: Settings.oskPinned ? Theme.tint(0.3) : (pnm.containsMouse ? Theme.cardHi : Theme.track)
                                 scale: pnm.pressed ? 0.97 : 1
                                 Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                                Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: 140 } }
+                                Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: 140 } }
                                 UiIcon { anchors.centerIn: parent; name: Settings.oskPinned ? "pin" : "pinOff"; size: 13; color: Settings.oskPinned ? Theme.accent : Theme.muted }
                                 MouseArea { id: pnm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Settings.oskPinned = !Settings.oskPinned } }
                             // fechar: um x claro e maior (o teclado na tela nao pega o foco, entao Esc nao serve)
                             Rectangle { height: 30; width: 30; radius: 15; color: clm.containsMouse ? Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, 0.18) : Theme.track
                                 scale: clm.pressed ? 0.97 : 1
                                 Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                                Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: 140 } }
+                                Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: 140 } }
                                 UiIcon { anchors.centerIn: parent; name: "close"; size: 16; color: clm.containsMouse ? Theme.danger : Theme.text }
                                 MouseArea { id: clm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.open = false } }
                         }
@@ -153,7 +153,7 @@ Scope {
                                     border.width: 1; border.color: Theme.border
                                     scale: km.pressed ? 0.97 : 1
                                     Behavior on scale { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-                                    Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: 120 } }
+                                    Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: 120 } }
                                     UiIcon { visible: key.modelData.ic !== ""; anchors.centerIn: parent; name: key.modelData.ic; size: 18; color: key.armed ? Theme.accentText : Theme.text }
                                     UiText {
                                         visible: key.modelData.ic === ""

@@ -24,7 +24,7 @@ Rectangle {
     Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     color: on ? Theme.tint(ma.pressed ? 0.38 : ma.containsMouse ? 0.30 : 0.22) : (ma.containsMouse && t.avail ? Theme.cardHi : Theme.glc(Theme.card, 1.15))
     border.width: 0   // o tom (e a tinta quando ligado) ja separa
-    Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: 140 } }
+    Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: 140 } }
 
     Rectangle {
         id: dot
@@ -33,7 +33,7 @@ Rectangle {
         width: 36; height: 36; radius: 18
         color: t.on ? Theme.accent : Theme.track
         opacity: t.avail ? 1 : 0.45
-        Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: 140 } }
+        Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: 140 } }
         UiIcon { anchors.centerIn: parent; name: t.icon; size: 18; color: t.on ? Theme.accentText : Theme.text }
     }
     Column {

@@ -65,76 +65,25 @@ Item {
         })
     }
 
-    // ---- fade entre paletas: interpola de cor em cor (sem Behavior no singleton, que derrubava o shell) ----
-    // passos a ~30 por segundo (e nao a cada quadro): cada passo recalcula todas as cores do shell e das janelas abertas
-    property var fromT: ({})
-    property var toT: ({})
-    property real mix: 1
-    readonly property int fadeMs: 600
-    property real fadeStart: 0
+    // Aplica uma vez depois da transicao. Uma escolha mais recente substitui a pendente,
+    // inclusive se o usuario volta para a paleta que ja esta visivel.
+    property var pendingPalette: null
     function setTarget(t) {
         const cur = ThemeColors.t
-        if (!cur || cur.primary === undefined) { ThemeColors.t = t; toT = t; return }   // primeira paleta: sem fade
-        if (Object.keys(t).every(k => String(cur[k]) === String(t[k]))) return       // mesma paleta: nada a fazer
-        fromT = cur; toT = t
-        // durante a troca de wallpaper o fade espera: cada passo recalcula as cores de todas as janelas e disputava
-        // a thread principal com a transicao (engasgava)
-        if (Wallpaper.busy) { pending = true; return }
-        startFade()
-    }
-    property bool pending: false
-    // mistura em OKLab (espaco perceptual, o mesmo do CSS Color 4): roxo -> verde passa por tons vivos, nao por cinza
-    function lin(c) { return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4) }
-    function gam(c) { c = Math.max(0, Math.min(1, c)); return c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055 }
-    function toLab(c) {
-        const r = lin(c.r), g = lin(c.g), b = lin(c.b)
-        const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
-        const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
-        const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
-        return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s]
-    }
-    function fromLab(L) {
-        const l = Math.pow(L[0] + 0.3963377774 * L[1] + 0.2158037573 * L[2], 3)
-        const m = Math.pow(L[0] - 0.1055613458 * L[1] - 0.0638541728 * L[2], 3)
-        const s = Math.pow(L[0] - 0.0894841775 * L[1] - 1.2914855480 * L[2], 3)
-        return Qt.rgba(gam(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), gam(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), gam(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s), 1)
-    }
-    property var fromL: ({})
-    property var toL: ({})
-    // troca de uma vez (um recalculo so, depois da transicao do wallpaper): os passos de ~20 por segundo custavam ~35 ms cada
-    // (todas as cores de todas as janelas + os Canvas repintando) e engasgavam doze vezes seguidas. As superficies grandes
-    // deslizam sozinhas na GPU (FrameSdf.fill) e os componentes com Behavior de cor fazem a propria transicao
-    readonly property bool stepped: false
-    function startFade() {
-        pending = false
-        if (!stepped) { ThemeColors.t = toT; mix = 1; return }
-        // Lab de cada papel calculado uma vez por troca (os passos so interpolam numeros)
-        const fl = {}, tl = {}
-        for (const k in toT) { fl[k] = toLab(Qt.color(fromT[k] ?? toT[k])); tl[k] = toLab(Qt.color(toT[k])) }
-        fromL = fl; toL = tl
-        fadeStart = Date.now()
-        ThemeColors.fading = true
-        step.restart()
-    }
-    Connections { target: Wallpaper; function onBusyChanged() { if (!Wallpaper.busy && root.pending) root.startFade() } }
-    Timer {
-        id: step
-        interval: 50; repeat: true; triggeredOnStart: true   // ~12 passos: cada um custa uma reavaliacao de todas as cores
-        onTriggered: {
-            const x = Math.min(1, (Date.now() - root.fadeStart) / root.fadeMs)
-            root.mix = 1 - Math.pow(1 - x, 3)   // OutCubic
-            if (x >= 1) { stop(); ThemeColors.fading = false }
+        if (cur && Object.keys(t).every(k => String(cur[k]) === String(t[k]))) {
+            pendingPalette = null
+        } else if (Wallpaper.busy && cur && cur.primary !== undefined) {
+            pendingPalette = t
+        } else {
+            pendingPalette = null
+            ThemeColors.t = t
         }
     }
-    onMixChanged: {
-        if (!toT.primary) return
-        if (mix >= 1) { ThemeColors.t = toT; return }
-        const out = {}
-        for (const k in toT) {
-            const a = fromL[k], b = toL[k]
-            out[k] = a && b ? fromLab([a[0] + (b[0] - a[0]) * mix, a[1] + (b[1] - a[1]) * mix, a[2] + (b[2] - a[2]) * mix]) : toT[k]
+    Connections {
+        target: Wallpaper
+        function onBusyChanged() {
+            if (!Wallpaper.busy && root.pendingPalette) root.setTarget(root.pendingPalette)
         }
-        ThemeColors.t = out
     }
     Process {
         id: runner

@@ -311,7 +311,7 @@ Variants {
                 layer.enabled: true       // sempre ligada (mesmo motivo do newWrap); so redesenha quando o circulo muda
                 width: win.width; height: win.height
                 Rectangle {
-                    readonly property real d: win.diag * win.progress
+                    readonly property real d: win.trans === "circle" && win.incoming !== "" ? win.diag * win.progress : 0
                     width: d; height: d; radius: d / 2
                     x: win.width / 2 - d / 2
                     y: win.height / 2 - d / 2
@@ -370,7 +370,7 @@ Variants {
             visible: Settings.wpMode !== "fill" && win.cp < 0.999
             opacity: win.lockedOnly ? 1 - Math.max(0, (win.cp - 0.9) / 0.1) : 1
             color: Theme.role(Settings.wpBgRole)
-            Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: 600 } }
+            Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: 600 } }
             ShapedImage {
                 id: centerImg
                 visible: Settings.wpMode === "centered"
@@ -380,7 +380,7 @@ Variants {
                 scale: 1 + (cover / d - 1) * Math.min(1, win.cp)
                 anchors.centerIn: parent
                 shape: Settings.wpCenterShape; sides: Settings.wpCenterSides
-                source: Wallpaper.current !== "" ? Wallpaper.stillUrl(Wallpaper.current) : ""
+                source: Settings.wpMode === "centered" ? Wallpaper.stillUrl(Wallpaper.current) : ""
                 sourceSize: Qt.size(d * 1.5, d * 1.5)
                 RotationAnimation on spin { running: Settings.wpCenterSpin && centerImg.visible; from: 0; to: 360; duration: 120000; loops: Animation.Infinite }
             }
@@ -404,8 +404,8 @@ Variants {
                 anchors.margins: Settings.wpCollageMargin
                 readonly property var rects: Collage.leafRects ?? []
                 readonly property var pics: {
+                    if (Settings.wpMode !== "collage") return []
                     const out = rects.map(r => r.img)
-                    const used = out.filter(x => x)
                     let i = Wallpaper.indexOfCurrent()
                     if (!out[0] && Wallpaper.current !== "") out[0] = Wallpaper.current   // a primeira vazia = o wallpaper atual
                     for (let k = 0; k < out.length; k++) {
@@ -415,7 +415,7 @@ Variants {
                     return out
                 }
                 Repeater {
-                    model: col.rects.length
+                    model: Settings.wpMode === "collage" ? col.rects.length : 0
                     delegate: RoundImage {
                         id: tile
                         required property int index

@@ -134,7 +134,7 @@ Item {
             height: root.vertical ? (b - a) * root.step + root.size : root.size
             radius: root.size / 2
             color: root.accentCol
-            Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: root.animMs } }
+            Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: root.animMs } }
         }
     }
     onActIdxChanged: { i1 = actIdx; i2 = actIdx }
@@ -197,7 +197,7 @@ Item {
                 border.width: cell.active ? 0 : (cell.occupied && !outlined ? 0 : 1)
                 border.color: root.base
                 opacity: cell.active ? 1 : (cell.occupied ? 0.85 : 0.4)
-                Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: root.animMs } }
+                Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: root.animMs } }
                 Behavior on opacity { MotionAnim { use: "workspaces" } }
             }
 

@@ -98,7 +98,7 @@ Item {
             name: "power"
             size: 17
             color: pwm.containsMouse ? Settings.accent : Settings.textColor
-            Behavior on color { enabled: !ThemeColors.fading; ColorAnimation { duration: 120 } }
+            Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: 120 } }
             scale: pwm.pressed ? 0.88 : (pwm.containsMouse ? 1.1 : 1)
             Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
             MouseArea {
