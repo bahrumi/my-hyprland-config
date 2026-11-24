@@ -58,7 +58,7 @@ float glints(vec2 px, vec2 n, float lit) {
         float x = (k + 0.2 + 0.6 * h1) * sp, w = 32.0 + 34.0 * h2;
         g = max(g, smoothstep(0.35, 1.0, h2) * exp(-(t - x) * (t - x) / (w * w)));
     }
-    return g * (0.7 + 0.3 * lit);   // a moldura inteira cintila; a luz so reforca um pouco
+    return g * (0.85 + 0.15 * lit);   // a moldura inteira cintila (a borda de cima, virada para baixo, tambem); a luz so reforca um pouco
 }
 
 void main() {
@@ -104,7 +104,7 @@ void main() {
     if (rimA > 0.001) {
         float ins = -d / gl;                               // px para dentro da borda
         // ~1 px colado na beirada: cobre tambem os pixels de antialias (senao a beirada escura aparecia por fora do fio)
-        float stroke = 1.0 - smoothstep(0.7, 1.5, ins);
+        float stroke = 1.0 - smoothstep(0.7 + 2.0 * hot, 1.5 + 2.0 * hot, ins);   // o fio engrossa 2 px no cintilo
         // difusao para dentro: a luz entra pela borda e se espalha no vidro, curta (some em ~10 px): mais funda, tingia por baixo
         // do conteudo (a busca do seletor, a ~20 px do topo, ficava num degrade estranho)
         float glow = exp(-ins * 0.22);
