@@ -26,7 +26,7 @@ FloatingWindow {
     FadeLayer { target: win.contentItem }
 
     // partes para as sondas de teste (shell.qml, IPC filesdev)
-    readonly property var parts: ({ br: br, menu: menu, preview: preview, search: search, nameField: nameField, chooser: chooser, renamer: renamer, ask: ask, conflict: conflict, huePick: huePick })
+    readonly property var parts: ({ br: br, menu: menu, preview: preview, search: search, nameField: nameField, chooser: chooser, renamer: renamer, ask: ask, conflict: conflict, huePick: huePick, props: props })
 
     // ---------- modo e ordem (por janela; lembrados por pasta em Prefs) ----------
     property string viewMode: "grid"
@@ -442,6 +442,7 @@ FloatingWindow {
             width: visible ? Math.min(300, parent.width * 0.34) : 0
             rows: win.sel
             folder: win.path
+            onPermsChanged: br.loadExecs()
             colors: br.colors
         }
         Item {

@@ -16,7 +16,7 @@ Item {
     property bool binary: false
     property bool truncated: false
     property var du: null
-    readonly property string kind: row ? (row.dir ? "dir" : Mime.kind(row.name)) : ""
+    readonly property string kind: row ? (row.dir ? "dir" : Mime.kind(row.name, row.path)) : ""
     readonly property bool textual: row && !row.dir && (Art.textual(row.name) || kind === "" || kind === "svg")
     signal navigate(int dx, int dy)
     signal openIt
@@ -82,7 +82,7 @@ Item {
                 Txt {
                     width: parent.width
                     color: Theme.muted; font.pixelSize: 12; elide: Text.ElideRight
-                    text: !pv.row ? "" : [Mime.label(pv.row.name, pv.row.dir), pv.row.dir ? "" : U.size(pv.row.size),
+                    text: !pv.row ? "" : [Mime.label(pv.row.name, pv.row.dir, pv.row.path), pv.row.dir ? "" : U.size(pv.row.size),
                         pv.truncated ? "mostrando o começo" : ""].filter(x => x !== "").join(" · ")
                 }
             }

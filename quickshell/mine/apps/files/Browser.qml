@@ -94,7 +94,7 @@ FocusScope {
     Timer { id: searchT; interval: 250; onTriggered: br.runSearch() }
     onModeChanged: { clearSel(); if (mode === "search") runSearch(); else if (searchId) { Helper.cancelReq(searchId); searchId = 0; searching = false } if (mode === "trash") loadTrash() }
     onFilterChanged: if (mode === "search") searchT.restart()
-    onPathChanged: { clearSel(); anchor = -1; if (view) view.currentIndex = -1; loadColors() }
+    onPathChanged: { clearSel(); anchor = -1; if (view) view.currentIndex = -1; loadColors(); loadExecs() }
     function runSearch(): void {
         if (searchId) Helper.cancelReq(searchId)
         found.clear()
@@ -127,6 +127,22 @@ FocusScope {
         if (mode !== "folder" || p === "") { colors = ({}); return }
         Helper.req("colors", { dir: p }, r => { if (br.path === p) br.colors = r.colors || ({}) })
     }
+
+    // executaveis da pasta aberta (icone de binario/script e "Executavel" no tipo): o modelo de pasta nao traz permissoes.
+    // Recarrega quando a pasta muda de tamanho (compilou, baixou) e depois de mudar permissoes nas propriedades
+    function loadExecs(): void {
+        const p = path
+        if (mode !== "folder" || p === "") { Mime.execs = ({}); return }
+        Helper.req("execs", { dir: p }, r => {
+            if (br.path !== p || r.error) return
+            const m = {}
+            for (const x of r.bins || []) m[x] = "exec"
+            for (const x of r.scripts || []) m[x] = "script"
+            Mime.execs = m
+        })
+    }
+    Connections { target: fm; function onCountChanged() { execT.restart() } }
+    Timer { id: execT; interval: 400; onTriggered: br.loadExecs() }
 
     // ---------- selecao ----------
     function isSel(p: string): bool { return sel[p] !== undefined }
@@ -188,7 +204,11 @@ FocusScope {
         setCurrent(i)
     }
     function pageRows(): int { return view ? Math.max(1, Math.floor(view.height / (grid ? view.cellHeight : rowH))) : 1 }
+    // contorno do item atual so depois de usar o teclado (como :focus-visible): com o mouse, clicar e desmarcar deixava o
+    // contorno no item
+    property bool kbd: false
     Keys.onPressed: e => {
+        kbd = true
         const shift = e.modifiers & Qt.ShiftModifier, ctrl = e.modifiers & Qt.ControlModifier
         switch (e.key) {
         case Qt.Key_Left: if (grid) step(-1, 0, shift); e.accepted = true; return
@@ -366,6 +386,7 @@ FocusScope {
         function idx(x: real, y: real): int { return br.view ? br.view.indexAt(x + br.view.contentX, y + br.view.contentY) : -1 }
         onPressed: m => {
             br.forceActiveFocus()
+            br.kbd = false
             const i = idx(m.x, m.y)
             pressIdx = i
             soloOnRelease = false

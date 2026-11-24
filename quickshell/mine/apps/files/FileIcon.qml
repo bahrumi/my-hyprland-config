@@ -15,7 +15,7 @@ Item {
     property string tint: ""          // cor da pasta (Art.colorNames ou "h:<matiz>"); vazio = a do tema
     readonly property bool small: size < 28
     readonly property int px: Math.round(size * (Screen.devicePixelRatio || 1))   // rasteriza no tamanho de tela exato
-    readonly property var em: dir ? ({ g: 0, c: Theme.muted, label: "" }) : Art.fileEmblem(name)
+    readonly property var em: dir ? ({ g: 0, c: Theme.muted, label: "" }) : Art.fileEmblem(name, path)
     readonly property int glyph: dir ? Art.folderEmblem(name, path) : em.g
     readonly property bool drawn: !th.visible
     width: size
@@ -34,7 +34,7 @@ Item {
     Image {
         anchors.fill: parent
         visible: fi.drawn && !(Art.own && fi.small && !fi.dir && fi.glyph > 0)
-        source: !Art.own ? (fi.dir ? Art.sysFolder(fi.name, fi.path, fi.tint) : Art.sysFile(fi.name))
+        source: !Art.own ? (fi.dir ? Art.sysFolder(fi.name, fi.path, fi.tint) : Art.sysFile(fi.name, fi.path))
             : fi.dir ? Art.folderOf(fi.tint, fi.small, fi.px) : Art.sheetOf(fi.small, fi.px)
         sourceSize: Qt.size(fi.px, fi.px)
     }

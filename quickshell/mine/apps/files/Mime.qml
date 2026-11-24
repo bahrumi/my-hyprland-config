@@ -42,13 +42,15 @@ Singleton {
         return m
     }
     function suffix(name: string): string { const i = name.lastIndexOf("."); return i > 0 ? name.substring(i + 1).toLowerCase() : "" }
-    function kind(name: string): string { return bySuffix[suffix(name)] ?? "" }
+    // executaveis sem extensao conhecida: o Browser pede ao ajudante os da pasta aberta (caminho -> "exec" binario ou "script")
+    property var execs: ({})
+    function kind(name, path): string { return bySuffix[suffix(name)] ?? (path ? execs[path] ?? "" : "") }
     readonly property var icons: ({
         image: ["image-x-generic"], svg: ["image-svg+xml", "image-x-generic"], video: ["video-x-generic"], audio: ["audio-x-generic"],
         pdf: ["application-pdf", "x-office-document"], archive: ["package-x-generic"], doc: ["x-office-document"],
         sheet: ["x-office-spreadsheet"], slides: ["x-office-presentation"], html: ["text-html", "text-x-generic"],
         code: ["text-x-script", "text-x-generic"], text: ["text-x-generic"], font: ["font-x-generic"],
-        exec: ["application-x-executable"], disc: ["media-optical", "drive-optical", "package-x-generic"]
+        exec: ["application-x-executable"], script: ["text-x-script", "application-x-executable"], disc: ["media-optical", "drive-optical", "package-x-generic"]
     })
     function folder(p: string): string {
         const d = Places.dirs, h = Places.home
@@ -60,16 +62,16 @@ Singleton {
     }
     function icon(name: string, isDir: bool, path: string): string {
         if (isDir) return folder(path)
-        return first((icons[kind(name)] ?? []).concat(["text-x-generic", "application-x-generic"]))
+        return first((icons[kind(name, path)] ?? []).concat(["text-x-generic", "application-x-generic"]))
     }
     readonly property var labels: ({
         image: "Imagem", svg: "Imagem SVG", video: "Vídeo", audio: "Áudio", pdf: "PDF", archive: "Arquivo compactado",
         doc: "Documento", sheet: "Planilha", slides: "Apresentação", html: "Página web", code: "Código", text: "Texto",
-        font: "Fonte", exec: "Executável", disc: "Imagem de disco"
+        font: "Fonte", exec: "Executável", script: "Script", disc: "Imagem de disco"
     })
-    function label(name: string, isDir: bool): string {
+    function label(name, isDir, path): string {
         if (isDir) return "Pasta"
-        const l = labels[kind(name)]
+        const l = labels[kind(name, path)]
         if (l) return l
         const s = suffix(name)
         return s ? "Arquivo " + s.toUpperCase() : "Arquivo"

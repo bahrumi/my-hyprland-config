@@ -407,6 +407,7 @@ def h_info(m, cancel):
             "mtime": u64(fi, "time::modified"), "atime": u64(fi, "time::access"), "btime": u64(fi, "time::created"),
             "mode": stat.filemode(mode)[1:] if mode else "", "octal": "%o" % (mode & 0o7777) if mode else "",
             "owner": owner, "group": group, "target": target, "isDir": fi.get_file_type() == Gio.FileType.DIRECTORY,
+            "bits": mode & 0o7777, "mine": uid == os.getuid() or os.getuid() == 0,
             "canWrite": bool(fi.get_attribute_boolean("access::can-write")) if fi.has_attribute("access::can-write") else False}
 
 
@@ -565,6 +566,32 @@ def h_colors(m, cancel):
             out[os.path.join(d, info.get_name())] = v
     en.close(None)
     return {"colors": out}
+
+
+def h_execs(m, cancel):
+    # arquivos com permissao de execucao na pasta: binario (nao comeca com "#!") ou script (comeca). Le 2 bytes de cada
+    d = get(m, "dir", str)
+    bins, scripts = [], []
+    with os.scandir(d) as it:
+        for e in it:
+            if cancel.is_cancelled():
+                break
+            try:
+                if not e.is_file() or not (e.stat().st_mode & 0o111):
+                    continue
+                with open(e.path, "rb") as f:
+                    head = f.read(2)
+            except OSError:
+                continue
+            (scripts if head == b"#!" else bins).append(e.path)
+    return {"bins": bins, "scripts": scripts}
+
+
+def h_chmod(m, cancel):
+    p = get(m, "path", str)
+    os.chmod(p, int(m.get("mode")) & 0o7777)
+    st = os.stat(p)
+    return {"bits": st.st_mode & 0o7777, "mode": stat.filemode(st.st_mode)[1:], "octal": "%o" % (st.st_mode & 0o7777)}
 
 
 def h_setcolor(m, cancel):
@@ -1273,7 +1300,7 @@ def idh(fn):
 
 HANDLERS = {
     "thumb": h_thumb, "unthumb": h_unthumb,
-    "info": idh(h_info), "apps": idh(h_apps), "du": idh(h_du), "fs": idh(h_fs), "read": idh(h_read), "trashlist": idh(h_trashlist), "colors": idh(h_colors), "setcolor": idh(h_setcolor),
+    "info": idh(h_info), "apps": idh(h_apps), "du": idh(h_du), "fs": idh(h_fs), "read": idh(h_read), "trashlist": idh(h_trashlist), "colors": idh(h_colors), "execs": idh(h_execs), "chmod": idh(h_chmod), "setcolor": idh(h_setcolor),
     "search": h_search, "cancel": h_cancel, "resolve": h_resolve,
     "copy": h_job(run_copymove), "move": h_job(run_copymove), "trash": h_job(run_trash), "restore": h_job(run_restore),
     "rename": h_job(run_rename), "mkdir": h_job(run_new), "touch": h_job(run_new), "delete": h_job(run_delete),

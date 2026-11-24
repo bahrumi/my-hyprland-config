@@ -15,7 +15,7 @@ Item {
     readonly property bool dir: model.fileIsDir
     readonly property bool chosen: { br.selRev; return br.sel[path] !== undefined }
     readonly property bool hot: br.hoverIdx === index || br.dropIdx === index
-    readonly property bool cur: ListView.isCurrentItem && br.activeFocus
+    readonly property bool cur: ListView.isCurrentItem && br.activeFocus && br.kbd
     readonly property real mt: U.ms(model.fileModified)
     readonly property bool canThumb: !dir && Mime.thumbable(name)
     readonly property string thumbSrc: Mime.kind(name) === "svg" ? Places.toUri(path) : !canThumb ? "" : (Helper.thumbRev, Helper.thumb(path, 128, mt) ?? "")
@@ -57,7 +57,7 @@ Item {
         Txt {
             visible: br.wide
             width: 150; anchors.verticalCenter: parent.verticalCenter; leftPadding: 8
-            text: br.mode === "trash" ? (c.model.orig ?? "").replace(Places.home, "~") : br.mode === "search" ? (c.model.where || ".") : Mime.label(c.name, c.dir)
+            text: br.mode === "trash" ? (c.model.orig ?? "").replace(Places.home, "~") : br.mode === "search" ? (c.model.where || ".") : Mime.label(c.name, c.dir, c.path)
             color: Theme.muted; font.pixelSize: 12; elide: Text.ElideMiddle
         }
     }

@@ -29,7 +29,7 @@ Singleton {
     // saturacao propria: o destaque do Material escuro e pastel e o codigo ficava quase branco
     function codeTone(h: real): color { return Qt.hsla(h / 360, 0.62, Theme.light ? 0.38 : 0.7, 1) }
     readonly property var hl: ({ kw: hex(codeTone(Math.max(0, Theme.accent.hslHue) * 360)), str: hex(codeTone(harmonize(110))), num: hex(codeTone(harmonize(30))), com: hex(Theme.muted) })
-    function textual(name: string): bool { const k = Mime.kind(name); return k === "text" || k === "code" || k === "html" || (k === "" && Mime.suffix(name) === "") || langs[Mime.suffix(name)] !== undefined || files[name.toLowerCase()] !== undefined }
+    function textual(name, path): bool { const k = Mime.kind(name, path); return k === "text" || k === "code" || k === "html" || k === "script" || (k === "" && Mime.suffix(name) === "") || langs[Mime.suffix(name)] !== undefined || files[name.toLowerCase()] !== undefined }
 
     // ---------- formas (grade de 48, cantos de 4 como o resto do shell) ----------
     readonly property string folderShape: 'M5 13a4 4 0 0 1 4-4h9.2a3 3 0 0 1 2.1.9l2.4 2.4a3 3 0 0 0 2.1.9H39a4 4 0 0 1 4 4v19a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z'
@@ -92,7 +92,7 @@ Singleton {
         md: "text-x-markdown", html: "text-html", htm: "text-html", css: "text-css", nix: "text-x-nix", toml: "application-toml",
         yaml: "application-x-yaml", yml: "application-x-yaml", qml: "text-x-qml", rb: "application-x-ruby", php: "application-x-php", sql: "text-x-sql"
     })
-    function sysFile(name: string): string { const m = sysMime[Mime.suffix(name)]; return m ? Mime.first([m]) || Mime.icon(name, false, "") : Mime.icon(name, false, "") }
+    function sysFile(name, path): string { const m = sysMime[Mime.suffix(name)]; return m ? Mime.first([m]) || Mime.icon(name, false, path ?? "") : Mime.icon(name, false, path ?? "") }
 
 
     // ---------- emblemas ----------
@@ -127,7 +127,7 @@ Singleton {
     readonly property var kinds: ({
         image: [0xF02E9, "tertiary"], svg: [0xF02E9, "tertiary"], video: [0xF0567, "secondary"], audio: [0xF075A, "accent"],
         archive: [0xF003C, "#C8A26B"], pdf: [0xF0226, "#E5252A"], doc: [0xF022C, "#2B579A"], sheet: [0xF021B, "#217346"],
-        slides: [0xF0227, "#D24726"], font: [0xF06D6, ""], exec: [0xF0493, ""], disc: [0xF02CA, ""], text: [0xF09A8, ""],
+        slides: [0xF0227, "#D24726"], font: [0xF06D6, ""], exec: [0xF035B, "accent"], script: [0xF1183, "#89E051"], disc: [0xF02CA, ""], text: [0xF09A8, ""],
         code: [0xF0174, ""], html: [0xF031D, "#E34C26"]
     })
     function tone(c: string): color {
@@ -138,14 +138,14 @@ Singleton {
         return soft(c)
     }
     // {g: glifo (0 = nenhum), c: cor, label: extensao para tipo desconhecido}
-    function fileEmblem(name: string): var {
+    function fileEmblem(name, path): var {
         const low = name.toLowerCase()
         const f = files[low]
         if (f) return { g: f[0], c: tone(f[1]), label: "" }
         const i = low.lastIndexOf("."), ext = i > 0 ? low.substring(i + 1) : ""
         const l = langs[ext]
         if (l) return { g: l[0], c: tone(l[1]), label: "" }
-        const k = kinds[Mime.kind(name)]
+        const k = kinds[Mime.kind(name, path)]
         if (k) return { g: k[0], c: tone(k[1]), label: "" }
         return { g: ext === "" ? 0xF09A8 : 0, c: Theme.muted, label: ext.length <= 4 ? ext.toUpperCase() : "" }
     }

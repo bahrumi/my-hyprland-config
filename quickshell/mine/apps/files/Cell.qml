@@ -14,10 +14,10 @@ Item {
     readonly property string name: model.fileName
     readonly property bool chosen: { br.selRev; return br.sel[path] !== undefined }
     readonly property bool hot: br.hoverIdx === index || br.dropIdx === index
-    readonly property bool cur: GridView.isCurrentItem && br.activeFocus
+    readonly property bool cur: GridView.isCurrentItem && br.activeFocus && br.kbd
     readonly property int isz: Prefs.icon
     readonly property real mt: U.ms(model.fileModified)
-    readonly property string kind: model.fileIsDir ? "" : Mime.kind(name)
+    readonly property string kind: model.fileIsDir ? "" : Mime.kind(name, path)
     readonly property bool canThumb: !model.fileIsDir && Mime.thumbable(name)
     readonly property int tsz: isz <= 128 ? 256 : 512
     readonly property string thumbSrc: kind === "svg" ? Places.toUri(path) : !canThumb ? "" : (Helper.thumbRev, Helper.thumb(path, tsz, mt) ?? "")

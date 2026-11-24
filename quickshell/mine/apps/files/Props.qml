@@ -12,6 +12,19 @@ Item {
     property var du: null
     property int duId: 0
     property string snippet: ""
+    property string err: ""
+    signal permsChanged()   // FilesWindow: o Browser recarrega os executaveis da pasta (icone)
+    function setBits(b: int): void {
+        const p = one ? one.path : ""
+        if (!p || !info) return
+        err = ""
+        Helper.req("chmod", { path: p, mode: b }, r => {
+            if (!pp.one || pp.one.path !== p) return
+            if (r.error) { pp.err = "Não foi possível mudar: " + r.error; return }
+            pp.info = Object.assign({}, pp.info, { bits: r.bits, mode: r.mode, octal: r.octal })
+            pp.permsChanged()
+        })
+    }
     property bool snippetRich: false
     readonly property var one: rows.length === 1 ? rows[0] : (rows.length === 0 && folder !== "trash:" ? { path: folder, name: Places.title(folder), dir: true } : null)
     onRowsChanged: refresh.restart()
@@ -21,11 +34,11 @@ Item {
     function load(): void {
         if (!visible) return
         if (duId) { Helper.cancelReq(duId); duId = 0 }
-        info = null; du = null; snippet = ""
+        info = null; du = null; snippet = ""; err = ""
         const paths = rows.length ? rows.map(r => r.path) : (folder === "trash:" ? [] : [folder])
         if (!paths.length) return
         if (one) { const p = one.path; Helper.req("info", { path: p }, r => { if (pp.one && pp.one.path === p) pp.info = r.error ? null : r }) }
-        if (one && !one.dir && Art.textual(one.name)) {
+        if (one && !one.dir && Art.textual(one.name, one.path)) {
             const sp = one.path
             Helper.req("read", { path: sp, max: 2500, ext: Mime.suffix(one.name), hl: Art.hl }, r => {
                 if (!pp.one || pp.one.path !== sp || r.error || r.binary) return
@@ -101,7 +114,9 @@ Item {
             }
             Txt {
                 width: parent.width; topPadding: -10
-                text: pp.one && pp.one.dir ? "Pasta" : pp.info ? pp.info.desc : (pp.one ? Mime.label(pp.one.name, pp.one.dir) : "")
+                // executavel/script: o rotulo proprio (a descricao do gio vem em ingles para binarios)
+                readonly property string k: pp.one && !pp.one.dir ? Mime.kind(pp.one.name, pp.one.path) : ""
+                text: pp.one && pp.one.dir ? "Pasta" : k === "exec" || k === "script" ? Mime.label(pp.one.name, false, pp.one.path) : pp.info ? pp.info.desc : (pp.one ? Mime.label(pp.one.name, pp.one.dir, pp.one.path) : "")
                 color: Theme.muted; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
             }
             Rectangle { width: parent.width; height: 1; color: Theme.line }
@@ -113,9 +128,70 @@ Item {
             Kv { k: "Acessado"; v: pp.info ? U.full(pp.info.atime * 1000) : "" }
             Kv { k: "Criado"; v: pp.info && pp.info.btime ? U.full(pp.info.btime * 1000) : "" }
             Kv { k: "Tipo"; v: pp.info ? pp.info.type : ""; mono: true }
-            Kv { k: "Permissões"; v: pp.info ? pp.info.mode + "  (" + pp.info.octal + ")" + (pp.info.canWrite ? "" : " · só leitura") : ""; mono: true }
+            // permissoes: dono, grupo e outros x ler, escrever, executar (pasta: entrar). So o dono (ou o root) muda
+            Column {
+                visible: !!pp.info && !!pp.one && pp.info.octal !== ""
+                width: parent.width
+                spacing: 8
+                Txt { text: "Permissões"; color: Theme.muted; font.pixelSize: 11; font.weight: Font.DemiBold }
+                Grid {
+                    columns: 4
+                    columnSpacing: 0
+                    rowSpacing: 7
+                    Repeater {
+                        model: 16
+                        Item {
+                            required property int index
+                            readonly property int r: Math.floor(index / 4)
+                            readonly property int c: index % 4
+                            width: c === 0 ? 48 : Math.floor((col.width - 48) / 3)
+                            height: 18
+                            Txt {
+                                visible: parent.r === 0 || parent.c === 0
+                                anchors.verticalCenter: parent.verticalCenter
+                                x: parent.c === 0 ? 0 : Math.round((parent.width - implicitWidth) / 2)
+                                text: parent.r === 0 ? ["", "Ler", "Escrever", pp.one && pp.one.dir ? "Entrar" : "Executar"][parent.c] : ["", "Dono", "Grupo", "Outros"][parent.r]
+                                color: parent.r === 0 ? Theme.muted : Theme.text
+                                font.pixelSize: parent.r === 0 ? 10 : 12
+                            }
+                            Bit {
+                                visible: parent.r > 0 && parent.c > 0
+                                anchors.centerIn: parent
+                                bit: (4 >> (parent.c - 1)) << (3 * (3 - parent.r))
+                            }
+                        }
+                    }
+                }
+                Txt {
+                    width: parent.width
+                    text: pp.info ? pp.info.mode + "  ·  " + pp.info.octal + (pp.info.mine ? "" : "  ·  só o dono pode mudar") : ""
+                    color: Theme.muted; font.family: Theme.mono; font.pixelSize: 11; wrapMode: Text.Wrap
+                }
+                Txt { width: parent.width; visible: pp.err !== ""; text: pp.err; color: Theme.danger; font.pixelSize: 11; wrapMode: Text.Wrap }
+                // atalho do caso comum: chmod +x / -x (so onde ja pode ler)
+                Btn {
+                    visible: !!pp.info && pp.info.mine && !!pp.one && !pp.one.dir
+                    readonly property bool runs: !!pp.info && (pp.info.bits & 0o111) !== 0
+                    text: runs ? "Não permitir executar" : "Permitir executar como programa"
+                    icon: runs ? "close" : "play"
+                    onClicked: pp.setBits(runs ? pp.info.bits & ~0o111 : pp.info.bits | ((pp.info.bits & 0o444) >> 2))
+                }
+            }
             Kv { k: "Dono"; v: pp.info ? pp.info.owner + " · " + pp.info.group : "" }
         }
+    }
+    component Bit: Rectangle {
+        property int bit
+        readonly property bool on: !!pp.info && (pp.info.bits & bit) !== 0
+        readonly property bool can: !!pp.info && pp.info.mine
+        width: 18; height: 18; radius: 5
+        color: on ? Theme.accent : "transparent"
+        border.width: on ? 0 : 1.5
+        border.color: Theme.muted
+        opacity: can ? 1 : 0.5
+        Glyph { anchors.centerIn: parent; visible: parent.on; name: "check"; size: 14; color: Theme.accentText }
+        TapHandler { enabled: parent.can; onTapped: pp.setBits(pp.info.bits ^ parent.bit) }
+        HoverHandler { enabled: parent.can; cursorShape: Qt.PointingHandCursor }
     }
     component Kv: Column {
         property string k
