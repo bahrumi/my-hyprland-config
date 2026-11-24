@@ -367,6 +367,19 @@ Scope {
                 contentHeight: navCol.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
+                // pontas esmaecidas no proprio conteudo (shaders/fadeedge.frag): so do lado onde ainda ha mais paginas
+                property real topF: contentY > 2 ? 1 : 0
+                property real botF: fadeBot.more ? 1 : 0
+                Behavior on topF { NumberAnimation { duration: SetK.fast } }
+                Behavior on botF { NumberAnimation { duration: SetK.fast } }
+                layer.enabled: topF > 0.001 || botF > 0.001
+                layer.effect: ShaderEffect {
+                    readonly property real topF: navFlick.topF
+                    readonly property real botF: navFlick.botF
+                    readonly property real len: navFlick.height
+                    readonly property real fadePx: 32
+                    fragmentShader: Qt.resolvedUrl("shaders/fadeedge.frag.qsb")
+                }
                 // destaque da pagina atual: um so, desliza ate ela e estica no caminho (o mesmo gesto das abas do Inicio)
                 Rectangle {
                     id: navSel
@@ -453,22 +466,14 @@ Scope {
             }
             }
 
-            // sombra suave quando a lista rola: so no lado onde ainda ha mais paginas (embaixo, com um "mais" discreto)
-            Rectangle {
-                anchors { left: navFlick.left; right: navFlick.right; top: navFlick.top }
-                height: 32; z: 3
-                opacity: navFlick.contentY > 2 ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: SetK.fast } }
-                gradient: Gradient { GradientStop { position: 0; color: Theme.sidebar } GradientStop { position: 1; color: Qt.rgba(Theme.sidebar.r, Theme.sidebar.g, Theme.sidebar.b, 0) } }
-            }
-            Rectangle {
+            // "mais" discreto embaixo quando ainda ha paginas (o esmaecimento das pontas e o layer.effect do navFlick)
+            Item {
                 id: fadeBot
                 readonly property bool more: navFlick.contentY < navFlick.contentHeight - navFlick.height - 2
                 anchors { left: navFlick.left; right: navFlick.right; bottom: navFlick.bottom }
                 height: 32; z: 3
                 opacity: more ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: SetK.fast } }
-                gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(Theme.sidebar.r, Theme.sidebar.g, Theme.sidebar.b, 0) } GradientStop { position: 0.7; color: Theme.sidebar } GradientStop { position: 1; color: Theme.sidebar } }
                 UiIcon { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 2 } name: "chevDown"; size: 16; color: Theme.muted }
             }
             // ferramentas: arquivo de configuracao (clique abre, direito copia o caminho) e restaurar (abre a confirmacao).
