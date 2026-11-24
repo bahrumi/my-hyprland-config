@@ -88,7 +88,7 @@ void main() {
     // vidro fosco: no lugar do fio continuo nas bordas viradas para cima, cintilos pequenos espalhados pela borda.
     // So perto da borda
     float hot = 0.0;
-    if (rimA > 0.001 && d > -14.0 * gl && d < 10.0 * gl) hot = 0.85 * glints(px, n, lit);
+    if (rimA > 0.001 && d > -14.0 * gl && d < 10.0 * gl) hot = 1.0 * glints(px, n, lit);
     if (cov <= 0.0) {
         // por fora so um halo curto e discreto: o fundo daqui e desconhecido (wallpaper claro, app escuro) e luz so aparece no escuro;
         // grande, sumia no claro e exagerava no escuro. A difusao de verdade fica dentro do vidro (fundo conhecido, igual sempre).
@@ -110,8 +110,8 @@ void main() {
         float glow = exp(-ins * 0.22);
         float shade = max(dot(n, vec2(0.243, 0.970)), 0.0);    // virada para baixo
         // vidro fosco: um fio bem fraco na borda toda e o reflexo onde a borda olha para a luz
-        float edge = 0.12 + 0.12 * lit + 0.75 * hot;
-        col = mix(col, rimCol.rgb, clamp(glow * hot * rimA * 0.25, 0.0, 0.25));
+        float edge = 0.12 + 0.12 * lit + 0.85 * hot;
+        col = mix(col, rimCol.rgb, clamp(glow * hot * rimA * 0.3, 0.0, 0.3));
         col = mix(col, rimCol.rgb, clamp(stroke * edge * rimA * 1.6, 0.0, 0.9));
         col *= 1.0 - (1.0 - smoothstep(0.0, 10.0, ins)) * shade * 0.08 * rimA;
         a = mix(a, 1.0, clamp(stroke * rimA * 0.45 * edge, 0.0, 1.0));
