@@ -47,7 +47,7 @@ float add(float d, vec2 px, vec4 b, vec4 p) {
 }
 
 // cintilos (vidro fosco): varios pontos pequenos e sutis ao longo da borda, em lugares sem padrao (hash por trecho de 220 px;
-// ~metade dos trechos fica sem), mais fortes onde a borda olha para a luz. Coordenada ao longo da borda: x nas bordas
+// ~1/4 dos trechos fica sem), mais fortes onde a borda olha para a luz. Coordenada ao longo da borda: x nas bordas
 // deitadas, y nas de pe (deslocado para nao repetir o desenho das deitadas)
 float glint1(float t) {
     float sp = 220.0, c = floor(t / sp), g = 0.0;
@@ -55,7 +55,7 @@ float glint1(float t) {
         float k = c + float(i);
         float h1 = fract(sin(k * 127.1) * 43758.5453), h2 = fract(sin(k * 311.7) * 24634.6345);
         float x = (k + 0.2 + 0.6 * h1) * sp, w = 32.0 + 34.0 * h2;
-        g = max(g, smoothstep(0.35, 1.0, h2) * exp(-(t - x) * (t - x) / (w * w)));
+        g = max(g, (h2 < 0.25 ? 0.0 : 0.55 + 0.45 * h2) * exp(-(t - x) * (t - x) / (w * w)));   // ~1/4 dos trechos vazios; os outros com forca minima
     }
     return g;
 }
@@ -117,9 +117,10 @@ void main() {
         // vidro fosco: um fio bem fraco na borda toda e o reflexo onde a borda olha para a luz
         float edge = 0.12 + 0.12 * lit + 0.85 * hot;
         col = mix(col, rimCol.rgb, clamp(glow * hot * rimA * 0.3, 0.0, 0.3));
-        col = mix(col, rimCol.rgb, clamp(stroke * edge * rimA * 1.6, 0.0, 0.9));
+        col = mix(col, rimCol.rgb, clamp(stroke * (edge * rimA * 1.6 + hot * 0.4), 0.0, 0.95));
         col *= 1.0 - (1.0 - smoothstep(0.0, 10.0, ins)) * shade * 0.08 * rimA;
-        a = mix(a, 1.0, clamp(stroke * rimA * 0.45 * edge, 0.0, 1.0));
+        // no cintilo o pixel fica quase opaco: translucido, sobre um wallpaper claro ele ficava mais escuro que o fundo e sumia
+        a = mix(a, 1.0, clamp(stroke * (rimA * 0.45 * edge + 0.6 * hot), 0.0, 1.0));
     }
     a *= cov * qt_Opacity;
     fragColor = vec4(col * a, a);
