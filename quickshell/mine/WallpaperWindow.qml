@@ -322,8 +322,10 @@ Variants {
             // ---- transicoes com shader: as duas imagens viram texturas e o shader mistura ----
             // texturas vivas so durante a troca (tirar uma copia so, de forma assincrona, deixava o primeiro quadro com a
             // textura da troca anterior: piscava o wallpaper velho)
-            ShaderEffectSource { id: fromTex; sourceItem: baseImg; live: win.isShader && win.incoming !== ""; hideSource: false; x: -4; width: 1; height: 1 }
-            ShaderEffectSource { id: toTex; sourceItem: newImg; live: win.isShader && win.incoming !== ""; hideSource: false; x: -4; width: 1; height: 1 }
+            // durante a troca as duas imagens so entram nas texturas (hideSource): o shader cobre a tela inteira e desenha-las
+            // tambem por baixo custava duas passadas de tela cheia por quadro em cada monitor, no comeco com a GPU em economia
+            ShaderEffectSource { id: fromTex; sourceItem: baseImg; live: win.isShader && win.incoming !== ""; hideSource: live; x: -4; width: 1; height: 1 }
+            ShaderEffectSource { id: toTex; sourceItem: newImg; live: win.isShader && win.incoming !== ""; hideSource: live; x: -4; width: 1; height: 1 }
             ShaderEffect {
                 id: fx
                 visible: win.isShader && win.incoming !== ""

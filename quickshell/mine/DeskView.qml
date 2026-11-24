@@ -34,28 +34,35 @@ Item {
             id: fh
             property alias tex: ftex
             width: 640; height: Math.max(1, Math.round(640 * view.height / Math.max(1, view.width)))
-            // durante a troca de wallpaper: a imagem velha embaixo e a nova por cima, no ritmo da transicao. Dois slots que
-            // se alternam: o da frente so muda depois que o de tras carregou (trocar o source no lugar deixava o fosco preto
-            // por alguns quadros enquanto a imagem carregava)
+            // troca de wallpaper: o fosco fica no velho enquanto a transicao anda e, quando ela acaba, a imagem nova se funde por
+            // cima (450 ms). Seguir a transicao quadro a quadro redesenhava a camada inteira dos widgets em cada quadro bem no
+            // comeco pesado da troca (GPU ainda em economia): travava ~50 ms em metade das trocas. Dois slots que se alternam:
+            // o da frente so muda depois que o de tras carregou (trocar o source no lugar deixava o fosco preto por alguns quadros)
             readonly property bool trans: Wallpaper.transTo !== ""
             Item {
                 id: fimg
                 anchors.fill: parent
-                readonly property string want: "file://" + (fh.trans ? Wallpaper.stillOf(Wallpaper.transTo) : Wallpaper.still)
+                readonly property string want: "file://" + Wallpaper.still
                 property bool aFront: true
                 readonly property Image front: aFront ? ia : ib
                 readonly property Image back: aFront ? ib : ia
                 function sync() {
-                    if (front.source.toString() === want) { back.opacity = 0; return }
+                    if (front.source.toString() === want) { if (!fade.running) back.opacity = 0; return }
+                    if (fade.running) { if (back.source.toString() === want) return; fade.stop(); done() }   // uma troca mais nova: a anterior termina na hora
                     if (back.source.toString() !== want) back.source = want
-                    if (back.status !== Image.Ready) { back.opacity = 0; return }
-                    if (fh.trans) back.opacity = Wallpaper.transProg
-                    else { back.opacity = 1; aFront = !aFront; front.z = 0; back.z = 1; back.opacity = 0 }
+                    if (back.status !== Image.Ready || fh.trans) { back.opacity = 0; return }
+                    fade.target = back
+                    fade.restart()
                 }
+                function done() { back.opacity = 1; aFront = !aFront; front.z = 0; back.z = 1; back.opacity = 0 }
                 onWantChanged: sync()
                 Component.onCompleted: ia.source = want   // valor inicial (sem binding: o slot nunca troca de imagem na frente)
-                Connections { target: Wallpaper; function onTransProgChanged() { if (fh.trans) fimg.sync() } }
                 Connections { target: fh; function onTransChanged() { fimg.sync() } }
+                NumberAnimation {
+                    id: fade
+                    property: "opacity"; from: 0; to: 1; duration: 450; easing.type: Easing.OutCubic
+                    onFinished: fimg.done()
+                }
                 Image { id: ia; anchors.fill: parent; z: 0; sourceSize: Qt.size(640, 360); fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: true; onStatusChanged: fimg.sync() }
                 Image { id: ib; anchors.fill: parent; z: 1; opacity: 0; sourceSize: Qt.size(640, 360); fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: true; onStatusChanged: fimg.sync() }
             }
