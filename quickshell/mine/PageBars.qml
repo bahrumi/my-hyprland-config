@@ -136,7 +136,7 @@ SetPage {
                     MouseArea { id: am; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Settings.addBar("top"); page.cur = Settings.bars.length - 1 } }
                 }
             }
-            UiText { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: SetK.fDesc; text: "Mais (+) cria uma barra; a dock é um módulo ("Dock") que você põe em qualquer barra. O número é a prioridade: se duas barras do mesmo lado querem o mesmo lugar, a de maior prioridade fica; a outra vai para o espaço livre mais perto e, sem espaço, fica escondida." }
+            UiText { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: SetK.fDesc; text: "Mais (+) cria uma barra; a dock é um módulo (“Dock”) que você põe em qualquer barra. O número é a prioridade: se duas barras do mesmo lado querem o mesmo lugar, a de maior prioridade fica; a outra vai para o espaço livre mais perto e, sem espaço, fica escondida." }
         }
         SetRow {
             visible: Settings.bars.length > 1 && !!page.bar
