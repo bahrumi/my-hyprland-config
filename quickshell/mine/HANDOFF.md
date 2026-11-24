@@ -375,3 +375,8 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 - Problemas encontrados (resolvidos ou não): …
 - Ficou pela metade / próximo passo planejado: …
 ```
+
+## 2026-11-24 (Claude) — a5c1b62
+- **Menu de energia:** fundo igual ao do bloqueio (wallpaper desfocado com `Settings.lockBlur`/`lockDim`, vinheta, entra focando para desfocado com recuo 1,06 → 1). O desfoque do Hyprland em `mine-power` saiu; a regra voltou a `no_anim`. A imagem usa o tamanho da tela (a janela muda de 1x1 para tela cheia a cada abertura e não pode recarregar).
+- **Fusão de tema x visuais:** `ThemeFade.settle()` (chamado em `Looks.applyData`/`undo`) segura a foto por 900 ms/velocidade, para a fusão não congelar barras e widgets se rearranjando.
+- **Arquivos:** vidro mais escuro no modo escuro (`winTop`/`winBot` com menos `wash` e mais alfa; painéis internos mais fracos).
