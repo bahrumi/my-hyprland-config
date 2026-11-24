@@ -49,8 +49,7 @@ float add(float d, vec2 px, vec4 b, vec4 p) {
 // cintilos (vidro fosco): varios pontos pequenos e sutis ao longo da borda, em lugares sem padrao (hash por trecho de 220 px;
 // ~metade dos trechos fica sem), mais fortes onde a borda olha para a luz. Coordenada ao longo da borda: x nas bordas
 // deitadas, y nas de pe (deslocado para nao repetir o desenho das deitadas)
-float glints(vec2 px, vec2 n, float lit) {
-    float t = abs(n.y) > abs(n.x) ? px.x : px.y + 5000.0;
+float glint1(float t) {
     float sp = 220.0, c = floor(t / sp), g = 0.0;
     for (int i = -1; i <= 1; i++) {
         float k = c + float(i);
@@ -58,6 +57,12 @@ float glints(vec2 px, vec2 n, float lit) {
         float x = (k + 0.2 + 0.6 * h1) * sp, w = 32.0 + 34.0 * h2;
         g = max(g, smoothstep(0.35, 1.0, h2) * exp(-(t - x) * (t - x) / (w * w)));
     }
+    return g;
+}
+float glints(vec2 px, vec2 n, float lit) {
+    // nas curvas dos cantos as duas coordenadas se misturam aos poucos (trocar de uma vez cortava seco o cintilo ali)
+    float wy = smoothstep(0.3, 0.7, abs(n.y));
+    float g = (wy < 0.999 ? glint1(px.y + 5000.0) * (1.0 - wy) : 0.0) + (wy > 0.001 ? glint1(px.x) * wy : 0.0);   // so a conta que precisa
     return g * (0.85 + 0.15 * lit);   // a moldura inteira cintila (a borda de cima, virada para baixo, tambem); a luz so reforca um pouco
 }
 
@@ -104,7 +109,7 @@ void main() {
     if (rimA > 0.001) {
         float ins = -d / gl;                               // px para dentro da borda
         // ~1 px colado na beirada: cobre tambem os pixels de antialias (senao a beirada escura aparecia por fora do fio)
-        float stroke = 1.0 - smoothstep(0.7 + 2.0 * hot, 1.5 + 2.0 * hot, ins);   // o fio engrossa 2 px no cintilo
+        float stroke = 1.0 - smoothstep(0.7, 1.5, ins);
         // difusao para dentro: a luz entra pela borda e se espalha no vidro, curta (some em ~10 px): mais funda, tingia por baixo
         // do conteudo (a busca do seletor, a ~20 px do topo, ficava num degrade estranho)
         float glow = exp(-ins * 0.22);
