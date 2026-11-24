@@ -148,6 +148,7 @@ Singleton {
         const before = {}
         for (const k of keys.concat(["roundCustom", "roundness"])) before[k] = k === "profileFace" ? faceDir + "/undo.jpg" : read(k)
         undoData = before; undoName = label
+        ThemeFade.settle()   // a fusao das cores espera barras e widgets terminarem de se rearranjar
         // visual de antes do arredondamento unico: raios proprios so se diferem do padrao (senao segue a porcentagem em 100%)
         if (d.roundCustom === undefined && Object.keys(roundBase).some(k => d[k] !== undefined)) {
             const custom = Object.keys(roundBase).some(k => d[k] !== undefined && d[k] !== roundBase[k])
@@ -177,6 +178,7 @@ Singleton {
         if (!undoData) return
         const d = undoData
         undoData = null
+        ThemeFade.settle()
         for (const k of Object.keys(d)) {
             if (k === "wallpaper") { if (d[k]) Settings.wallpaper = d[k]; continue }
             if (k === "profileFace") { setFace(d[k], false); continue }

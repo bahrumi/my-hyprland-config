@@ -32,9 +32,8 @@ Singleton {
             + '\nhl.layer_rule({ match = { namespace = "mine-launcher-docked" }, no_anim = true })'
             + '\nhl.layer_rule({ match = { namespace = "mine-notifications" }, no_anim = true })'
             + '\nhl.layer_rule({ match = { namespace = "mine-settings" }, no_anim = true })'
-            + '\nhl.layer_rule({ match = { namespace = "mine-power" }, blur = true, ignore_alpha = 0.0 })'
             + (Settings.glass ? '\nhl.layer_rule({ match = { namespace = "mine-bar" }, blur = true, ignore_alpha = 0.5 })' : "")   // pilulas de vidro (o resto da barra e texto opaco ou nada)
-            + '\nhl.layer_rule({ match = { namespace = "mine-power" }, animation = "fade" })'   // o desfoque (do Hyprland) entra e sai em fade; sem animacao ele aparecia e sumia de uma vez
+            + '\nhl.layer_rule({ match = { namespace = "mine-power" }, no_anim = true })'   // o fundo desfocado e desenhado pelo menu (igual ao bloqueio) e anima junto
             + '\nhl.layer_rule({ match = { namespace = "mine-lock-preview" }, no_anim = true })'
             + '\nhl.layer_rule({ match = { namespace = "mine-home" }, no_anim = true })'
             + (Settings.desktopBlur ? '\nhl.layer_rule({ match = { namespace = "mine-desktop" }, blur = true, ignore_alpha = 0.3 })' : "")

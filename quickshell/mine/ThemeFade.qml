@@ -22,8 +22,12 @@ Singleton {
     // troca direto) e, se algo comecar a se mexer no meio da fusao, termina na hora
     property bool frameMoving: false   // shell.qml: o vidro elastico da moldura ainda balancando
     readonly property bool still: !frameMoving && !BarState.pickerGlide.running && !BarState.launcherGlide.running && !BarState.homeGlide.running
-        && !BarState.leftGlide.running && !BarState.notifGlide.running && !BarState.osdGlide.running
+        && !BarState.leftGlide.running && !BarState.notifGlide.running && !BarState.osdGlide.running && !settleT.running
     property var later: null
+    // aplicar um visual mexe barras e widgets (posicao, tamanho, estilo) e as cores na mesma hora: fotografar no meio disso
+    // trocava o movimento deles por um esmaecer. Looks.applyData chama settle(): a fusao espera o rearranjo acabar
+    function settle() { settleT.restart() }
+    Timer { id: settleT; interval: Math.round(900 / Motion.speed) }
     onStillChanged: {
         if (still && later) { const f = later; later = null; stillT.stop(); run(f) }
         else if (!still) layers.forEach(l => { if (l.busy) l.finish() })
