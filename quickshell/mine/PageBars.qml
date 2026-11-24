@@ -135,15 +135,8 @@ SetPage {
                     UiIcon { anchors.centerIn: parent; name: "plus"; size: 20; color: Theme.accent }
                     MouseArea { id: am; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Settings.addBar("top"); page.cur = Settings.bars.length - 1 } }
                 }
-                Rectangle {
-                    width: 54; height: 54; radius: 14
-                    color: dkm.containsMouse ? Theme.cardHi : "transparent"
-                    border.width: 0
-                    UiIcon { anchors.centerIn: parent; name: "dock"; size: 20; color: Theme.accent }
-                    MouseArea { id: dkm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Settings.addDock(); page.cur = Settings.bars.length - 1 } }
-                }
             }
-            UiText { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: SetK.fDesc; text: "Mais (+) cria uma barra; o ícone de dock cria um dock. O número é a prioridade: se duas barras do mesmo lado querem o mesmo lugar, a de maior prioridade fica; a outra vai para o espaço livre mais perto e, sem espaço, fica escondida." }
+            UiText { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: SetK.fDesc; text: "Mais (+) cria uma barra; a dock é um módulo ("Dock") que você põe em qualquer barra. O número é a prioridade: se duas barras do mesmo lado querem o mesmo lugar, a de maior prioridade fica; a outra vai para o espaço livre mais perto e, sem espaço, fica escondida." }
         }
         SetRow {
             visible: Settings.bars.length > 1 && !!page.bar

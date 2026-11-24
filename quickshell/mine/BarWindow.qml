@@ -158,6 +158,8 @@ PanelWindow {
                     readonly property string gs: cfg.groupStyle ?? "section"
                     readonly property real gsp: gs === "segmented" ? 0 : (cfg.spacing ?? 14)
                     function roleColor(role, a) { const c = role ? ThemeColors.of(role) : Settings.textColor; return Qt.rgba(c.r, c.g, c.b, a) }
+                    // pilula no vidro: a transparencia do vidro (o Hyprland desfoca atras, regra "mine-bar") e o tom leitoso
+                    function pillColor(role, a) { const c = roleColor(role, a); return Settings.glass ? Theme.wash(Qt.rgba(c.r, c.g, c.b, Math.min(c.a, Settings.glassOpacityEff / 100)), 0.07) : c }
                     // pilula mais grossa desta secao (as pilulas da barra inteira usam a maior)
                     readonly property real need: { let m = 0; for (let k = 0; k < modRep.count; k++) { const it = modRep.itemAt(k); if (it) m = Math.max(m, it.need) } return m }
                     readonly property real contentLen: Math.max(0, gridLen - (sec.cfg.modules && sec.cfg.modules.length > 0 ? gsp : 0))
@@ -212,7 +214,8 @@ PanelWindow {
                         width: (sec.vert ? grid.implicitWidth : sec.contentLen) + pad * 2
                         height: (sec.vert ? sec.contentLen : grid.implicitHeight) + pad * 1.1
                         radius: Math.min(width, height) / 2
-                        color: sec.roleColor(sec.cfg.bgRole, (sec.cfg.bgAlpha ?? 10) / 100)
+                        color: sec.pillColor(sec.cfg.bgRole, (sec.cfg.bgAlpha ?? 10) / 100)
+                        GlassRim { anchors.fill: parent; radius: parent.radius; visible: Settings.glass && strength > 0.01 }
                         border.width: sec.cfg.bgBorder || sec.gs === "segmented" ? 1 : 0
                         border.color: Qt.rgba(Settings.accent.r, Settings.accent.g, Settings.accent.b, 0.45)
                     }
@@ -249,9 +252,10 @@ PanelWindow {
                                     visible: cw.own && cw.present
                                     anchors.fill: parent
                                     radius: cw.m.bgRadius !== undefined ? cw.m.bgRadius : Math.min(width, height) / 2
-                                    color: sec.roleColor(cw.m.bgRole ?? sec.cfg.bgRole, (cw.m.bgAlpha ?? sec.cfg.bgAlpha ?? 14) / 100)
+                                    color: sec.pillColor(cw.m.bgRole ?? sec.cfg.bgRole, (cw.m.bgAlpha ?? sec.cfg.bgAlpha ?? 14) / 100)
                                     border.width: (cw.m.bgBorder ?? sec.cfg.bgBorder) ? 1 : 0
                                     border.color: Qt.rgba(Settings.accent.r, Settings.accent.g, Settings.accent.b, 0.45)
+                                    GlassRim { anchors.fill: parent; radius: parent.radius; visible: Settings.glass && strength > 0.01 }
                                 }
                                 Rectangle {   // divisoria do estilo "segmented"
                                     visible: sec.gs === "segmented" && cw.index > 0 && cw.present

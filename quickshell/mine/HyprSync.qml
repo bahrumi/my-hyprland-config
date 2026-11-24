@@ -33,6 +33,7 @@ Singleton {
             + '\nhl.layer_rule({ match = { namespace = "mine-notifications" }, no_anim = true })'
             + '\nhl.layer_rule({ match = { namespace = "mine-settings" }, no_anim = true })'
             + '\nhl.layer_rule({ match = { namespace = "mine-power" }, blur = true, ignore_alpha = 0.0 })'
+            + (Settings.glass ? '\nhl.layer_rule({ match = { namespace = "mine-bar" }, blur = true, ignore_alpha = 0.5 })' : "")   // pilulas de vidro (o resto da barra e texto opaco ou nada)
             + '\nhl.layer_rule({ match = { namespace = "mine-power" }, no_anim = true })'
             + '\nhl.layer_rule({ match = { namespace = "mine-lock-preview" }, no_anim = true })'
             + '\nhl.layer_rule({ match = { namespace = "mine-home" }, no_anim = true })'

@@ -185,16 +185,21 @@ Item {
                         layer.enabled: !!root.opts.mono
                         layer.effect: MultiEffect { colorization: 1; colorizationColor: Settings.textColor; brightness: 0.35 }
                     }
-                    // janelas abertas: bolinhas (a do app focado alonga)
-                    Row {
-                        anchors { horizontalCenter: root.vertical ? undefined : parent.horizontalCenter; bottom: root.vertical ? undefined : parent.bottom
-                                  verticalCenter: root.vertical ? parent.verticalCenter : undefined; left: root.vertical ? parent.left : undefined }
-                        spacing: 2
-                        Repeater {
-                            model: Math.min(3, app.modelData.wins.length)
-                            delegate: Rectangle { width: app.focused && !root.vertical ? 10 : 4; height: app.focused && root.vertical ? 10 : 4; radius: 2; color: app.focused ? Settings.accent : Qt.rgba(Settings.textColor.r, Settings.textColor.g, Settings.textColor.b, 0.6)
-                                Behavior on width { NumberAnimation { duration: 160 } } }
-                        }
+                    // janelas abertas: um traco so, centrado no icone e colado no lado de fora da barra (como o Windows 11):
+                    // ponto = 1 janela, traco = varias, traco longo no destaque = app focado. Varias bolinhas lado a lado
+                    // entravam no icone na barra vertical e saiam tortas
+                    Rectangle {
+                        readonly property int n: app.modelData.wins.length
+                        readonly property real len: app.focused ? 16 : n > 1 ? 9 : 4
+                        visible: n > 0
+                        width: root.vertical ? 4 : len
+                        height: root.vertical ? len : 4
+                        radius: 2
+                        x: root.vertical ? (root.side === "right" ? parent.width - width : 0) : Math.round((parent.width - width) / 2)
+                        y: root.vertical ? Math.round((parent.height - height) / 2) : (root.side === "top" ? 0 : parent.height - height)
+                        color: app.focused ? Settings.accent : Qt.rgba(Settings.textColor.r, Settings.textColor.g, Settings.textColor.b, 0.6)
+                        Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                        Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                     }
                     // arrastar (so fixados): muda a ordem; para longe do dock desafixa
                     DragHandler {
