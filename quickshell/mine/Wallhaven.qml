@@ -14,13 +14,16 @@ Singleton {
     property string status: ""
     property int page: 1
     property int lastPage: 1
+    property int total: 0          // resultados no Wallhaven (meta.total)
+    property bool appended: false  // a ultima resposta somou a pagina seguinte ao fim (o seletor mantem a posicao)
     property bool loading: false
     property string downloading: ""
     property string seed: ""
-    // ipc: qs -c mine ipc call wallhaven search <texto>  |  status
+    // ipc: qs -c mine ipc call wallhaven search <texto>  |  more  |  status
     IpcHandler {
         target: "wallhaven"
         function search(q: string): void { root.query = q; root.newSearch() }
+        function more(): void { root.loadMore() }   // pagina seguinte somada ao fim (o seletor faz isso sozinho perto do fim)
         function status(): string { return root.status + " | " + root.results.length + " resultados | pag " + root.page + "/" + root.lastPage }
     }
 
@@ -54,11 +57,11 @@ Singleton {
         if (s === "random" && seed !== "") u += "&seed=" + seed
         return u
     }
-    function search(pg) {
+    function search(pg, add) {
         if (loading) return
         const n = Math.max(1, pg ?? 1)
         loading = true
-        status = "Buscando no Wallhaven…"
+        if (!add) status = "Buscando no Wallhaven…"
         const x = new XMLHttpRequest()
         x.onreadystatechange = () => {
             if (x.readyState !== XMLHttpRequest.DONE) return
@@ -69,7 +72,12 @@ Singleton {
             try {
                 const j = JSON.parse(x.responseText)
                 const d = j.data || []
-                root.results = d.map(w => ({ id: w.id, url: w.path, thumb: w.thumbs.small, res: w.resolution, size: w.file_size }))
+                const got = d.map(w => ({ id: w.id, url: w.path, thumb: w.thumbs.small, res: w.resolution, size: w.file_size }))
+                // pagina seguinte: soma ao fim (sem repetir: a ordem do Wallhaven pode mudar entre paginas)
+                const seen = add ? new Set(root.results.map(r => r.id)) : null
+                root.appended = !!add
+                root.results = add ? root.results.concat(got.filter(r => !seen.has(r.id))) : got
+                root.total = (j.meta && j.meta.total) || root.results.length
                 root.page = (j.meta && j.meta.current_page) || n
                 root.lastPage = (j.meta && j.meta.last_page) || 1
                 if (j.meta && j.meta.seed) root.seed = j.meta.seed
@@ -82,6 +90,8 @@ Singleton {
     }
     function newSearch() { seed = ""; search(1) }
     function go(d) { const n = page + d; if (n >= 1 && n <= lastPage) search(n) }
+    // rolagem sem fim: o seletor pede mais quando chega perto do fim do que ja veio
+    function loadMore() { if (!loading && page < lastPage) search(page + 1, true) }
 
     property bool applyAfter: true
     function take(w, apply) {

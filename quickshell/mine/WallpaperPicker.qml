@@ -205,8 +205,6 @@ Scope {
                         }
                     }
                     PickerButton { hint: "Alterar ordenação da busca"; visible: tools.wh; icon: "sortName"; kind: "ghost"; onClicked: { Wallhaven.nextSort(); Wallhaven.newSearch() } }
-                    PickerButton { hint: "Página anterior"; visible: tools.wh; icon: "arrowLeft"; kind: "ghost"; enabled: Wallhaven.page > 1; onClicked: Wallhaven.go(-1) }
-                    PickerButton { hint: "Próxima página"; visible: tools.wh; icon: "arrowRight"; kind: "ghost"; enabled: Wallhaven.page < Wallhaven.lastPage; onClicked: Wallhaven.go(1) }
                     PickerButton { hint: "Alternar tema claro ou escuro"; visible: !tools.wh; icon: Settings.themeModeEff === "dark" ? "night" : "sun"; kind: "ghost"; onClicked: Settings.themeMode = Settings.themeModeEff === "dark" ? "light" : "dark" }
                 }
 
@@ -293,7 +291,9 @@ Scope {
                     }
                     Connections { target: FrameClock; enabled: list.running; function onTick() { list.tick() } }
                     onPathItemCountChanged: place()
-                    onModelChanged: Qt.callLater(snap)
+                    // Wallhaven: a lista cresce no fim (pagina seguinte); volta para onde estava em vez de pular para o comeco
+                    property int whKeep: 0
+                    onModelChanged: Qt.callLater(() => { if (root.src === "wh" && Wallhaven.appended) setIndex(whKeep); snap() })
                     function onOpen() { const i = Math.max(0, Wallpaper.entries.findIndex(f => f.path === Wallpaper.current)); setIndex(i); snap(); gv.currentIndex = i; gv.positionViewAtIndex(i, GridView.Center); win.focusView(); Qt.callLater(win.focusView); syncFocus() }
                     function syncFocus() { if (!Settings.wpPickerOpen) return; const ci = win.gridMode ? gv.currentIndex : currentIndex; const it = root.src === "local" && ci >= 0 && ci < win.items.length ? Wallpaper.entries[ci] : null; Wallpaper.pickerFocus = it && !it.dir ? it.path : "" }
                     Connections { target: Settings; function onWpLayoutChanged() { const i = win.gridMode ? list.currentIndex : gv.currentIndex; if (win.gridMode) gv.currentIndex = i; else list.currentIndex = i; Qt.callLater(win.focusView); Qt.callLater(list.syncFocus) } }
@@ -303,7 +303,10 @@ Scope {
                     }
                     Component.onCompleted: if (root.alive) onOpen()
                     // o PathView reposiciona sozinho ao trocar o indice: devolve na hora a posicao da mola (senao pula um quadro)
-                    onCurrentIndexChanged: { if (!own) seek(currentIndex); place(); if (Settings.wpPickerOpen) syncFocus() }
+                    onCurrentIndexChanged: {
+                        if (!own) seek(currentIndex); place(); if (Settings.wpPickerOpen) syncFocus()
+                        if (root.src === "wh" && !win.gridMode) { whKeep = currentIndex; if (currentIndex >= count - 6) Wallhaven.loadMore() }
+                    }
                     Component.onDestruction: Wallpaper.pickerFocus = ""
 
                     Keys.onEscapePressed: Settings.wpPickerOpen = false
@@ -480,7 +483,18 @@ Scope {
                     boundsBehavior: Flickable.StopAtBounds
                     keyNavigationEnabled: true
                     highlightMoveDuration: 120
-                    onCurrentIndexChanged: if (Settings.wpPickerOpen && win.gridMode) list.syncFocus()
+                    onCurrentIndexChanged: {
+                        if (Settings.wpPickerOpen && win.gridMode) list.syncFocus()
+                        if (root.src === "wh" && win.gridMode) { list.whKeep = currentIndex; if (currentIndex >= count - 8) Wallhaven.loadMore() }
+                    }
+                    // rolando ate o fim da grade tambem pede mais; quando a lista cresce, mantem a selecao e a rolagem
+                    onAtXEndChanged: if (atXEnd && root.src === "wh") Wallhaven.loadMore()
+                    onAtYEndChanged: if (atYEnd && root.src === "wh") Wallhaven.loadMore()
+                    property real keepX: 0
+                    property real keepY: 0
+                    onContentXChanged: if (count > 0) keepX = contentX
+                    onContentYChanged: if (count > 0) keepY = contentY
+                    onModelChanged: if (root.src === "wh" && Wallhaven.appended) Qt.callLater(() => { currentIndex = list.whKeep; contentX = keepX; contentY = keepY })
                     Keys.onEscapePressed: Settings.wpPickerOpen = false
                     Keys.onReturnPressed: list.choose(win.items[currentIndex])
                     Keys.onEnterPressed: list.choose(win.items[currentIndex])
@@ -558,7 +572,7 @@ Scope {
                     UiText {
                         id: ordinal
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        text: win.selected ? (win.selectedIndex + 1) + " / " + win.items.length : ""
+                        text: !win.selected ? "" : (win.selectedIndex + 1) + " / " + (root.src === "wh" ? Math.max(Wallhaven.total, win.items.length) + (Wallhaven.loading ? " · carregando…" : "") : win.items.length)
                         color: Theme.muted; font.pixelSize: 12; font.features: { "tnum": 1 }
                     }
                 }
