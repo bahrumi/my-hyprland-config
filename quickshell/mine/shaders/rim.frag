@@ -12,6 +12,7 @@ layout(std140, binding = 0) uniform buf {
     float rimA;     // forca (Settings.glassRim / 100; 0,4 = o padrao do usuario)
     vec4 rimCol;    // cor da luz
     vec4 glint;     // cintilos: x comprimento, y espacamento, z forca, w deslocamento (px)
+    float glintT;   // espessura dos cintilos (1 = a do fio de luz)
     vec2 lamp;      // a luz, em px a partir do canto de cima a esquerda
 };
 float sdBox(vec2 p, vec2 h, float r) { r = min(r, min(h.x, h.y)); vec2 q = abs(p) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
@@ -41,7 +42,7 @@ void main() {
     // cintilos espalhados pela borda (so perto dela: no miolo nao servem)
     float hot = d > -8.0 ? glint.z * 0.7 * glints(p, h, lamp - h) : 0.0;
     float k = min(rimA * 2.5, 2.2);
-    float band = cov - clamp(0.5 - (d + 1.0 + 0.2 * hot), 0.0, 1.0);
+    float band = cov - clamp(0.5 - (d + 1.0 + (glintT - 0.8) * hot), 0.0, 1.0);   // no cintilo o fio engrossa para dentro
     float ramp = mix(0.40, 0.09, smoothstep(0.0, 0.9, clamp(qt_TexCoord0.x * 0.35 + qt_TexCoord0.y * 0.65, 0.0, 1.0)));
     float a = band * clamp(mix(ramp, 0.6, hot) * k, 0.0, 1.0);
     float glow = 0.05 * (1.0 - smoothstep(0.0, min(res.y, 110.0), p.y + h.y)) + hot * 0.06 * (1.0 - smoothstep(0.0, 6.0, -d));

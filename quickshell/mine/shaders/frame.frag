@@ -22,6 +22,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 rimCol;    // cor da luz da borda
     float frostK;   // vidro fosco: quanto o preenchimento puxa para o branco (0 = sem vidro)
     vec4 glint;     // cintilos: x comprimento, y espacamento, z forca, w deslocamento (px)
+    float glintT;   // espessura dos cintilos (1 = a do fio de luz)
     vec4 b0; vec4 b1; vec4 b2; vec4 b3; vec4 b4; vec4 b5; vec4 b6; vec4 b7;   // caixas: x0 y0 x1 y1
     vec4 p0; vec4 p1; vec4 p2; vec4 p3; vec4 p4; vec4 p5; vec4 p6; vec4 p7;   // x = raio dos cantos, y = raio da mistura
 };
@@ -117,12 +118,14 @@ void main() {
         float glow = exp(-ins * 0.22);
         float shade = max(dot(n, vec2(0.243, 0.970)), 0.0);    // virada para baixo
         // vidro fosco: um fio bem fraco na borda toda e o reflexo onde a borda olha para a luz
-        float edge = 0.12 + 0.12 * lit + 0.85 * hot;
+        // o cintilo tem um fio proprio, da espessura escolhida (glintT 1 = o mesmo fio de luz)
+        float gs = 1.0 - smoothstep(0.7 * glintT, 1.5 * glintT, ins);
+        float edge = 0.12 + 0.12 * lit;
         col = mix(col, rimCol.rgb, clamp(glow * hot * rimA * 0.3, 0.0, 0.3));
-        col = mix(col, rimCol.rgb, clamp(stroke * (edge * rimA * 1.6 + hot * 0.4), 0.0, 0.95));
+        col = mix(col, rimCol.rgb, clamp(stroke * edge * rimA * 1.6 + gs * hot * (1.36 * rimA + 0.4), 0.0, 0.95));
         col *= 1.0 - (1.0 - smoothstep(0.0, 10.0, ins)) * shade * 0.08 * rimA;
         // no cintilo o pixel fica quase opaco: translucido, sobre um wallpaper claro ele ficava mais escuro que o fundo e sumia
-        a = mix(a, 1.0, clamp(stroke * (rimA * 0.45 * edge + 0.6 * hot), 0.0, 1.0));
+        a = mix(a, 1.0, clamp(stroke * rimA * 0.45 * edge + gs * hot * (0.3825 * rimA + 0.6), 0.0, 1.0));
     }
     a *= cov * qt_Opacity;
     fragColor = vec4(col * a, a);

@@ -110,6 +110,7 @@ Singleton {
     readonly property color frostRimHi: Qt.rgba(frostRim.r, frostRim.g, frostRim.b, lightMode ? 0.7 : 0.40)
     // cintilos (Configuracoes > Tema e cores > Transparencia): x comprimento, y espacamento, z forca, w deslocamento em px
     readonly property vector4d glint: Qt.vector4d(Settings.glintLen, 1 / Math.max(0.2, Settings.glintFreq), Settings.glintPower, Settings.glintShift)
+    readonly property real glintT: Settings.glintThick   // espessura dos cintilos (1 = a do fio de luz)
     readonly property color frostRimLo: Qt.rgba(frostRim.r, frostRim.g, frostRim.b, lightMode ? 0.24 : 0.09)
     // pilula fosca (item escolhido: lateral, segmentos, linha do launcher) e capsula (campo, grupo de controles)
     readonly property color frostPillTop: Qt.rgba(1, 1, 1, lightMode ? 0.55 : 0.17)

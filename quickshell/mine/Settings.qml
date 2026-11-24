@@ -90,6 +90,7 @@ Singleton {
     property alias glintFreq: adapter.glintFreq
     property alias glintPower: adapter.glintPower
     property alias glintShift: adapter.glintShift
+    property alias glintThick: adapter.glintThick
     property alias frameXray: adapter.frameXray   // vidro da moldura e dos paineis desfoca so o wallpaper (cache do Hyprland): leve
     property alias visAllScreens: adapter.visAllScreens   // visualizador da barra tambem nas telas extras (cada tela dobra o custo)
     property alias frameElastic: adapter.frameElastic   // quanto a moldura estica quando um painel anda, 0-100
@@ -906,6 +907,7 @@ Singleton {
             property real glintFreq: 1
             property real glintPower: 1
             property int glintShift: 0
+            property real glintThick: 1
             property int roundness: 100
             property bool roundCustom: false
             property bool visAllScreens: false

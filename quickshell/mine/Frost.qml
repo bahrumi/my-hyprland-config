@@ -41,6 +41,7 @@ Item {
         readonly property real spark: pn.spark
         readonly property vector2d lamp: pn.lamp
         readonly property vector4d glint: Theme.glint
+        readonly property real glintT: Theme.glintT
         readonly property color fillTop: pn.upper
         readonly property color fillBot: pn.lower
         readonly property color rimHi: pn.rimHi

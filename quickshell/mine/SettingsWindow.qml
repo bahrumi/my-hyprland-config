@@ -289,8 +289,10 @@ Scope {
             ShaderEffect {
                 visible: Settings.glass
                 anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-                width: 1
+                width: Math.max(1, Math.ceil(Theme.glintT))   // o fio e 1 px; o cintilo ocupa a espessura escolhida para dentro
                 readonly property real len: height
+                readonly property real wid: width
+                readonly property real glintT: Theme.glintT
                 readonly property color col: Theme.frostRim
                 readonly property vector4d glint: Theme.glint
                 fragmentShader: Qt.resolvedUrl("shaders/line.frag.qsb")

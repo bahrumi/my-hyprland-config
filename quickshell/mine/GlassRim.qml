@@ -14,6 +14,7 @@ ShaderEffect {
     readonly property real rimA: strength
     readonly property color rimCol: light
     readonly property vector4d glint: Theme.glint
+    readonly property real glintT: Theme.glintT
     // a luz fica acima da janela, um pouco a esquerda do centro (a mesma do Frost.qml): o reflexo cai no ponto da borda virado para ela
     property vector2d lamp: Qt.vector2d(0, -400)
     function aim(): void {

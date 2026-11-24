@@ -407,6 +407,12 @@ SetPage {
         }
         SetSlider {
             visible: Settings.glassRim > 0
+            icon: "sparkle"; label: "Espessura dos cintilos"; description: "Grossura de cada ponto de brilho (o fio de luz continua fino)"
+            from: 0.5; to: 4; step: 0.1; unit: "×"; def: 1
+            value: Settings.glintThick; onMoved: v => Settings.glintThick = v
+        }
+        SetSlider {
+            visible: Settings.glassRim > 0
             icon: "sparkle"; label: "Frequência dos cintilos"; description: "Quantos pontos de brilho aparecem ao longo da borda"
             from: 0.3; to: 3; step: 0.1; unit: "×"; def: 1
             value: Settings.glintFreq; onMoved: v => Settings.glintFreq = v

@@ -7,8 +7,10 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     float len;      // comprimento em px
+    float wid;      // largura do item em px (o fio fica no pixel da direita)
     vec4 col;       // cor da luz
     vec4 glint;     // cintilos: x comprimento, y espacamento, z forca, w deslocamento (px)
+    float glintT;   // espessura dos cintilos (1 = a do fio de luz)
 };
 void main() {
     float t = qt_TexCoord0.y * len + glint.w;
@@ -20,6 +22,9 @@ void main() {
         g = max(g, smoothstep(0.35, 1.0, h2) * exp(-(t - x) * (t - x) / (w * w)));
     }
     float lit = 0.45 + 0.55 * exp(-qt_TexCoord0.y * 2.0);
-    float a = clamp(0.07 + 0.42 * glint.z * g * lit, 0.0, 1.0) * col.a * qt_Opacity;
+    float xr = (1.0 - qt_TexCoord0.x) * wid;                          // px a partir da direita
+    float base = xr < 1.0 ? 0.07 : 0.0;
+    float cg = clamp(glintT - (xr - 0.5), 0.0, 1.0);                  // cobertura do cintilo na espessura escolhida
+    float a = clamp(base + 0.42 * glint.z * g * lit * cg, 0.0, 1.0) * col.a * qt_Opacity;
     fragColor = vec4(col.rgb * a, a);
 }
