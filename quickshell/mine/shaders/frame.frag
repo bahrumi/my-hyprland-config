@@ -21,6 +21,7 @@ layout(std140, binding = 0) uniform buf {
     float rimA;     // forca do brilho de vidro (0 = sem)
     vec4 rimCol;    // cor da luz da borda
     float frostK;   // vidro fosco: quanto o preenchimento puxa para o branco (0 = sem vidro)
+    vec4 glint;     // cintilos: x comprimento, y espacamento, z forca, w deslocamento (px)
     vec4 b0; vec4 b1; vec4 b2; vec4 b3; vec4 b4; vec4 b5; vec4 b6; vec4 b7;   // caixas: x0 y0 x1 y1
     vec4 p0; vec4 p1; vec4 p2; vec4 p3; vec4 p4; vec4 p5; vec4 p6; vec4 p7;   // x = raio dos cantos, y = raio da mistura
 };
@@ -50,11 +51,12 @@ float add(float d, vec2 px, vec4 b, vec4 p) {
 // ~1/4 dos trechos fica sem), mais fortes onde a borda olha para a luz. Coordenada ao longo da borda: x nas bordas
 // deitadas, y nas de pe (deslocado para nao repetir o desenho das deitadas)
 float glint1(float t) {
-    float sp = 220.0, c = floor(t / sp), g = 0.0;
+    t += glint.w;
+    float sp = 220.0 * glint.y, c = floor(t / sp), g = 0.0;
     for (int i = -1; i <= 1; i++) {
         float k = c + float(i);
         float h1 = fract(sin(k * 127.1) * 43758.5453), h2 = fract(sin(k * 311.7) * 24634.6345);
-        float x = (k + 0.2 + 0.6 * h1) * sp, w = 32.0 + 34.0 * h2;
+        float x = (k + 0.2 + 0.6 * h1) * sp, w = (32.0 + 34.0 * h2) * glint.x;
         g = max(g, (h2 < 0.25 ? 0.0 : 0.55 + 0.45 * h2) * exp(-(t - x) * (t - x) / (w * w)));   // ~1/4 dos trechos vazios; os outros com forca minima
     }
     return g;
@@ -93,7 +95,7 @@ void main() {
     // vidro fosco: no lugar do fio continuo nas bordas viradas para cima, cintilos pequenos espalhados pela borda.
     // So perto da borda
     float hot = 0.0;
-    if (rimA > 0.001 && d > -14.0 * gl && d < 10.0 * gl) hot = 1.0 * glints(px, n, lit);
+    if (rimA > 0.001 && d > -14.0 * gl && d < 10.0 * gl) hot = glint.z * glints(px, n, lit);
     if (cov <= 0.0) {
         // por fora so um halo curto e discreto: o fundo daqui e desconhecido (wallpaper claro, app escuro) e luz so aparece no escuro;
         // grande, sumia no claro e exagerava no escuro. A difusao de verdade fica dentro do vidro (fundo conhecido, igual sempre).

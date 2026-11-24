@@ -40,6 +40,7 @@ Item {
         readonly property real shadowA: pn.shadow > 0 ? 0.15 : 0
         readonly property real spark: pn.spark
         readonly property vector2d lamp: pn.lamp
+        readonly property vector4d glint: Theme.glint
         readonly property color fillTop: pn.upper
         readonly property color fillBot: pn.lower
         readonly property color rimHi: pn.rimHi

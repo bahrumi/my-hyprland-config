@@ -13,6 +13,7 @@ layout(std140, binding = 0) uniform buf {
     float sheen;    // brilho de cima (0..1)
     float shadowA;  // forca da sombra
     float spark;    // forca dos cintilos (0..1)
+    vec4 glint;     // cintilos: x comprimento, y espacamento, z forca, w deslocamento (px)
     vec2 lamp;      // a luz, em px a partir do canto de cima a esquerda do cartao
     vec4 fillTop;   // rgba sem pre-multiplicar
     vec4 fillBot;
@@ -27,12 +28,12 @@ float glints(vec2 p, vec2 h, vec2 lampC) {
     bool horiz = (h.x - abs(p.x)) > (h.y - abs(p.y));
     vec2 en = horiz ? vec2(0.0, sign(p.y)) : vec2(sign(p.x), 0.0);
     float lit = max(dot(en, normalize(lampC - p + vec2(0.0, 0.001))), 0.0);
-    float t = (horiz ? p.x + (p.y < 0.0 ? 0.0 : 3000.0) : p.y + (p.x < 0.0 ? 5000.0 : 8000.0)) + floor(h.x * 0.7 + h.y * 1.3) * 13.0;
-    float sp = 120.0, c = floor(t / sp), g = 0.0;
+    float t = (horiz ? p.x + (p.y < 0.0 ? 0.0 : 3000.0) : p.y + (p.x < 0.0 ? 5000.0 : 8000.0)) + floor(h.x * 0.7 + h.y * 1.3) * 13.0 + glint.w;
+    float sp = 120.0 * glint.y, c = floor(t / sp), g = 0.0;
     for (int i = -1; i <= 1; i++) {
         float k = c + float(i);
         float h1 = fract(sin(k * 127.1) * 43758.5453), h2 = fract(sin(k * 311.7) * 24634.6345);
-        float x = (k + 0.2 + 0.6 * h1) * sp, w = 13.0 + 14.0 * h2;
+        float x = (k + 0.2 + 0.6 * h1) * sp, w = (13.0 + 14.0 * h2) * glint.x;
         g = max(g, smoothstep(0.35, 1.0, h2) * exp(-(t - x) * (t - x) / (w * w)));
     }
     return g * (0.3 + 0.7 * lit);
@@ -43,7 +44,7 @@ void main() {
     float d = sdBox(p, h, rad);
     float cov = clamp(0.5 - d, 0.0, 1.0);
     // cintilos espalhados pela borda (so perto dela: no miolo nao servem)
-    float hot = d > -8.0 ? spark * 0.8 * glints(p, h, lamp - h) : 0.0;
+    float hot = d > -8.0 ? glint.z * spark * 0.8 * glints(p, h, lamp - h) : 0.0;
     // sombra: mais estreita que o cartao e puxada para baixo (nas laterais quase nao aparece)
     float sh = 0.0;
     if (shadowA > 0.0 && pad > 0.5) {

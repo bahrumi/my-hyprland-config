@@ -225,7 +225,7 @@ Item {
                 anchors.fill: parent
                 radius: card.cardR
                 color: card.cells ? "transparent" : card.faceColor
-                border.width: card.bare || card.cells ? 0 : 1
+                border.width: card.bare || card.cells || card.frosted || card.glassy ? 0 : 1   // no fosco a borda e o fio de luz (GlassRim abaixo)
                 border.color: card.faceBorder
                 clip: !card.bare
                 Behavior on radius { MotionAnim { use: "desktop" } }
@@ -240,17 +240,18 @@ Item {
                         x: r.x; y: r.y; width: r.width; height: r.height
                         radius: Math.min(card.cardR, Math.min(width, height) / 2)
                         color: card.faceColor
-                        border.width: 1; border.color: card.faceBorder
+                        border.width: 0
                         ShaderEffect {
                             anchors.fill: parent
                             visible: card.frosted
                             property var source: card.frosted ? view.frostTex : null
                             property vector4d region: Qt.vector4d((card.x + parent.x) / Math.max(1, view.width), (card.y + parent.y) / Math.max(1, view.height), parent.width / Math.max(1, view.width), parent.height / Math.max(1, view.height))
-                            property color tint: Qt.rgba(card.cardBase.r, card.cardBase.g, card.cardBase.b, Math.max(0.28, card.cardA * 0.8))
+                            property color tint: Theme.wash(Qt.rgba(card.cardBase.r, card.cardBase.g, card.cardBase.b, Math.max(0.28, card.cardA * 0.8)), 0.07)
                             property vector2d size: Qt.vector2d(width, height)
                             property real radius: parent.radius
                             fragmentShader: Qt.resolvedUrl("shaders/frost.frag.qsb")
                         }
+                        GlassRim { anchors.fill: parent; radius: parent.radius }
                     }
                 }
                 ShaderEffect {
@@ -258,11 +259,13 @@ Item {
                     visible: card.frosted && !card.cells
                     property var source: card.frosted ? view.frostTex : null
                     property vector4d region: Qt.vector4d(card.x / Math.max(1, view.width), card.y / Math.max(1, view.height), card.width / Math.max(1, view.width), card.height / Math.max(1, view.height))
-                    property color tint: Qt.rgba(card.cardBase.r, card.cardBase.g, card.cardBase.b, Math.max(0.28, card.cardA * 0.8))
+                    property color tint: Theme.wash(Qt.rgba(card.cardBase.r, card.cardBase.g, card.cardBase.b, Math.max(0.28, card.cardA * 0.8)), 0.07)   // um pouco leitoso, como o resto do vidro
                     property vector2d size: Qt.vector2d(width, height)
                     property real radius: bg.radius
                     fragmentShader: Qt.resolvedUrl("shaders/frost.frag.qsb")
                 }
+                // fio de luz do vidro fosco (o mesmo das janelas): degrade do alto a esquerda, cintilos e brilho de cima
+                GlassRim { anchors.fill: parent; radius: bg.radius; visible: (card.frosted || card.glassy) && !card.cells && strength > 0.01 }
                 Loader {
                     anchors.fill: parent
                     active: card.glassy && !card.cells
@@ -271,8 +274,6 @@ Item {
                             gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.10) } GradientStop { position: 0.55; color: Qt.rgba(1, 1, 1, 0.02) } GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0.06) } } }
                         Rectangle { x: parent.width * 0.08; y: 1; width: parent.width * 0.84; height: Math.min(parent.height * 0.4, 40); radius: height / 2
                             gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.16) } GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) } } }
-                        Rectangle { anchors.fill: parent; radius: bg.radius; color: "transparent"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.22)
-                            Rectangle { anchors.fill: parent; anchors.margins: 1; radius: parent.radius - 1; color: "transparent"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.05) } }
                     }
                 }
                 Loader {

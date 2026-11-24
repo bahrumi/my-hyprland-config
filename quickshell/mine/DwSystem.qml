@@ -53,7 +53,7 @@ Item {
     readonly property string look: "tiles"   // uma composicao so: os blocos
 
     // ---- blocos: uma celula da grade por medida (o DeskView desenha a face de cada uma com o fosco, via "cells") ----
-    // Cada bloco: icone e nome pequenos em cima, o numero e uma barra fina de uso embaixo. Uma cor so (a de destaque);
+    // Cada bloco: icone (num selo de vidro) e nome pequenos em cima, o numero e uma barra fina de uso embaixo. Uma cor so (a de destaque);
     // passou do limite, o numero e a barra ficam na cor de erro.
     readonly property real pad: look === "tiles" ? 0 : -1
     readonly property int tilesN: Math.max(1, tileItems.length)
@@ -86,7 +86,16 @@ Item {
                 Row {
                     x: tile.p; y: tile.p
                     spacing: Math.round(6 * tile.u)
-                    UiIcon { anchors.verticalCenter: parent.verticalCenter; name: modelData.icon ?? ""; size: Math.round(15 * tile.u); color: tile.tone }
+                    Rectangle {   // selo do icone: circulo de vidro tingido pelo destaque, com o fio de luz
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.round(26 * tile.u); height: width; radius: width / 2
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: Qt.rgba(tile.tone.r, tile.tone.g, tile.tone.b, 0.34) }
+                            GradientStop { position: 1; color: Qt.rgba(tile.tone.r, tile.tone.g, tile.tone.b, 0.12) }
+                        }
+                        GlassRim { anchors.fill: parent; radius: parent.radius }
+                        UiIcon { anchors.centerIn: parent; name: modelData.icon ?? ""; size: Math.round(14 * tile.u); color: tile.tone }
+                    }
                     UiText { anchors.verticalCenter: parent.verticalCenter; text: modelData.label ?? ""; color: w.dim; font.pixelSize: Math.round(12 * tile.u); font.weight: Font.DemiBold }
                 }
                 // "↓1,7 KB/s": o numero grande e a unidade pequena ao lado

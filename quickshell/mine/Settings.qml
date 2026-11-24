@@ -85,6 +85,11 @@ Singleton {
     property alias roundCustom: adapter.roundCustom
     function rs(base) { return Math.round(base * roundness / 100) }
     property alias glassRim: adapter.glassRim           // brilho de vidro nas bordas (moldura e janelas flutuantes), 0-100
+    // cintilos do vidro (moldura, janelas, cartoes): comprimento e quantidade (multiplicadores), forca e deslocamento em px
+    property alias glintLen: adapter.glintLen
+    property alias glintFreq: adapter.glintFreq
+    property alias glintPower: adapter.glintPower
+    property alias glintShift: adapter.glintShift
     property alias frameXray: adapter.frameXray   // vidro da moldura e dos paineis desfoca so o wallpaper (cache do Hyprland): leve
     property alias visAllScreens: adapter.visAllScreens   // visualizador da barra tambem nas telas extras (cada tela dobra o custo)
     property alias frameElastic: adapter.frameElastic   // quanto a moldura estica quando um painel anda, 0-100
@@ -897,6 +902,10 @@ Singleton {
             property int shellGrain: 0
             property bool frameSdf: true
             property int glassRim: 55
+            property real glintLen: 1
+            property real glintFreq: 1
+            property real glintPower: 1
+            property int glintShift: 0
             property int roundness: 100
             property bool roundCustom: false
             property bool visAllScreens: false

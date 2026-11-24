@@ -400,6 +400,30 @@ SetPage {
             value: Settings.glassRim; onMoved: v => Settings.glassRim = Math.round(v)
         }
         SetSlider {
+            visible: Settings.glassRim > 0
+            icon: "sparkle"; label: "Largura dos cintilos"; description: "Quanto cada ponto de brilho se estende pela borda"
+            from: 0.3; to: 3; step: 0.1; unit: "×"; def: 1
+            value: Settings.glintLen; onMoved: v => Settings.glintLen = v
+        }
+        SetSlider {
+            visible: Settings.glassRim > 0
+            icon: "sparkle"; label: "Frequência dos cintilos"; description: "Quantos pontos de brilho aparecem ao longo da borda"
+            from: 0.3; to: 3; step: 0.1; unit: "×"; def: 1
+            value: Settings.glintFreq; onMoved: v => Settings.glintFreq = v
+        }
+        SetSlider {
+            visible: Settings.glassRim > 0
+            icon: "sparkle"; label: "Intensidade dos cintilos"; description: "Força dos pontos de brilho (0 = só o fio de luz)"
+            from: 0; to: 2; step: 0.1; unit: "×"; def: 1
+            value: Settings.glintPower; onMoved: v => Settings.glintPower = v
+        }
+        SetSlider {
+            visible: Settings.glassRim > 0
+            icon: "sparkle"; label: "Posição dos cintilos"; description: "Desliza os pontos de brilho ao longo da borda"
+            from: 0; to: 400; step: 10; unit: " px"; def: 0
+            value: Settings.glintShift; onMoved: v => Settings.glintShift = Math.round(v)
+        }
+        SetSlider {
             visible: !Settings.roundCustom
             icon: "squareRounded"; label: "Arredondamento"; description: "Os cantos de tudo de uma vez: moldura, barras, painéis, miniaturas e janelas (que ficam encaixadas na curva da moldura)"
             from: 0; to: 125; step: 5; unit: " %"; def: 100

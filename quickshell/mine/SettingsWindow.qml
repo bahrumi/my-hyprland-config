@@ -292,6 +292,7 @@ Scope {
                 width: 1
                 readonly property real len: height
                 readonly property color col: Theme.frostRim
+                readonly property vector4d glint: Theme.glint
                 fragmentShader: Qt.resolvedUrl("shaders/line.frag.qsb")
             }
 

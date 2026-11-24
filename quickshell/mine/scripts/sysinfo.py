@@ -82,7 +82,9 @@ def _gpu_reader():
                 for line in p.stdout:
                     try:
                         n, u, mu, mt, t = [x.strip() for x in line.strip().split(",")]
-                        _gpu_last = {"name": n, "usage": int(u), "memUsed": int(mu) * 1048576, "memTotal": int(mt) * 1048576, "temp": int(t)}
+                        # int(float()): drivers novos mandam a temperatura com casas ("44.99") e o int() direto descartava a linha
+                        num = lambda x: int(float(x))
+                        _gpu_last = {"name": n, "usage": num(u), "memUsed": num(mu) * 1048576, "memTotal": num(mt) * 1048576, "temp": num(t)}
                     except Exception:
                         pass
                 p.wait()
