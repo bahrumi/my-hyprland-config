@@ -104,7 +104,7 @@ void main() {
     if (rimA > 0.001) {
         float ins = -d / gl;                               // px para dentro da borda
         // ~1 px colado na beirada: cobre tambem os pixels de antialias (senao a beirada escura aparecia por fora do fio)
-        float stroke = 1.0 - smoothstep(0.7, 1.5, ins);
+        float stroke = 1.0 - smoothstep(0.7 + 1.2 * hot, 1.5 + 1.6 * hot, ins);   // o fio engrossa no cintilo (ate ~3 px)
         // difusao para dentro: a luz entra pela borda e se espalha no vidro, curta (some em ~10 px): mais funda, tingia por baixo
         // do conteudo (a busca do seletor, a ~20 px do topo, ficava num degrade estranho)
         float glow = exp(-ins * 0.22);
