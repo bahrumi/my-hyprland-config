@@ -4,7 +4,7 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 
 ## Estado atual (2026-11-27)
 
-A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos compartilha a leitura de permissões por pasta entre janelas, a grade reutiliza a geometria durante o arrasto e o dock resolve cada classe uma vez. Os ensaios e a passagem estão na primeira entrada do registro. As seções de design a seguir descrevem o trabalho das rodadas anteriores.
+A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos compartilha a leitura de permissões por pasta entre janelas, a grade reutiliza a geometria durante o arrasto e o dock resolve cada classe uma vez. No Arquivos, as propriedades abrem em janela própria e Exibir → Inspetor acompanha a seleção. Os ensaios e as passagens estão no registro. As seções de design a seguir descrevem o trabalho das rodadas anteriores.
 
 ### Moldura
 - **Desenho:** é feita na GPU com SDF: `FrameSdf.qml` e `shaders/frame.frag`. A tela menos o buraco é unida às barras, painéis e avisos por uma mistura cúbica suave (curvatura contínua). O desenho antigo em Shape ainda existe como reserva (`Settings.frameSdf`, ou mais de 8 blocos).
@@ -96,6 +96,16 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 ---
 
 ## Registro (mais recente primeiro)
+
+### 2026-11-27, Codex — janela de propriedades e inspetor opcional do Arquivos · `6ef151f`
+
+- O menu de contexto e Alt+Enter abrem uma janela flutuante não modal com os caminhos escolhidos no momento da abertura. Funciona para arquivos, várias seleções, a pasta atual e itens da lixeira. Exibir → Inspetor ativa o acompanhamento da seleção só naquela janela. A antiga opção global podia ter sido ligada por uma simples consulta, então as novas janelas começam com o inspetor fechado.
+- O rodapé usa o modelo já carregado. Mostra a quantidade e o tamanho conhecido para arquivos, inclusive zero bytes. Para pastas ou seleção mista mostra a contagem. Tanto a janela de propriedades quanto o inspetor usam o mesmo componente. Fechar um deles cancela as leituras pendentes. Alterações de permissão atualizam as vistas do mesmo caminho.
+- Na revisão do menu, corrigidos Renomear, que ainda chamava uma função removida, e o acesso às últimas ações em janelas pequenas. Uma seleção explícita também passa a ter prioridade sobre o destaque automático que estava agendado ao voltar da subpasta.
+- Testes com arquivos temporários e lixeira privada. Em 640 × 420, a rolagem revelou Propriedades no fim do menu. No Hyprland, o diálogo abriu flutuante em 410 × 580. Verificados seleção independente, mudança de pasta, permissões no arquivo original, fechamento da janela de origem e isolamento entre duas janelas. O atalho foi exercitado pelo sinal do Shortcut. O ensaio de seleção simples contou zero consultas adicionais de metadados. Fontes do fluxo e da implementação. [Propriedades no GNOME](https://help.gnome.org/gnome-help/nautilus-file-properties-basic.html) · [Janelas do Qt Quick](https://doc.qt.io/qt-6/qml-qtquick-window.html)
+
+- O teste integrado do shell terminou com “tudo certo”. Para repetir a sonda desta rodada, rode `arquivos-propriedades.py offscreen` ou `wayland` com Python em um diretório temporário. O arquivo está em `~/.cache/quickshell-mine/parity/ensaios/2026-11-27/`.
+
 
 ### 2026-11-27, Codex — seleção de arquivos, encaixe de widgets e dock · `95a7c71` e `644b7fb`
 
