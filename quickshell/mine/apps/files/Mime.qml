@@ -42,9 +42,61 @@ Singleton {
         return m
     }
     function suffix(name: string): string { const i = name.lastIndexOf("."); return i > 0 ? name.substring(i + 1).toLowerCase() : "" }
-    // executaveis sem extensao conhecida: o Browser pede ao ajudante os da pasta aberta (caminho -> "exec" binario ou "script")
-    property var execs: ({})
-    function kind(name, path): string { return bySuffix[suffix(name)] ?? (path ? execs[path] ?? "" : "") }
+    // Um indice por pasta aberta, compartilhado entre janelas. A ultima vista libera o mapa e a consulta.
+    property var execFolders: ({})
+    property Component execComponent: Component {
+        Timer {
+            id: scan
+            required property string dir
+            property var views: []
+            property int requestId: 0
+            property var types: ({})
+            interval: 160
+            onTriggered: {
+                if (requestId) Helper.cancelReq(requestId)
+                requestId = Helper.req("execs", { dir: dir }, r => {
+                    scan.requestId = 0
+                    if (r.error) return
+                    const types = {}
+                    for (const p of r.bins || []) types[p] = "exec"
+                    for (const p of r.scripts || []) types[p] = "script"
+                    scan.types = types
+                })
+            }
+        }
+    }
+    function openFolder(dir, view) {
+        let scan = execFolders[dir]
+        if (!scan) {
+            scan = execComponent.createObject(root, { dir: dir })
+            const folders = Object.assign({}, execFolders)
+            folders[dir] = scan
+            execFolders = folders
+        }
+        scan.views.push(view)
+        return scan
+    }
+    function closeFolder(scan, view) {
+        const i = scan.views.indexOf(view)
+        if (i < 0) return
+        scan.views.splice(i, 1)
+        if (scan.views.length) {
+            if (i === 0) scan.views[0].observeExecs()
+            return
+        }
+        scan.stop()
+        if (scan.requestId) Helper.cancelReq(scan.requestId)
+        const folders = Object.assign({}, execFolders)
+        delete folders[scan.dir]
+        execFolders = folders
+        scan.destroy()
+    }
+    function kind(name, path): string {
+        const known = bySuffix[suffix(name)]
+        if (known || !path) return known ?? ""
+        const dir = path.substring(0, path.lastIndexOf("/")) || "/"
+        return execFolders[dir]?.types[path] ?? ""
+    }
     readonly property var icons: ({
         image: ["image-x-generic"], svg: ["image-svg+xml", "image-x-generic"], video: ["video-x-generic"], audio: ["audio-x-generic"],
         pdf: ["application-pdf", "x-office-document"], archive: ["package-x-generic"], doc: ["x-office-document"],

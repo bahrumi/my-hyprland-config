@@ -121,7 +121,7 @@ FocusScope {
         if (mode === "trash") loadTrash()
     }
     onFilterChanged: if (mode === "search") searchT.restart()
-    onPathChanged: { clearSel(); anchor = -1; if (view) view.currentIndex = -1; loadColors(); loadExecs() }
+    onPathChanged: { clearSel(); anchor = -1; if (view) view.currentIndex = -1; loadColors() }
     function runSearch(): void {
         if (mode !== "search") return
         searchT.stop()
@@ -157,21 +157,24 @@ FocusScope {
         Helper.req("colors", { dir: p }, r => { if (br.path === p) br.colors = r.colors || ({}) })
     }
 
-    // executaveis da pasta aberta (icone de binario/script e "Executavel" no tipo): o modelo de pasta nao traz permissoes.
-    // Recarrega quando a pasta muda de tamanho (compilou, baixou) e depois de mudar permissoes nas propriedades
-    function loadExecs(): void {
-        const p = path
-        if (mode !== "folder" || p === "") { Mime.execs = ({}); return }
-        Helper.req("execs", { dir: p }, r => {
-            if (br.path !== p || r.error) return
-            const m = {}
-            for (const x of r.bins || []) m[x] = "exec"
-            for (const x of r.scripts || []) m[x] = "script"
-            Mime.execs = m
-        })
+    // So pastas visiveis mantem o indice de permissoes. Duas vistas da mesma pasta usam o mesmo timer.
+    readonly property string execDir: mode === "folder" && path ? (path.replace(/\/+$/, "") || "/") : ""
+    property var execIndex: null
+    onExecDirChanged: {
+        if (execIndex) Mime.closeFolder(execIndex, br)
+        execIndex = execDir ? Mime.openFolder(execDir, br) : null
+        observeExecs()
     }
-    Connections { target: fm; function onCountChanged() { execT.restart() } }
-    Timer { id: execT; interval: 400; onTriggered: br.loadExecs() }
+    Component.onDestruction: if (execIndex) Mime.closeFolder(execIndex, br)
+    function observeExecs(): void {
+        if (execIndex && execIndex.views[0] === br && fm.status === FolderListModel.Ready) execIndex.restart()
+    }
+    function loadExecs(): void { if (execIndex) execIndex.restart() }
+    Connections {
+        target: fm
+        function onCountChanged() { br.observeExecs() }
+        function onStatusChanged() { br.observeExecs() }
+    }
 
     // ---------- selecao ----------
     function isSel(p: string): bool { return sel[p] !== undefined }
