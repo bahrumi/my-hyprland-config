@@ -47,31 +47,23 @@ Singleton {
         const i = Math.max(0, Math.min(fc, Math.round((x - g.x) / g.sx))), j = Math.max(0, Math.min(fr, Math.round((y - g.y) / g.sy)))
         return { fx: cx ? 0.5 : fc > 0 ? i / fc : 0, fy: cy ? 0.5 : fr > 0 ? j / fr : 0, cx: cx, cy: cy }
     }
-    // retangulos ocupados na area de trabalho (menos ids, o visualizador acoplado e os so da tela de bloqueio)
-    function rectsExcept(ids) {
-        const out = []
-        for (const w of Settings.desktopWidgets || []) {
-            if (ids.indexOf(w.id) >= 0 || (w.type === "visualizer" && opt(w, "dock") === true) || (opt(w, "lock") && opt(w, "lockOnly"))) continue
-            const s = sizeOf(w), p = posOf(w), q = placeIn(area, p.fx, p.fy, s.width, s.height)
-            out.push(Qt.rect(q.x, q.y, s.width, s.height))
-        }
-        return out
-    }
-    function hits(r, rs) {
-        for (const o of rs) if (r.x < o.x + o.width - 1 && o.x < r.x + r.width - 1 && r.y < o.y + o.height - 1 && o.y < r.y + r.height - 1) return true
+    function hits(x, y, pw, ph, rects) {
+        const right = x + pw - 1, bottom = y + ph - 1
+        for (const r of rects) if (x < r.right && r.x < right && y < r.bottom && r.y < bottom) return true
         return false
     }
     // lugar livre: a fracao pedida se couber, senao a celula livre mais perto dela (nunca sobrepoe; tela cheia fica onde pediu)
     function freeNear(fx, fy, pw, ph, ids) {
-        const a = area, rs = rectsExcept(ids), p = placeIn(a, fx, fy, pw, ph)
-        if (!hits(Qt.rect(p.x, p.y, pw, ph), rs)) return { fx: fx, fy: fy }
+        const a = area, rs = occupied.filter(r => !ids.includes(r.id)), p = placeIn(a, fx, fy, pw, ph)
+        if (!hits(p.x, p.y, pw, ph, rs)) return { fx: fx, fy: fy }
         const g = gridIn(a), fc = Math.max(0, g.cols - spanOf(pw, true)), fr = Math.max(0, g.rows - spanOf(ph, false))
         let best = null, bd = 1e12
         for (let j = 0; j <= fr; j++) for (let i = 0; i <= fc; i++) {
             const x = g.x + i * g.sx, y = g.y + j * g.sy
-            if (hits(Qt.rect(x, y, pw, ph), rs)) continue
             const d = (x - p.x) * (x - p.x) + (y - p.y) * (y - p.y)
-            if (d < bd) { bd = d; best = { fx: fc > 0 ? i / fc : 0, fy: fr > 0 ? j / fr : 0 } }
+            if (d >= bd || hits(x, y, pw, ph, rs)) continue
+            bd = d
+            best = { fx: fc > 0 ? i / fc : 0, fy: fr > 0 ? j / fr : 0 }
         }
         return best ?? { fx: fx, fy: fy }
     }
@@ -485,6 +477,16 @@ Singleton {
     function posOf(w) {
         const a = auto[w.id]
         return (opt(w, "place") !== "free" && a && a.fx !== undefined) ? { fx: a.fx, fy: a.fy } : { fx: w.fx, fy: w.fy }
+    }
+    // A ocupacao depende do layout e da posicao automatica; mover o ponteiro reutiliza a mesma geometria.
+    readonly property var occupied: {
+        const out = []
+        for (const w of Settings.desktopWidgets || []) {
+            if ((w.type === "visualizer" && opt(w, "dock") === true) || (opt(w, "lock") && opt(w, "lockOnly"))) continue
+            const s = sizeOf(w), p = posOf(w), q = placeIn(area, p.fx, p.fy, s.width, s.height)
+            out.push({ id: w.id, x: q.x, y: q.y, right: q.x + s.width - 1, bottom: q.y + s.height - 1 })
+        }
+        return out
     }
     function analyze() {
         const ws = Settings.desktopWidgets || []

@@ -74,10 +74,8 @@ Singleton {
     }
     function enqueue(p) { if (frameQueue.indexOf(p) < 0 && !frames[p]) { frameQueue = frameQueue.concat([p]); nextFrame() } }
     readonly property string still: stillOf(current)
-    // transicao em andamento (WallpaperWindow da primeira tela informa): o fundo fosco dos widgets mistura as duas imagens no mesmo ritmo
-    property string transFrom: ""
+    // O fundo fosco espera a primeira tela terminar a troca antes de atualizar a imagem.
     property string transTo: ""
-    property real transProg: 0
     function nextFrame() {
         if (frameProc.running || !frameQueue.length) return
         const p = frameQueue[0]

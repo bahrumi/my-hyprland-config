@@ -41,21 +41,32 @@ Item {
     readonly property int entriesN: DesktopEntries.applications.values.length
     function entryOf(cls) { entriesN; return DesktopEntries.heuristicLookup(cls) }
     function keyOf(cls) { const e = entryOf(cls); return e ? e.id : cls.toLowerCase() }
-    function pinnedList() { return Settings.list(Settings.dockPinned) }
+    readonly property var pinnedIds: Settings.list(Settings.dockPinned)
     readonly property var apps: {
-        const out = pinnedList().map(id => ({ id: id, pinned: true, wins: [] }))
+        const byId = new Map(), byClass = new Map()
+        const out = pinnedIds.map(id => {
+            const app = { id: id, pinned: true, wins: [] }
+            if (!byId.has(id)) byId.set(id, app)
+            return app
+        })
         for (const t of wins) {
-            const k = keyOf(t.lastIpcObject.class)
-            let a = out.find(x => x.id === k)
-            if (!a) { if (root.opts.running === false) continue; a = { id: k, pinned: false, wins: [], cls: t.lastIpcObject.class }; out.push(a) }
+            const cls = t.lastIpcObject.class
+            if (!byClass.has(cls)) byClass.set(cls, keyOf(cls))
+            const k = byClass.get(cls)
+            let a = byId.get(k)
+            if (!a) {
+                if (root.opts.running === false) continue
+                a = { id: k, pinned: false, wins: [] }
+                byId.set(k, a)
+                out.push(a)
+            }
             a.wins.push(t)
-            a.cls = t.lastIpcObject.class
+            a.cls = cls
         }
         return out
     }
-    readonly property int pinnedCount: apps.filter(a => a.pinned).length
     function hypr(lua) { Quickshell.execDetached(["hyprctl", "eval", "hl.dispatch(" + lua + ")"]) }
-    function togglePin(id) { const l = pinnedList().slice(), i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id); Settings.dockPinned = l }
+    function togglePin(id) { const l = pinnedIds.slice(), i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id); Settings.dockPinned = l }
     // menu de contexto (cartao "appmenu" do BarPopup)
     function menuFor(a, e, rc) {
         const items = [{ header: e ? e.name : (a.cls ?? a.id) }]
@@ -76,7 +87,7 @@ Item {
         BarState.pop = req
     }
     function movePinned(id, delta) {
-        const l = pinnedList().slice(), i = l.indexOf(id)
+        const l = pinnedIds.slice(), i = l.indexOf(id)
         if (i < 0) return
         const j = Math.max(0, Math.min(l.length - 1, i + delta))
         if (j === i) return
@@ -145,10 +156,10 @@ Item {
                 required property int index
                 readonly property var e: (root.entriesN, DesktopEntries.byId(modelData.id) ?? root.entryOf(modelData.cls ?? modelData.id))
                 readonly property bool focused: modelData.wins.some(t => t.activated)
-                readonly property bool sepBefore: !!root.opts.separator && index === root.pinnedCount && index > 0
+                readonly property bool sepBefore: !!root.opts.separator && index === root.pinnedIds.length && index > 0
                 readonly property real gapBefore: sepBefore ? 12 : 0
                 // centro sem ampliacao (estavel: nao depende do tamanho dos vizinhos ja ampliados)
-                readonly property real nominal: (root.opts.appsButton ? root.isz + 8 + root.gap : 0) + index * (root.isz + 8 + root.gap) + (root.opts.separator && index >= root.pinnedCount && root.pinnedCount > 0 ? 12 : 0) + (root.isz + 8) / 2
+                readonly property real nominal: (root.opts.appsButton ? root.isz + 8 + root.gap : 0) + index * (root.isz + 8 + root.gap) + (root.opts.separator && index >= root.pinnedIds.length && root.pinnedIds.length > 0 ? 12 : 0) + (root.isz + 8) / 2
                 readonly property real s: root.scaleAt(nominal)
                 // a celula nao cresce com a ampliacao (so o icone): o dock mudava de largura, a barra o recentralizava,
                 // o mouse "andava" em relacao a ele e a ampliacao tremia

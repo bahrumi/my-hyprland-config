@@ -87,15 +87,44 @@ FocusScope {
         const o = (mode === "search" ? found : trashM).get(i)
         return { path: o.filePath, name: o.fileName, dir: o.fileIsDir, size: o.fileSize, uri: o.uri ?? "", orig: o.orig ?? "" }
     }
-    function indexOf(p: string): int { for (let i = 0; i < count; i++) if (rowAt(i).path === p) return i; return -1 }
+    function roleAt(i: int, role: string): var {
+        if (mode === "folder") return fm.get(px.mapToSource(px.index(i, 0)).row, role)
+        return (mode === "search" ? found : trashM).get(i)[role]
+    }
+    // Um caminho na pasta usa o indice nativo. Em lote, percorre a vista uma vez na ordem exibida.
+    function visitPaths(paths, visit) {
+        if (!paths.length || !count) return
+        if (mode === "folder" && paths.length === 1) {
+            const p = paths[0], src = fm.indexOf(Places.toUri(p))
+            // No Qt 6.12, indexOf pode achar o mesmo nome em outra pasta. Confira o caminho completo.
+            if (src >= 0 && fm.get(src, "filePath") === p) {
+                const i = px.mapFromSource(fm.index(src, 0)).row
+                if (i >= 0 && i < count) visit(p, i)
+            }
+            return
+        }
+        const wanted = new Set(paths)
+        for (let i = 0; i < count; i++) {
+            const p = roleAt(i, "filePath")
+            if (wanted.delete(p)) { visit(p, i); if (!wanted.size) break }
+        }
+    }
 
     // busca recursiva (ajudante, em lotes); uma nova cancela a anterior
     property int searchId: 0
     Timer { id: searchT; interval: 250; onTriggered: br.runSearch() }
-    onModeChanged: { clearSel(); if (mode === "search") runSearch(); else if (searchId) { Helper.cancelReq(searchId); searchId = 0; searching = false } if (mode === "trash") loadTrash() }
+    onModeChanged: {
+        searchT.stop()
+        clearSel()
+        if (mode === "search") Qt.callLater(br.runSearch)
+        else if (searchId) { Helper.cancelReq(searchId); searchId = 0; searching = false }
+        if (mode === "trash") loadTrash()
+    }
     onFilterChanged: if (mode === "search") searchT.restart()
     onPathChanged: { clearSel(); anchor = -1; if (view) view.currentIndex = -1; loadColors(); loadExecs() }
     function runSearch(): void {
+        if (mode !== "search") return
+        searchT.stop()
         if (searchId) Helper.cancelReq(searchId)
         found.clear()
         searching = true
@@ -158,7 +187,7 @@ FocusScope {
     function selectPaths(ps: var): void {
         const s = {}
         let last = -1
-        for (let i = 0; i < count; i++) { const r = rowAt(i); if (ps.indexOf(r.path) >= 0) { s[r.path] = r; last = i } }
+        visitPaths(ps, (p, i) => { s[p] = rowAt(i); last = i })
         sel = s; selRev++
         if (last >= 0) setCurrent(last)
     }
@@ -171,24 +200,27 @@ FocusScope {
     }
     function setCurrent(i: int): void { if (!view) return; view.currentIndex = i; if (i >= 0) view.positionViewAtIndex(i, grid ? GridView.Contain : ListView.Contain) }
     // tira da selecao o que sumiu (lixeira, mover) e seleciona o item recem-criado
-    Timer {
-        id: pruneT
-        interval: 120
-        onTriggered: {
-            const have = {}
-            for (let i = 0; i < br.count; i++) have[br.rowAt(i).path] = i
-            let changed = false
-            for (const k of Object.keys(br.sel)) if (have[k] === undefined) { delete br.sel[k]; changed = true }
-            if (changed) br.selRev++
-            if (br.pendingSelect !== "" && have[br.pendingSelect] !== undefined) {
-                const i = have[br.pendingSelect]
-                br.pendingSelect = ""
-                br.selectOnly(i); br.anchor = i; br.setCurrent(i)
-                if (br.pendingRename) { br.pendingRename = false; br.renameAt(i) }
-            }
-        }
+    function pruneSelection(): void {
+        const paths = Object.keys(sel)
+        if (pendingSelect !== "") paths.push(pendingSelect)
+        if (!paths.length) return
+
+        const missing = new Set(paths)
+        let pendingIndex = -1
+        visitPaths(paths, (p, i) => {
+            missing.delete(p)
+            if (p === pendingSelect) pendingIndex = i
+        })
+        let changed = false
+        for (const p of missing) if (isSel(p)) { delete sel[p]; changed = true }
+        if (changed) selRev++
+        if (pendingIndex < 0) return
+        pendingSelect = ""
+        selectOnly(pendingIndex); anchor = pendingIndex; setCurrent(pendingIndex)
+        if (pendingRename) { pendingRename = false; renameAt(pendingIndex) }
     }
-    onCountChanged: pruneT.restart()
+    Timer { id: pruneT; interval: 120; onTriggered: br.pruneSelection() }
+    onCountChanged: if (pendingSelect !== "" || selRows.length) pruneT.restart()
     function expect(p: string, ren: bool): void { pendingSelect = p; pendingRename = ren; pruneT.restart() }
 
     // ---------- teclado (as teclas globais ficam em FilesWindow) ----------
@@ -231,7 +263,7 @@ FocusScope {
         if (!ctrl && !(e.modifiers & Qt.AltModifier) && e.text.length === 1 && e.text >= " ") {
             typed += e.text.toLowerCase()
             typedT.restart()
-            for (let i = 0; i < count; i++) if (rowAt(i).name.toLowerCase().startsWith(typed)) { selectOnly(i); anchor = i; setCurrent(i); break }
+            for (let i = 0; i < count; i++) if (roleAt(i, "fileName").toLowerCase().startsWith(typed)) { selectOnly(i); anchor = i; setCurrent(i); break }
             e.accepted = true
         }
     }
@@ -392,7 +424,7 @@ FocusScope {
             soloOnRelease = false
             drag.target = null
             if (m.button === Qt.RightButton) {
-                if (i >= 0 && !br.isSel(br.rowAt(i).path)) br.clickAt(i, 0)
+                if (i >= 0 && !br.isSel(br.roleAt(i, "filePath"))) br.clickAt(i, 0)
                 if (i < 0) br.clearSel()
                 br.menuAt(i >= 0 ? br.selRows : [], m.x, m.y + head.height)
                 return
@@ -402,13 +434,13 @@ FocusScope {
                 return
             }
             if (i >= 0) {
-                const p = br.rowAt(i).path
+                const p = br.roleAt(i, "filePath")
                 if (br.isSel(p) && !(m.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) soloOnRelease = true
                 else br.clickAt(i, m.modifiers)
                 // arrastar para outro app ou para uma pasta (text/uri-list)
                 if (br.isSel(p) && br.mode !== "trash") {
                     dragProxy.Drag.mimeData = { "text/uri-list": br.selRows.map(r => Places.toUri(r.path)).join("\r\n") }
-                    dragProxy.Drag.imageSource = Mime.icon(br.rowAt(i).name, br.rowAt(i).dir, p)
+                    dragProxy.Drag.imageSource = Mime.icon(br.sel[p].name, br.sel[p].dir, p)
                     drag.target = dragProxy
                 }
             } else {
@@ -473,7 +505,10 @@ FocusScope {
     DropArea {
         anchors.fill: loader
         onEntered: d => { if (!d.hasUrls || br.mode !== "folder") d.accepted = false }
-        onPositionChanged: d => { const i = ma.idx(d.x, d.y); br.dropIdx = i >= 0 && br.rowAt(i).dir && !br.isSel(br.rowAt(i).path) ? i : -1 }
+        onPositionChanged: d => {
+            const i = ma.idx(d.x, d.y)
+            br.dropIdx = i >= 0 && br.roleAt(i, "fileIsDir") && !br.isSel(br.roleAt(i, "filePath")) ? i : -1
+        }
         onExited: br.dropIdx = -1
         onDropped: d => {
             const target = br.dropIdx >= 0 ? br.rowAt(br.dropIdx).path : br.path
