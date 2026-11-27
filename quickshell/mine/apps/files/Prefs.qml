@@ -13,7 +13,6 @@ Singleton {
     property alias hidden: ad.hidden      // mostrar ocultos (Ctrl+H)
     property alias zoom: ad.zoom          // indice em sizes
     property alias side: ad.side          // barra lateral visivel
-    property alias props: ad.props        // painel de propriedades aberto
     // modo e ordem lembrados por pasta (Dolphin); pasta nova usa a ultima escolha feita em qualquer pasta
     function forFolder(p: string): var {
         const f = (ad.folders || {})[p]
@@ -46,7 +45,6 @@ Singleton {
             property bool hidden: false
             property int zoom: 1
             property bool side: true
-            property bool props: false
             property var folders: ({})
         }
     }

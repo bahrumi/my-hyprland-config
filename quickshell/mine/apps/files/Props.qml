@@ -1,10 +1,13 @@
 // Painel de propriedades (lado direito do conteudo): o item selecionado, a soma de varios, ou a pasta aberta.
 // Os dados vem do ajudante 120 ms depois que a selecao assenta; o tamanho de pasta (du) e cancelado se a selecao muda.
 import QtQuick
+import QtQuick.Controls as Controls
 import "util.js" as U
 
 Item {
     id: pp
+    property bool inspector: false
+    signal dismissed()
     property var rows: []
     property string folder
     property var colors: ({})
@@ -13,35 +16,48 @@ Item {
     property int duId: 0
     property string snippet: ""
     property string err: ""
-    signal permsChanged()   // FilesWindow: o Browser recarrega os executaveis da pasta (icone)
+    property int infoId: 0
+    property int readId: 0
     function setBits(b: int): void {
-        const p = one ? one.path : ""
-        if (!p || !info) return
-        err = ""
-        Helper.req("chmod", { path: p, mode: b }, r => {
-            if (!pp.one || pp.one.path !== p) return
-            if (r.error) { pp.err = "Não foi possível mudar: " + r.error; return }
-            pp.info = Object.assign({}, pp.info, { bits: r.bits, mode: r.mode, octal: r.octal })
-            pp.permsChanged()
-        })
+        if (one && info && info.mine) { err = ""; Helper.setPermissions(one.path, b) }
+    }
+    Connections {
+        target: Helper
+        function onPermissionsResult(path, result) {
+            if (!pp.one || pp.one.path !== path || !pp.info) return
+            if (result.error) { pp.err = "Não foi possível mudar as permissões. " + result.error; return }
+            pp.info = Object.assign({}, pp.info, { bits: result.bits, mode: result.mode, octal: result.octal })
+        }
     }
     property bool snippetRich: false
     readonly property var one: rows.length === 1 ? rows[0] : (rows.length === 0 && folder !== "trash:" ? { path: folder, name: Places.title(folder), dir: true } : null)
-    onRowsChanged: refresh.restart()
-    onFolderChanged: refresh.restart()
-    onVisibleChanged: if (visible) refresh.restart()
+    function cancelReads(): void {
+        for (const id of [infoId, readId, duId]) if (id) Helper.cancelReq(id)
+        infoId = 0; readId = 0; duId = 0
+    }
+    function schedule(): void {
+        cancelReads()
+        info = null; du = null; snippet = ""; err = ""
+        if (visible) refresh.restart()
+        else refresh.stop()
+    }
+    onRowsChanged: schedule()
+    onFolderChanged: schedule()
+    Component.onDestruction: cancelReads()
     Timer { id: refresh; interval: 120; onTriggered: pp.load() }
     function load(): void {
-        if (!visible) return
-        if (duId) { Helper.cancelReq(duId); duId = 0 }
-        info = null; du = null; snippet = ""; err = ""
         const paths = rows.length ? rows.map(r => r.path) : (folder === "trash:" ? [] : [folder])
         if (!paths.length) return
-        if (one) { const p = one.path; Helper.req("info", { path: p }, r => { if (pp.one && pp.one.path === p) pp.info = r.error ? null : r }) }
+        if (one) { const p = one.path; infoId = Helper.req("info", { path: p }, r => {
+            pp.infoId = 0
+            if (r.error) pp.err = "Não foi possível ler as propriedades. " + r.error
+            else pp.info = r
+        }) }
         if (one && !one.dir && Art.textual(one.name, one.path)) {
             const sp = one.path
-            Helper.req("read", { path: sp, max: 2500, ext: Mime.suffix(one.name), hl: Art.hl }, r => {
-                if (!pp.one || pp.one.path !== sp || r.error || r.binary) return
+            readId = Helper.req("read", { path: sp, max: 2500, ext: Mime.suffix(one.name), hl: Art.hl }, r => {
+                pp.readId = 0
+                if (r.error || r.binary) return
                 const lines = (r.html || r.text || "").split("\n").slice(0, 16).join("\n")
                 pp.snippetRich = !!r.html
                 pp.snippet = r.html && !lines.endsWith("</pre>") ? lines + "</pre>" : lines
@@ -52,21 +68,39 @@ Item {
     readonly property string thumbSrc: one && !one.dir && Mime.thumbable(one.name) ? (Helper.thumbRev, Helper.thumb(one.path, 256, info ? info.mtime * 1000 : 0) ?? "") : ""
     onInfoChanged: if (info && one && !one.dir && Mime.thumbable(one.name)) Helper.want(one.path, 256, info.mtime * 1000)
 
-    Frost { anchors.fill: parent; radius: 14; sheen: 0.7 }
+    Frost { anchors.fill: parent; visible: pp.inspector; radius: 14; sheen: 0.7 }
+    Item {
+        id: heading
+        anchors { top: parent.top; left: parent.left; right: parent.right }
+        height: 42
+        Txt {
+            anchors { left: parent.left; leftMargin: 18; verticalCenter: parent.verticalCenter }
+            text: pp.inspector ? "Inspetor" : "Propriedades"
+            font.pixelSize: 15; font.weight: Font.DemiBold
+        }
+        IconBtn {
+            visible: pp.inspector
+            anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+            width: 30; height: 30; icon: "close"; tip: "Fechar inspetor"
+            onClicked: pp.dismissed()
+        }
+    }
     Flickable {
-        anchors { fill: parent; leftMargin: 1 }
+        anchors { top: heading.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; leftMargin: 1 }
+        Controls.ScrollBar.vertical: Controls.ScrollBar {}
         contentHeight: col.height + 30
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         Column {
             id: col
-            x: 18; y: 18
+            x: 18; y: 8
             width: parent.width - 36
             spacing: 14
             // previa: miniatura na largura do painel, trecho do texto com realce, ou o icone
             Item {
                 width: parent.width
-                height: big.visible ? Math.min(200, Math.max(90, width * big.implicitHeight / Math.max(1, big.implicitWidth))) : snip.visible ? 190 : 116
+                visible: !!pp.one
+                height: big.visible ? Math.min(200, Math.max(90, width * big.implicitHeight / Math.max(1, big.implicitWidth))) : snip.visible ? Math.max(48, Math.min(190, snippetText.implicitHeight + 20)) : 116
                 Image {
                     id: big
                     anchors.fill: parent
@@ -84,6 +118,7 @@ Item {
                     color: Theme.track
                     clip: true
                     Text {
+                        id: snippetText
                         x: 12; y: 10
                         width: parent.width - 24
                         text: pp.snippet
@@ -119,6 +154,7 @@ Item {
                 text: pp.one && pp.one.dir ? "Pasta" : k === "exec" || k === "script" ? Mime.label(pp.one.name, false, pp.one.path) : pp.info ? pp.info.desc : (pp.one ? Mime.label(pp.one.name, pp.one.dir, pp.one.path) : "")
                 color: Theme.muted; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
             }
+            Txt { width: parent.width; visible: pp.err !== ""; text: pp.err; color: Theme.danger; wrapMode: Text.Wrap }
             Rectangle { width: parent.width; height: 1; color: Theme.line }
             Kv { k: "Tamanho"; v: pp.du ? U.size(pp.du.bytes) : (pp.one && !pp.one.dir && pp.info ? U.size(pp.info.size) : (pp.duId ? "calculando…" : "")) }
             Kv { k: "Conteúdo"; v: pp.du && (pp.du.files + pp.du.dirs) > 0 ? (pp.du.files + (pp.du.files === 1 ? " arquivo" : " arquivos") + (pp.du.dirs ? ", " + pp.du.dirs + (pp.du.dirs === 1 ? " pasta" : " pastas") : "")) : "" }
@@ -167,7 +203,6 @@ Item {
                     text: pp.info ? pp.info.mode + "  ·  " + pp.info.octal + (pp.info.mine ? "" : "  ·  só o dono pode mudar") : ""
                     color: Theme.muted; font.family: Theme.mono; font.pixelSize: 11; wrapMode: Text.Wrap
                 }
-                Txt { width: parent.width; visible: pp.err !== ""; text: pp.err; color: Theme.danger; font.pixelSize: 11; wrapMode: Text.Wrap }
                 // atalho do caso comum: chmod +x / -x (so onde ja pode ler)
                 Btn {
                     visible: !!pp.info && pp.info.mine && !!pp.one && !pp.one.dir

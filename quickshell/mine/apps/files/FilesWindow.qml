@@ -26,7 +26,7 @@ FloatingWindow {
     FadeLayer { target: win.contentItem }
 
     // partes para as sondas de teste (shell.qml, IPC filesdev)
-    readonly property var parts: ({ br: br, menu: menu, preview: preview, search: search, nameField: nameField, chooser: chooser, renamer: renamer, ask: ask, conflict: conflict, huePick: huePick, props: props })
+    readonly property var parts: ({ br: br, menu: menu, preview: preview, search: search, nameField: nameField, chooser: chooser, renamer: renamer, ask: ask, conflict: conflict, huePick: huePick, props: inspector.item })
 
     // ---------- modo e ordem (por janela; lembrados por pasta em Prefs) ----------
     property string viewMode: "grid"
@@ -143,6 +143,17 @@ FloatingWindow {
         })
     }
 
+    property bool inspectorOpen: false
+    Component { id: propertiesWindow; PropertiesWindow {} }
+    function showProperties(rows: var): void {
+        if (!rows.length && (!path || inTrash)) return
+        const targets = rows.length ? rows.slice() : [{ path: path, name: Places.title(path), dir: true }]
+        const dialog = propertiesWindow.createObject(win.contentItem, {
+            transientParent: win.contentItem.Window.window, targets: targets, colors: br.colors
+        })
+        if (dialog) dialog.show()
+    }
+
     function itemMenu(rows: var, x: real, y: real): void {
         const one = rows.length === 1 ? rows[0] : null
         const p = br.mapToItem(win.contentItem, x, y)
@@ -153,7 +164,7 @@ FloatingWindow {
                 { text: "Pré-visualizar", icon: "eye", keys: "Espaço", act: () => preview.show(rows[0]) },
                 { sep: true },
                 { text: "Excluir para sempre…", icon: "trash", danger: true, keys: "Del", act: () => askDelete(rows) },
-                { text: "Propriedades", icon: "info", keys: "Alt+Enter", act: () => Prefs.props = true }
+                { text: "Propriedades", icon: "info", keys: "Alt+Enter", act: () => showProperties(rows) }
             ], p.x, p.y)
             return
         }
@@ -166,7 +177,7 @@ FloatingWindow {
             { text: "Recortar", icon: "cut", keys: "Ctrl+X", act: () => Helper.setClip(rows.map(r => r.path), true) },
             { text: "Copiar", icon: "copy", keys: "Ctrl+C", act: () => Helper.setClip(rows.map(r => r.path), false) },
             { text: "Colar dentro", icon: "paste", visible: !!one && one.dir, act: () => Helper.paste(one.path) },
-            { text: "Renomear…", icon: "pencil", keys: "F2", visible: !!one, act: () => renameAt(br.indexOf(one.path)) },
+            { text: "Renomear…", icon: "pencil", keys: "F2", visible: !!one, act: () => br.visitPaths([one.path], (path, i) => renameAt(i)) },
             { text: "Copiar caminho", icon: "link", act: copyPaths },
             { sep: true, visible: br.mode === "folder" && rows.some(r => r.dir) },
             { swatches: true, visible: br.mode === "folder" && rows.some(r => r.dir), current: colorOf(rows),
@@ -178,7 +189,7 @@ FloatingWindow {
             { text: "Pré-visualizar", icon: "eye", keys: "Espaço", visible: !!one, act: () => preview.show(one) },
             { sep: true },
             { text: "Mover para a lixeira", icon: "trash", keys: "Del", danger: true, act: trashSel },
-            { text: "Propriedades", icon: "info", keys: "Alt+Enter", act: () => Prefs.props = true }
+            { text: "Propriedades", icon: "info", keys: "Alt+Enter", act: () => showProperties(rows) }
         ], p.x, p.y)
     }
     function bgMenu(x: real, y: real): void {
@@ -196,18 +207,29 @@ FloatingWindow {
             { sep: true },
             { text: Places.isFav(path) ? "Remover dos favoritos" : "Adicionar aos favoritos", icon: "star", act: () => Places.isFav(path) ? Places.removeFav(path) : Places.addFav(path) },
             { text: "Abrir terminal aqui", icon: "console", keys: "F4", act: () => openTerminal(path) },
-            { text: "Propriedades da pasta", icon: "info", act: () => { br.clearSel(); Prefs.props = true } }
+            { text: "Propriedades da pasta", icon: "info", act: () => showProperties([]) }
         ], x, y)
     }
     function mainMenu(): void {
         const p = moreBtn.mapToItem(win.contentItem, moreBtn.width - 252, moreBtn.height + 6)
-        const sortBy = (k, t) => ({ text: t, on: sortKey === k, act: () => setSort(k) })
-        const viewAs = (v, t, keys) => ({ text: t, on: viewMode === v, keys: keys, act: () => setView(v) })
-        const iconsAs = (v, t) => ({ text: t, on: Art.style === v, act: () => Helper.setIconStyle(v) })
         menu.show([
             { text: "Nova pasta", icon: "folderPlus", keys: "Ctrl+Shift+N", enabled: br.mode === "folder", act: () => newFolder(false) },
             { text: "Nova janela", icon: "openNew", keys: "Ctrl+N", act: () => spawn(path) },
             { text: "Abrir terminal aqui", icon: "console", keys: "F4", enabled: !inTrash, act: () => openTerminal(path) },
+            { sep: true },
+            { text: "Exibir", icon: "eye", keys: "›", act: () => viewMenu(p.x, p.y) },
+            { sep: true },
+            { text: "Desfazer", icon: "undo", keys: "Ctrl+Z", enabled: Helper.undoLabel !== "", act: Helper.undo },
+            { text: "Esvaziar a lixeira…", icon: "trash", danger: true, visible: inTrash, act: emptyTrash }
+        ], p.x, p.y)
+    }
+    function viewMenu(x: real, y: real): void {
+        const sortBy = (k, t) => ({ text: t, on: sortKey === k, act: () => setSort(k) })
+        const viewAs = (v, t, keys) => ({ text: t, on: viewMode === v, keys: keys, act: () => setView(v) })
+        const iconsAs = (v, t) => ({ text: t, on: Art.style === v, act: () => Helper.setIconStyle(v) })
+        menu.show([
+            { text: "Voltar ao menu", icon: "back", act: mainMenu },
+            { text: "Inspetor", on: inspectorOpen, act: () => inspectorOpen = !inspectorOpen },
             { sep: true },
             sortBy("name", "Ordenar por nome"), sortBy("time", "Ordenar por data"), sortBy("size", "Ordenar por tamanho"), sortBy("type", "Ordenar por tipo"),
             { text: "Ordem inversa", on: rev, act: () => setRev(!rev) },
@@ -217,12 +239,8 @@ FloatingWindow {
             iconsAs("layers", "Ícones em camadas"), iconsAs("flat", "Ícones planos"), iconsAs("line", "Ícones em contorno"), iconsAs("system", "Ícones do sistema"),
             { sep: true },
             { text: "Mostrar ocultos", on: Prefs.hidden, keys: "Ctrl+H", act: () => Prefs.hidden = !Prefs.hidden },
-            { text: "Painel de propriedades", on: Prefs.props, keys: "Alt+Enter", act: () => Prefs.props = !Prefs.props },
-            { text: "Barra lateral", on: Prefs.side, keys: "F9", act: () => Prefs.side = !Prefs.side },
-            { sep: true },
-            { text: "Desfazer", icon: "undo", keys: "Ctrl+Z", enabled: Helper.undoLabel !== "", act: Helper.undo },
-            { text: "Esvaziar a lixeira…", icon: "trash", danger: true, visible: inTrash, act: emptyTrash }
-        ], p.x, p.y)
+            { text: "Barra lateral", on: Prefs.side, keys: "F9", act: () => Prefs.side = !Prefs.side }
+        ], x, y)
     }
     function sideMenu(e: var, x: real, y: real): void {
         const p = side.mapToItem(win.contentItem, x, y)
@@ -262,7 +280,7 @@ FloatingWindow {
     Key { sequence: "Ctrl+0"; onActivated: Prefs.zoom = 1 }
     Key { sequence: "F5"; onActivated: br.refresh() }
     Key { sequence: "Ctrl+R"; onActivated: br.refresh() }
-    Key { sequence: "Alt+Return"; onActivated: Prefs.props = !Prefs.props }
+    Key { sequences: ["Alt+Return", "Alt+Enter"]; onActivated: win.showProperties(win.sel) }
     Key { sequence: "F9"; onActivated: Prefs.side = !Prefs.side }
     Key { sequence: "Ctrl+Z"; enabled: br.activeFocus; onActivated: Helper.undo() }
     Key { sequence: "Ctrl+C"; enabled: br.activeFocus && !win.inTrash; onActivated: if (win.sel.length) Helper.setClip(win.sel.map(r => r.path), false) }
@@ -422,7 +440,7 @@ FloatingWindow {
         }
         Browser {
             id: br
-            anchors { top: banner.bottom; left: parent.left; right: props.left; rightMargin: props.visible ? 4 : 0; bottom: status.top }
+            anchors { top: banner.bottom; left: parent.left; right: inspector.left; rightMargin: inspector.active ? 4 : 0; bottom: status.top }
             path: win.path
             viewMode: win.viewMode
             sortKey: win.sortKey
@@ -435,15 +453,16 @@ FloatingWindow {
             onPreview: if (win.sel.length) preview.show(win.sel[win.sel.length - 1])
             function refresh(): void { const p = path; path = ""; path = Qt.binding(() => win.path) }
         }
-        Props {
-            id: props
-            visible: Prefs.props
-            anchors { top: banner.bottom; right: parent.right; bottom: status.top; margins: 10 }
-            width: visible ? Math.min(300, parent.width * 0.34) : 0
-            rows: win.sel
-            folder: win.path
-            onPermsChanged: br.loadExecs()
-            colors: br.colors
+        Loader {
+            id: inspector
+            active: win.inspectorOpen
+            anchors { top: banner.bottom; right: parent.right; bottom: status.top; margins: active ? 10 : 0 }
+            width: active ? Math.min(300, parent.width * 0.34) : 0
+            sourceComponent: Props {
+                inspector: true
+                rows: win.sel; folder: win.path; colors: br.colors
+                onDismissed: win.inspectorOpen = false
+            }
         }
         Item {
             id: status
@@ -452,12 +471,11 @@ FloatingWindow {
             height: 30
             Rectangle { width: parent.width; height: 1; color: Theme.line }
             Txt {
-                x: 14; anchors.verticalCenter: parent.verticalCenter
-                font.pixelSize: 12; color: Theme.muted
-                text: win.sel.length ? (win.sel.length + (win.sel.length === 1 ? " selecionado" : " selecionados") + (br.selBytes > 0 ? " · " + U.size(br.selBytes) : ""))
-                    : (br.count + (br.count === 1 ? " item" : " itens"))
+                anchors { left: parent.left; leftMargin: 14; right: freeSpace.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                font.pixelSize: 12; color: Theme.muted; elide: Text.ElideRight
+                text: br.selectionSummary
             }
-            Txt { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } font.pixelSize: 12; color: Theme.muted; text: win.free }
+            Txt { id: freeSpace; anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } font.pixelSize: 12; color: Theme.muted; text: win.free }
         }
 
         // aviso com desfazer (um novo substitui o anterior; Nautilus)

@@ -40,7 +40,19 @@ FocusScope {
     signal preview
 
     readonly property var selRows: { selRev; return Object.keys(sel).map(k => sel[k]) }
-    readonly property real selBytes: { let b = 0; for (const r of selRows) if (!r.dir && r.size > 0) b += r.size; return b }
+    readonly property string selectionSummary: {
+        const n = selRows.length
+        if (!n) return Helper.plural(count, "item", "itens")
+        let dirs = 0, bytes = 0, known = true
+        for (const r of selRows) {
+            if (r.dir) dirs++
+            else if (r.size >= 0) bytes += r.size
+            else known = false
+        }
+        if (dirs === n) return Helper.plural(n, "pasta selecionada", "pastas selecionadas")
+        if (dirs) return Helper.plural(n, "item selecionado", "itens selecionados")
+        return Helper.plural(n, "arquivo selecionado", "arquivos selecionados") + (known ? " · " + U.size(bytes) : "")
+    }
 
     // ---------- modelos ----------
     FolderListModel {
@@ -169,7 +181,6 @@ FocusScope {
     function observeExecs(): void {
         if (execIndex && execIndex.views[0] === br && fm.status === FolderListModel.Ready) execIndex.restart()
     }
-    function loadExecs(): void { if (execIndex) execIndex.restart() }
     Connections {
         target: fm
         function onCountChanged() { br.observeExecs() }
@@ -178,16 +189,19 @@ FocusScope {
 
     // ---------- selecao ----------
     function isSel(p: string): bool { return sel[p] !== undefined }
-    function clearSel(): void { sel = ({}); selRev++ }
-    function selectOnly(i: int): void { const r = rowAt(i); const s = {}; if (r) s[r.path] = r; sel = s; selRev++ }
-    function toggle(i: int): void { const r = rowAt(i); if (!r) return; if (sel[r.path]) delete sel[r.path]; else sel[r.path] = r; selRev++ }
+    function cancelExpectation(): void { pendingSelect = ""; pendingRename = false }
+    function clearSel(): void { cancelExpectation(); sel = ({}); selRev++ }
+    function selectOnly(i: int): void { cancelExpectation(); const r = rowAt(i); const s = {}; if (r) s[r.path] = r; sel = s; selRev++ }
+    function toggle(i: int): void { cancelExpectation(); const r = rowAt(i); if (!r) return; if (sel[r.path]) delete sel[r.path]; else sel[r.path] = r; selRev++ }
     function range(a: int, b: int, add: bool): void {
+        cancelExpectation()
         const s = add ? Object.assign({}, sel) : {}
         for (let i = Math.min(a, b); i <= Math.max(a, b); i++) { const r = rowAt(i); if (r) s[r.path] = r }
         sel = s; selRev++
     }
     function selectAll(): void { range(0, count - 1, false) }
     function selectPaths(ps: var): void {
+        cancelExpectation()
         const s = {}
         let last = -1
         visitPaths(ps, (p, i) => { s[p] = rowAt(i); last = i })
@@ -218,9 +232,9 @@ FocusScope {
         for (const p of missing) if (isSel(p)) { delete sel[p]; changed = true }
         if (changed) selRev++
         if (pendingIndex < 0) return
-        pendingSelect = ""
+        const rename = pendingRename
         selectOnly(pendingIndex); anchor = pendingIndex; setCurrent(pendingIndex)
-        if (pendingRename) { pendingRename = false; renameAt(pendingIndex) }
+        if (rename) renameAt(pendingIndex)
     }
     Timer { id: pruneT; interval: 120; onTriggered: br.pruneSelection() }
     onCountChanged: if (pendingSelect !== "" || selRows.length) pruneT.restart()

@@ -44,6 +44,12 @@ Singleton {
     function suffix(name: string): string { const i = name.lastIndexOf("."); return i > 0 ? name.substring(i + 1).toLowerCase() : "" }
     // Um indice por pasta aberta, compartilhado entre janelas. A ultima vista libera o mapa e a consulta.
     property var execFolders: ({})
+    Connections {
+        target: Helper
+        function onPermissionsResult(path, result) {
+            if (!result.error) root.execFolders[Helper.parent(path)]?.restart()
+        }
+    }
     property Component execComponent: Component {
         Timer {
             id: scan

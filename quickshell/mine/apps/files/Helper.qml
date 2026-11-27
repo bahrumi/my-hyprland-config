@@ -20,6 +20,10 @@ Singleton {
     signal conflict(var c)
     signal found(int id, var items, bool done)
     signal note(string text, bool undoable, bool bad)
+    signal permissionsResult(string path, var result)
+    function setPermissions(path: string, bits: int): void {
+        req("chmod", { path: path, mode: bits }, r => root.permissionsResult(path, r))
+    }
     signal resolved(int job)
 
     ListModel { id: jobsM }

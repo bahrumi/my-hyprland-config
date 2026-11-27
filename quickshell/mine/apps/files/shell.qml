@@ -44,8 +44,8 @@ ShellRoot {
         function sel(names: string): void { const ns = decodeURIComponent(names).split("|"); const b = root.w().parts.br; b.selectPaths(ns.map(n => n.startsWith("/") ? n : root.w().path + "/" + n)) }
         function view(v: string): void { root.w().setView(v) }
         function zoom(z: int): void { Prefs.zoom = z }
-        function props(on: bool): void { Prefs.props = on }
-        function perms(bits: int): void { root.w().parts.props.setBits(bits) }   // muda as permissoes do item selecionado
+        function props(on: bool): void { root.w().inspectorOpen = on }
+        function perms(bits: int): void { root.w().parts.props?.setBits(bits) }   // muda as permissoes do item selecionado
         function menu(): void { const b = root.w().parts.br; root.w().itemMenu(b.selRows, 300, 120) }
         function bgmenu(): void { root.w().bgMenu(500, 300) }
         function mainmenu(): void { root.w().mainMenu() }
