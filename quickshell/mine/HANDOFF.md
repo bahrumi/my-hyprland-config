@@ -2,7 +2,9 @@
 
 Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao terminar, escreva uma entrada no topo do registro (modelo no fim do arquivo). O protocolo completo está em `AGENTS.md`.
 
-## Estado atual (2026-11-23)
+## Estado atual (2026-11-27)
+
+A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos compartilha a leitura de permissões por pasta entre janelas, a grade reutiliza a geometria durante o arrasto e o dock resolve cada classe uma vez. Os ensaios e a passagem estão na primeira entrada do registro. As seções de design a seguir descrevem o trabalho das rodadas anteriores.
 
 ### Moldura
 - **Desenho:** é feita na GPU com SDF: `FrameSdf.qml` e `shaders/frame.frag`. A tela menos o buraco é unida às barras, painéis e avisos por uma mistura cúbica suave (curvatura contínua). O desenho antigo em Shape ainda existe como reserva (`Settings.frameSdf`, ou mais de 8 blocos).
@@ -94,6 +96,15 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 ---
 
 ## Registro (mais recente primeiro)
+
+### 2026-11-27, Codex — seleção de arquivos, encaixe de widgets e dock · `95a7c71` e `644b7fb`
+
+- **Arquivos.** Eliminada a varredura quando muda a contagem com a seleção vazia. A seleção de um caminho usa o índice do modelo e confirma o caminho completo, inclusive quando há um homônimo em outra pasta. No lote de 64 caminhos, os metadados completos só são lidos para os presentes. Limpar a pesquisa com uma busca pendente deixou de disparar uma busca recursiva vazia.
+- **Múltiplas janelas.** Corrigido o sumiço do tipo de executável ao abrir outra pasta. Três janelas em duas pastas faziam seis varreduras e agora fazem duas. Testados dois arquivos homônimos, mudança de permissão, renomeação sem mudança da contagem, liberação e transferência da observação entre janelas. A seleção de 64 itens foi repetida na versão final em 5,25 ms.
+- **Desktop e dock.** A grade reutiliza os retângulos ocupados entre movimentos e descarta candidatos mais distantes antes do teste de colisão. Os 1.200 destinos conferiram. O dock agrupa por ID e resolve cada classe uma vez por reconstrução. Removidos dois bindings de wallpaper que ficaram sem leitores após a mudança do fundo fosco.
+- **Medições.** Pasta com 2.501 arquivos, seleção de um item em 6,25 → 0,125 ms e de 64 itens em 8,125 → 5 ms. Grade com 18 widgets, 240 destinos em 90,97 → 16,95 ms. O p95 de abrir e fechar o seletor ficou em 17 ms antes e depois. O teste completo da sessão passou em 30 s, incluindo Arquivos, e os 265 QML compilaram.
+- **Próximo agente.** Registre operação, entradas, revisão, mediana e limites de cada estudo assim que o validar. O comparativo desta rodada cobre trabalho de QML. Uma troca real de wallpaper e o tempo de GPU exigem medição própria. O estudo anterior de 24/11 continua no guia. [Método, casos de regressão e amostras](DESEMPENHO.md)
+
 
 ### 2026-11-23, Claude Code (Opus) — fusão de tema espera a moldura parar; causa real dos ícones borrados
 - **Bug do usuário:** ao trocar de wallpaper, o seletor encolhendo virava um esmaecer no meio. A foto congelava o painel em movimento. Agora `ThemeFade` adia enquanto houver `Glide` de painel ou o vidro elástico andando (`frameMoving`, ligado ao `frameSdf.moving` no shell.qml) e corta a fusão (`finish`) se algo começar a se mexer. Testado com o seletor: troca com o seletor parado funde normal, fechar o seletor no meio da fusão corta na hora e ele encolhe limpo. Wallpaper do usuário devolvido (57o9j5).
