@@ -2,7 +2,9 @@
 
 Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao terminar, escreva uma entrada no topo do registro (modelo no fim do arquivo). O protocolo completo está em `AGENTS.md`.
 
-## Estado atual (2026-11-27)
+## Estado atual (2026-11-28)
+
+O seletor mantém a foto visível enquanto carrega a miniatura do mesmo wallpaper. O alternador de janelas permite que os aplicativos também recebam a soltura do Alt esquerdo. Falta confirmar o gesto dentro do Genshin Impact.
 
 A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos compartilha a leitura de permissões por pasta entre janelas, a grade reutiliza a geometria durante o arrasto e o dock resolve cada classe uma vez. No Arquivos, as propriedades abrem em janela própria e Exibir → Inspetor acompanha a seleção. Os ensaios e as passagens estão no registro. As seções de design a seguir descrevem o trabalho das rodadas anteriores.
 
@@ -49,7 +51,7 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 ### Alternador de janelas
 - Alt+Tab visual em `Switcher.qml`.
 - Atalhos em `~/.config/hypr/quickshell.lua`: `switch_next`, `switch_prev` e `switch_go` (soltar Alt). Em `quickshell-keys.lua` eles substituem o Alt+Tab antigo.
-- O usuário ainda não confirmou que funciona com teclas reais.
+- A sessão confirmou os atalhos registrados. Falta validar com as teclas físicas, inclusive o Alt esquerdo dentro do Genshin.
 
 ### Arquivos (gerenciador de arquivos próprio)
 - **Onde:** `apps/files/`, processo próprio (`qs -p apps/files/shell.qml`, `//@ pragma AppId mine-files`). Abra com `apps/files/arquivos [pasta|arquivo]` ou pelo `mine-files.desktop` (instalado em `~/.local/share/applications`). Com o app aberto, `arquivos` só pede uma janela nova pelo IPC; o processo sai quando a última janela fecha.
@@ -79,7 +81,7 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 - [ ] **Boas-vindas:** uma tela no primeiro uso (DankMaterialShell e Noctalia têm).
 - [ ] **Combinações que quebram:** testar as de barras e moldura (por exemplo barra solta + sem fundo + dividida em abas) e travar as quebradas.
-- [ ] **Alt+Tab:** o usuário precisa testar com teclas reais.
+- [ ] **Alt+Tab e Genshin:** conferir a troca de janela e a liberação do cursor ao segurar Alt esquerdo dentro do jogo.
 - [ ] **Elástico:** o usuário compara com o Caelestia. Ajustar se ainda não estiver bom.
 - [ ] **Launcher acoplado para dentro da moldura:** o modo solto precisa continuar como janela própria, por causa da animação do Hyprland, que é preferência do usuário.
 - [ ] **Barras para dentro da moldura?** Elas também ficam um quadro fora de compasso quando empurradas por um painel. Mas na moldura (tela cheia), o relógio e o visualizador forçariam redesenhar a tela inteira e o desfoque. Medir antes.
@@ -96,6 +98,13 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 ---
 
 ## Registro (mais recente primeiro)
+
+### 2026-11-28, Codex — miniaturas do seletor e Alt esquerdo · `0faf235` e `8f7c256`
+
+- Quando o cache ficava pronto, o carrossel e a grade ocultavam a imagem já visível enquanto o Qt carregava a nova URL. Ambos usam agora a textura retida pelo Qt enquanto o caminho identifica o mesmo wallpaper. Uma identidade diferente ou erro volta ao estado vazio. Os demais usos de RoundImage só retêm a textura quando recebem uma identidade. [Qt Quick Image](https://doc.qt.io/qt-6/qml-qtquick-image.html#retainWhileLoading-prop)
+- A sonda atrasou a miniatura em 250 ms e amostrou os pixels renderizados em Wayland. Cada modo passou de 14 amostras vazias em 22 para zero. A troca para outro wallpaper e a leitura com erro também passaram. Seis consultas idênticas ao FolderListModel deixaram de publicar 12 mudanças redundantes. Ordenação manual, renomeação, inclusão e remoção continuaram atualizando a lista.
+- O atalho global do alternador consumia a soltura do Alt esquerdo mesmo estando fechado. Somente as duas variantes de soltar Alt receberam `non_consuming`. A sessão recarregou sem erros e `hyprctl -j binds` confirmou as duas variantes e os atalhos Alt+Tab em ambos os sentidos. Backup em `~/.config/hypr/quickshell.lua.bak-20261128-alt`. O Genshin estava fechado. A confirmação de que segurar e soltar Alt libera e recolhe o cursor durante o jogo depende de um teste com a tecla física.
+- Os quatro QML compilaram. O smoke do shell ativo terminou com “tudo certo” em 32 s. O caminho do wallpaper conferiu antes e depois. Os dois avisos observados no log de inicialização mencionam BlueZ e a observação do arquivo de cores do Qt. As sondas e o roteiro estão em `~/.cache/quickshell-mine/parity/ensaios/2026-11-28/`.
 
 ### 2026-11-27, Codex — janela de propriedades e inspetor opcional do Arquivos · `6ef151f`
 
