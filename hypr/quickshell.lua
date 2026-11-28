@@ -48,7 +48,7 @@ local keys = {
     -- janelas: alternador visual (Alt+Tab segurado mostra as janelas; soltar o Alt vai ate a escolhida)
     { id = "switch_next", key = "ALT + TAB",          cmd = "qs -c mine ipc call switcher next",          desc = "Alternar janelas (segure Alt; Tab avança)", grp = "Janelas" },
     { id = "switch_prev", key = "SHIFT + ALT + TAB",  cmd = "qs -c mine ipc call switcher prev",          desc = "Alternar janelas para trás", grp = "Janelas" },
-    { id = "switch_go",   key = { "ALT + ALT_L", "SHIFT + ALT + ALT_L" }, cmd = "qs -c mine ipc call switcher commit", desc = "Soltar Alt: ir até a janela escolhida", grp = "Janelas", release = true },
+    { id = "switch_go",   key = { "ALT + ALT_L", "SHIFT + ALT + ALT_L" }, cmd = "qs -c mine ipc call switcher commit", desc = "Soltar Alt: ir até a janela escolhida", grp = "Janelas", release = true, non_consuming = true },
     -- barras
     { id = "bar_down",   key = "SUPER_L",             cmd = "qs -c mine ipc call bar superdown",          desc = "Segurar Super: mostra barras escondidas e números dos workspaces", grp = "Barras" },
     { id = "bar_up",     key = "SUPER + SUPER_L",     cmd = "qs -c mine ipc call bar superup",            desc = "Soltar Super: esconde de novo", grp = "Barras", release = true },
@@ -91,6 +91,7 @@ for _, b in ipairs(keys) do
         local opts = { description = "[mine] " .. b.desc }
         if b.locked then opts.locked = true end
         if b.release then opts.release = true end
+        if b.non_consuming then opts.non_consuming = true end
         for _, combo in ipairs(list(k)) do
             -- "replace": remove o atalho que ja existia nessa combinacao (hl.unbind, API do Hyprland 0.56); vale tambem para a combinacao
             -- escolhida em `override` (o editor das configuracoes usa isso quando voce troca por uma combinacao ja usada)
