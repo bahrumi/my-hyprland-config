@@ -166,13 +166,15 @@ Singleton {
         set(files[i].path)
     }
 
+    // O FolderListModel pode avisar a contagem e depois Ready para a mesma pasta.
+    // Reatribuir um array igual recria os cards do seletor e perde o foco durante a leitura.
+    function samePaths(a, b) { return a.length === b.length && a.every((item, i) => item.path === b[i].path) }
     function refresh(): void {
         const out = [], d = []
         for (let i = 0; i < model.count; i++) {
             if (model.get(i, "fileIsDir")) d.push({ path: model.get(i, "filePath"), name: model.get(i, "fileName"), dir: true })
             else out.push({ path: model.get(i, "filePath"), name: model.get(i, "fileBaseName") })
         }
-        dirs = d
         if (Settings.wpSort === "manual") {
             const rank = new Map()
             for (const name of Settings.list(Settings.wpOrder)) {
@@ -181,7 +183,8 @@ Singleton {
             const order = f => rank.get(f.path.split("/").pop()) ?? rank.size
             out.sort((a, b) => order(a) - order(b))
         }
-        files = out
+        if (!samePaths(dirs, d)) dirs = d
+        if (!samePaths(files, out)) files = out
     }
     Connections { target: Settings; function onWpSortChanged() { root.refresh() } function onWpOrderChanged() { if (Settings.wpSort === "manual") root.refresh() } }
     // move o arquivo d posicoes na lista (so com ordem manual); grava a lista inteira da pasta vista

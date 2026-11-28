@@ -414,8 +414,9 @@ Scope {
                             ]
                             scale: Math.max(cm.containsMouse ? 0.99 : 0.975, 0.975 + 0.025 * card.emphasis)
 
-                            Image {
+                            KeyedImage {
                                 id: thumb
+                                contentKey: card.isDir ? "" : (card.isWh ? card.modelData.thumb : card.modelData.path)
                                 anchors.fill: parent
                                 source: card.isDir ? "" : (card.isWh ? card.modelData.thumb : Wallpaper.thumbUrl(card.modelData.path))
                                 sourceSize: Qt.size(480, 270)
@@ -430,13 +431,13 @@ Scope {
                                 UiIcon { anchors.centerIn: parent; anchors.verticalCenterOffset: -8; name: "folder"; size: 48; color: Theme.accent }
                             }
                             Rectangle {   // imagem vazia ou com erro: tile neutro do mesmo tamanho
-                                visible: !card.isDir && thumb.status !== Image.Ready
+                                visible: !card.isDir && !thumb.hasPixels
                                 anchors.fill: parent; radius: Settings.wpCardRadius; color: Theme.track
                                 UiIcon { anchors.centerIn: parent; name: "image"; size: 40; color: Theme.muted }
                             }
                             MultiEffect {
                                 anchors.fill: parent
-                                visible: !card.isDir && thumb.status === Image.Ready
+                                visible: !card.isDir && thumb.hasPixels
                                 source: thumb
                                 maskEnabled: true
                                 maskSource: carouselMask
@@ -535,6 +536,7 @@ Scope {
                             RoundImage {
                                 visible: !gcell.isDir
                                 anchors.fill: parent; radius: Settings.wpCardRadius
+                                contentKey: gcell.isDir ? "" : (gcell.isWh ? gcell.modelData.thumb : gcell.modelData.path)
                                 source: gcell.isDir ? "" : (gcell.isWh ? gcell.modelData.thumb : Wallpaper.thumbUrl(gcell.modelData.path))
                                 sourceSize: Qt.size(320, 180)
                                 opacity: gcell.cur ? 1 : (gm.containsMouse ? 0.95 : 0.72)

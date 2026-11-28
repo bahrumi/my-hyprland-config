@@ -4,6 +4,7 @@ import QtQuick.Effects
 
 Item {
     id: ri
+    property alias contentKey: img.contentKey
     property alias source: img.source
     property real radius: 12
     property real blur: 0          // 0..1
@@ -12,7 +13,7 @@ Item {
     readonly property bool ready: img.status === Image.Ready
     readonly property int status: img.status
 
-    Image {
+    KeyedImage {
         id: img
         anchors.fill: parent
         sourceSize: ri.sourceSize
@@ -30,7 +31,7 @@ Item {
     MultiEffect {
         anchors.fill: parent
         source: img
-        visible: ri.ready
+        visible: img.hasPixels
         maskEnabled: true
         maskSource: msk
         maskThresholdMin: 0.5
@@ -40,5 +41,5 @@ Item {
         blur: ri.blur
         blurMax: 48
     }
-    Rectangle { anchors.fill: parent; radius: ri.radius; color: "black"; opacity: ri.dim; visible: ri.dim > 0 && ri.ready }
+    Rectangle { anchors.fill: parent; radius: ri.radius; color: "black"; opacity: ri.dim; visible: ri.dim > 0 && img.hasPixels }
 }
