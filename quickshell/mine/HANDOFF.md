@@ -104,6 +104,12 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-11-29, Codex — captura da duplicação pelo lançador após a atualização
+
+A captura do usuário ainda mostrava duas fileiras. A consulta à sessão encontrou duas janelas da mesma instância do Arquivos, com prioridades de decoração 10 e 10005. O processo iniciou às 20h09min37s, e a instalação dos QML ocorreu às 20h10min08s (ctime, pois a cópia preservava o mtime). O lançador encaminhava a abertura por IPC à instância anterior. A observação automática dos QML do Arquivos é habilitada apenas em desenvolvimento.
+
+Depois da saída dessa instância, duas aberturas consecutivas com `~/.local/bin/arquivos <pasta-temporária>` juntaram-se à nova instância. As três janelas ficaram com prioridade 10. As duas novas responderam com barra própria e flag sem moldura ativas, e cada recorte do canto mostrou somente três botões em uma fileira. A sonda fechou apenas as duas janelas que abriu. Nenhuma nova alteração no comportamento. Código da correção em `24e680a`. Para repetir, copie `launcher_test.py` para uma pasta temporária. Script, saídas e recortes ficam em `~/.cache/quickshell-mine/parity/ensaios/2026-11-29/arquivos-cantos/lancador/`.
+
 
 ### 2026-11-29, Codex — cantos e barra dupla do Arquivos · `24e680a`
 
