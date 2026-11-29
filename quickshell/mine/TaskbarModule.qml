@@ -102,6 +102,9 @@ Item {
         BarState.popPending = req
         BarState.pop = req
     }
+    // arrastar para reorganizar: o icone segue o mouse e os outros fixados abrem espaco onde ele vai cair
+    property int dragIdx: -1
+    property int dropIdx: -1
     function movePinned(id, delta) {
         const l = pinnedIds.slice(), i = l.indexOf(id)
         if (i < 0) return
@@ -144,8 +147,19 @@ Item {
     }
 
     property var cycle: ({})
+    // minimizar pela dock: com o plugin das janelas tradicionais vai com a lampada magica; sem ele, direto para o special:min
+    function minimize(t) {
+        const w = '"address:' + addrOf(t) + '"'
+        Quickshell.execDetached(["hyprctl", "eval", HyprSync.barsLoaded ? "hl.plugin.minebars.minimize(" + w + ")"
+            : "hl.dispatch(hl.dsp.window.move({ workspace = 'special:min', follow = false, window = " + w + " }))"])
+    }
     function activate(a) {
         if (!a.wins.length) { const e = entryFor(a.id); if (e) e.execute(); return }
+        // a janela do app ja esta na tela com o foco: o clique minimiza (como no Windows); o proximo traz de volta. A minimizada
+        // continua "ativa" ate o foco ir para outra janela (com o workspace vazio, nao vai): sem olhar o workspace, o segundo clique
+        // minimizava de novo em vez de trazer de volta
+        const act = a.wins.find(t => t.activated && !String(t.workspace ? t.workspace.name : "").startsWith("special:min"))
+        if (act) { minimize(act); return }
         const i = ((cycle[a.id] ?? -1) + 1) % a.wins.length
         const c = Object.assign({}, cycle); c[a.id] = i; cycle = c
         const t = a.wins[i], w = '"address:' + addrOf(t) + '"'
@@ -220,6 +234,13 @@ Item {
                 // a celula nao cresce com a ampliacao (so o icone): o dock mudava de largura, a barra o recentralizava,
                 // o mouse "andava" em relacao a ele e a ampliacao tremia
                 readonly property real cellLen: root.isz + 8
+                readonly property real step: root.isz + 8 + root.gap
+                // durante um arrasto: os fixados entre a origem e o destino andam uma casa para abrir o espaco
+                readonly property real shift: root.dragIdx < 0 || index === root.dragIdx || !modelData.pinned ? 0
+                    : root.dragIdx < index && index <= root.dropIdx ? -step
+                    : root.dropIdx <= index && index < root.dragIdx ? step : 0
+                property real shiftAnim: shift
+                Behavior on shiftAnim { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                 width: root.vertical ? root.isz + 8 : cellLen + gapBefore
                 height: root.vertical ? cellLen + gapBefore : root.isz + 8
                 Rectangle {
@@ -268,22 +289,36 @@ Item {
                         Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                         Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                     }
-                    // arrastar (so fixados): muda a ordem; para longe do dock desafixa
+                    // arrastar (so fixados): muda a ordem; para longe do dock desafixa. O deslocamento do DragHandler zera quando o
+                    // arrasto termina, antes do onActiveChanged: lido ali, dava sempre "mover 0" e o icone voltava ao lugar. Fica
+                    // guardado durante o arrasto
                     DragHandler {
                         id: dh
                         enabled: app.modelData.pinned
                         target: null
                         acceptedButtons: Qt.LeftButton
+                        property real along: 0
+                        property real away: 0
+                        onActiveTranslationChanged: {
+                            if (!active) return
+                            along = root.vertical ? activeTranslation.y : activeTranslation.x
+                            away = root.vertical ? activeTranslation.x : activeTranslation.y
+                            root.dropIdx = Math.max(0, Math.min(root.pinnedIds.length - 1, app.index + Math.round(along / app.step)))
+                        }
                         onActiveChanged: {
-                            if (active) { BarState.pop = null; return }
-                            const along = root.vertical ? dh.activeTranslation.y : dh.activeTranslation.x
-                            const away = root.vertical ? dh.activeTranslation.x : dh.activeTranslation.y
+                            if (active) { BarState.pop = null; along = 0; away = 0; root.dragIdx = app.index; root.dropIdx = app.index; return }
                             const sgn = root.side === "right" || root.side === "bottom" ? -1 : 1
-                            if (Math.abs(away) > root.isz * 2.2 && sgn * away > 0) root.togglePin(app.modelData.id)
-                            else root.movePinned(app.modelData.id, Math.round(along / (root.isz + 8 + root.gap)))
+                            const unpin = Math.abs(away) > root.isz * 2.2 && sgn * away > 0
+                            const to = root.dropIdx
+                            root.dragIdx = -1; root.dropIdx = -1
+                            if (unpin) root.togglePin(app.modelData.id)
+                            else if (to >= 0) root.movePinned(app.modelData.id, to - app.index)
                         }
                     }
-                    transform: Translate { x: dh.active && !root.vertical ? dh.activeTranslation.x : 0; y: dh.active && root.vertical ? dh.activeTranslation.y : 0 }
+                    transform: Translate {
+                        x: root.vertical ? 0 : (dh.active ? dh.activeTranslation.x : app.shiftAnim)
+                        y: root.vertical ? (dh.active ? dh.activeTranslation.y : app.shiftAnim) : 0
+                    }
                     z: dh.active ? 10 : 0
                     MouseArea {
                         id: am

@@ -197,7 +197,7 @@ SetPage {
         subtitle: "Maximizar prende a janela no espaço entre a moldura e as barras; de novo, solta no tamanho de antes"
         SetHypr { keys: ["mine:bars_style"] }
         SetHypr { visible: HyprConf.value("mine:bars_style") === "mac"; keys: ["mine:bars_mac_colors"] }
-        SetHypr { keys: ["mine:bars_side", "mine:bars_hover", "mine:bars_height", "mine:bars_app_headers"] }
+        SetHypr { keys: ["mine:bars_side", "mine:bars_hover", "mine:bars_height", "mine:bars_detect", "mine:bars_app_headers"] }
     }
     SetSection {
         property string tabKey: "classic"

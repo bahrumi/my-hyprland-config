@@ -13,6 +13,7 @@
 #include <hyprland/src/helpers/MiscFunctions.hpp>
 #include <hyprland/src/keybinds/Manager.hpp>
 #include <hyprland/src/managers/SeatManager.hpp>
+#include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
 #include <hyprland/src/render/Renderer.hpp>
@@ -32,6 +33,7 @@
 #include "globals.hpp"
 #include "BarPassElement.hpp"
 #include "genie.hpp"
+#include "csd.hpp"
 
 #include <climits>
 
@@ -110,8 +112,8 @@ CHyprBar::~CHyprBar() {
             sup.maximize = false;
             PWINDOW->fullscreenPolicy().setRequestSuppression(sup);
         }
-    if (g_pGlobalState->cursorOwner == this)   // mine: a janela fechou com o cursor de redimensionar
-        g_pGlobalState->cursorOwner = nullptr;
+    if (g_pGlobalState->cursorOwner == this)   // mine: a janela fechou com o cursor da barra
+        releaseCursor();
 }
 
 SDecorationPositioningInfo CHyprBar::getPositioningInfo() {
@@ -231,24 +233,26 @@ void CHyprBar::onMouseMove(Vector2D coords) {
         }
     }
 
-    // mine: cursor de redimensionar na faixa da barra (o do Hyprland so aparece na faixa dele). So a barra que pos o cursor o
-    // devolve ao sair, para a de uma janela vizinha nao apagar o dela
-    if (!m_bDraggingThis) {
-        const auto EDGE = resizeEdge(m_pWindow.lock(), relative, box.w);
-        if (EDGE != Layout::CORNER_NONE && inputIsValid()) {
-            const char* NAME = EDGE == Layout::CORNER_TOPLEFT ? "nw-resize" : EDGE == Layout::CORNER_TOPRIGHT ? "ne-resize" : EDGE == Layout::CORNER_TOP ? "n-resize" :
-                EDGE == Layout::CORNER_LEFT                    ? "w-resize" :
-                                                                 "e-resize";
-            g_pHyprRenderer->setCursorFromName(NAME);
-            m_bCursorSet                 = true;
-            g_pGlobalState->cursorOwner = this;
-        } else if (m_bCursorSet) {
+    // mine: cursor que indica o que a barra faz: redimensionar na beirada (o do Hyprland so aparece na faixa dele), mao aberta no
+    // corpo (arrastar move), mao de clique nos botoes; no arrasto, mao fechada
+    if (m_bDraggingThis)
+        ownCursor("grabbing");
+    else {
+        const auto  EDGE = resizeEdge(m_pWindow.lock(), relative, box.w);
+        const bool  OVER = inputIsValid();
+        const char* NAME = nullptr;
+        if (EDGE != Layout::CORNER_NONE && OVER)
+            NAME = EDGE == Layout::CORNER_TOPLEFT ? "nw-resize" : EDGE == Layout::CORNER_TOPRIGHT ? "ne-resize" : EDGE == Layout::CORNER_TOP ? "n-resize" :
+                EDGE == Layout::CORNER_LEFT                                                                                                 ? "w-resize" :
+                                                                                                                                              "e-resize";
+        else if (OVER && VECINRECT(relative, 0, 0, box.w, box.h))
+            NAME = buttonUnder(relative) ? "pointer" : "grab";
+        if (NAME)
+            ownCursor(NAME);
+        else if (m_bCursorSet && g_pGlobalState->cursorOwner == this)
+            releaseCursor();
+        else
             m_bCursorSet = false;
-            if (g_pGlobalState->cursorOwner == this) {
-                g_pGlobalState->cursorOwner = nullptr;
-                g_pHyprRenderer->setCursorFromName("left_ptr");
-            }
-        }
     }
 
     if (!m_bDragPending || m_bTouchEv || !validMapped(m_pWindow) || m_touchId != 0)
@@ -584,6 +588,18 @@ void CHyprBar::draw(Render::CRenderContext& ctx, PHLMONITOR monitor, const float
         g_pDecorationPositioner->repositionDeco(this);
     }
 
+    // mine: o app pode trocar de modo com a janela aberta (o Brave ao ligar a barra do sistema): confere a cada quadro (barato) e
+    // reposiciona fora do desenho, no laco de eventos
+    if (const auto W = m_pWindow.lock(); W && Csd::drawsOwn(W) != m_bCsd && !m_bCsdPending) {
+        m_bCsdPending = true;
+        g_pEventLoopManager->doLater([self = m_self] {
+            if (const auto BAR = self.lock()) {
+                BAR->m_bCsdPending = false;
+                BAR->updateRules();
+            }
+        });
+    }
+
     if (m_hidden || !validMapped(m_pWindow) || !ENABLED)
         return;
 
@@ -880,11 +896,30 @@ void CHyprBar::updateWindow(PHLWINDOW pWindow) {
 }
 
 void CHyprBar::clearHover() {
-    if (g_pGlobalState->cursorOwner == this) {
-        g_pGlobalState->cursorOwner = nullptr;
-        g_pHyprRenderer->setCursorFromName("left_ptr");
-    }
+    if (g_pGlobalState->cursorOwner == this)
+        releaseCursor();
     m_bCursorSet = m_bButtonHovered = m_bBarHovered = false;
+}
+
+// mine: o cursor da barra (redimensionar, mao aberta para arrastar, mao fechada no arrasto, mao de clique nos botoes). Um nome so
+// pela setCursorFromName o Hyprland trocava de volta para a seta ao processar o mesmo movimento; com a trava de cursor sobrescrito
+// ele deixa o nosso ate a barra devolver. So a barra dona devolve, para a de uma janela vizinha nao apagar o dela
+void CHyprBar::ownCursor(const char* name) {
+    if (m_cursorName != name) {
+        g_pHyprRenderer->setCursorFromName(name, true);
+        m_cursorName = name;
+    }
+    g_pInputManager->m_cursorImageOverridden = true;
+    g_pGlobalState->cursorOwner              = this;
+    m_bCursorSet                             = true;
+}
+
+void CHyprBar::releaseCursor() {
+    g_pGlobalState->cursorOwner              = nullptr;
+    g_pInputManager->m_cursorImageOverridden = false;
+    g_pHyprRenderer->setCursorFromName("left_ptr", true);
+    m_cursorName.clear();
+    m_bCursorSet = false;
 }
 
 // mine: com a barra ligada, o maximizar nativo fica bloqueado nesta janela e o pedido do app vai pelo stateRequest. So devolve o
@@ -974,6 +1009,10 @@ void CHyprBar::updateRules() {
         const auto traits = PWINDOW->backend().traits();
         m_hidden = value == "main" ? !traits.modal && !traits.transient && !PWINDOW->backend().parent() : truthy(value);
     }
+    // mine: o app desenha os proprios botoes (pediu "client side" ao compositor): a barra sobraria duplicada
+    m_bCsd = Csd::drawsOwn(PWINDOW);
+    if (m_bCsd && g_pGlobalState->config.detectCsd->value())
+        m_hidden = true;
     if (PWINDOW->m_ruleApplicator->m_otherProps.props.contains(g_pGlobalState->barColorRuleIdx))
         m_bForcedBarColor = CHyprColor(Config::ParserUtils::parseColor(PWINDOW->m_ruleApplicator->m_otherProps.props.at(g_pGlobalState->barColorRuleIdx)->effect).value_or(0));
     if (PWINDOW->m_ruleApplicator->m_otherProps.props.contains(g_pGlobalState->titleColorRuleIdx))
@@ -987,6 +1026,16 @@ void CHyprBar::updateRules() {
     if (prevForcedTitleColor != m_bForcedTitleColor)
         m_bTitleColorChanged = true;
     syncMaximize();   // as regras podem ter refeito o bloqueio de eventos da janela
+}
+
+bool CHyprBar::buttonUnder(Vector2D coords) {
+    const auto padding = g_pGlobalState->config.barPadding->value();
+    const auto gap     = g_pGlobalState->config.barButtonPadding->value();
+    const auto height  = g_pGlobalState->config.barHeight->value();
+    const auto width   = assignedBoxGlobal().w;
+    const bool right   = g_pGlobalState->config.barButtonsAlignment->value() != "left";
+    const auto count   = getVisibleButtonCount(gap, padding, {width, static_cast<double>(height)}, 1.F);
+    return buttonAt(coords, width, height, padding, gap, right, count) != nullptr;
 }
 
 void CHyprBar::damageOnButtonHover(Vector2D coords, double width) {

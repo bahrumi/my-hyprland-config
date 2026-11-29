@@ -315,6 +315,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_pGlobalState->config.onDoubleClick       = makeShared<Config::Values::CStringValue>("plugin:minebars:on_double_click", "Action to execute on double click of the bar", "");
     g_pGlobalState->config.genie               = makeShared<Config::Values::CBoolValue>("plugin:minebars:genie", "Genie effect when minimizing and restoring", true);
     g_pGlobalState->config.genieDuration       = makeShared<Config::Values::CIntValue>("plugin:minebars:genie_duration", "Genie effect duration (ms)", 520);
+    g_pGlobalState->config.detectCsd           = makeShared<Config::Values::CBoolValue>("plugin:minebars:detect_csd", "No bar on windows that draw their own controls", true);
 
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.barColor);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.textColor);
@@ -337,6 +338,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.onDoubleClick);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.genie);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.genieDuration);
+    HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.detectCsd);
 
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "add_button", ::newLuaButton);
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "set_title", ::setLuaTitle);
@@ -371,6 +373,8 @@ APICALL EXPORT void PLUGIN_EXIT() {
     g_pHyprRenderer->context().m_pass.removeAllOfType("CMineBarPassElement");
     g_pHyprRenderer->context().m_pass.removeAllOfType("CMineLookPassElement");
     Genie::clear();
+    if (g_pGlobalState->cursorOwner)   // a barra dona do cursor ainda travava a troca de cursor dos apps
+        g_pInputManager->m_cursorImageOverridden = false;
 
     Desktop::Rule::windowEffects()->unregisterEffect(g_pGlobalState->barColorRuleIdx);
     Desktop::Rule::windowEffects()->unregisterEffect(g_pGlobalState->titleColorRuleIdx);

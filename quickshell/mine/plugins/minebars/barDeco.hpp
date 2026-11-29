@@ -66,8 +66,11 @@ class CHyprBar : public IHyprWindowDecoration {
     bool                       m_bButtonHovered     = false;
     bool                       m_bBarHovered        = false;
     bool                       m_bCursorSet         = false;   // mine: esta barra pos o cursor de redimensionar
+    std::string                m_cursorName;                   // o cursor que ela pos
     bool                       m_bWobbleHeld        = false;   // mine: gelatina presa (no_wobble) fora do arrasto do usuario
     bool                       m_bMaxHeld           = false;   // mine: maximizar nativo bloqueado por nos (syncMaximize)
+    bool                       m_bCsd               = false;   // mine: a janela desenha os proprios botoes (csd.cpp)
+    bool                       m_bCsdPending        = false;
     std::chrono::steady_clock::time_point m_lastMaxRequest;
     bool                       m_bLastEnabledState  = false;
     bool                       m_bWindowHasFocus    = false;
@@ -86,6 +89,9 @@ class CHyprBar : public IHyprWindowDecoration {
     void renderBarButtons(Render::CRenderContext& ctx, CBox* barBox, const float scale, const float a);
     void renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, const float scale, const float a);
     void clearHover();
+    void ownCursor(const char* name);
+    void releaseCursor();
+    bool buttonUnder(Vector2D coords);
     void damageOnButtonHover(Vector2D coords, double width);
 
     bool inputIsValid();

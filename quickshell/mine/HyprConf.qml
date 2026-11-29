@@ -46,7 +46,8 @@ Singleton {
         { key: "mine:bars_style", group: "bars", label: "Estilo dos botões", type: "seg", options: [["glass", "Vidro"], ["theme", "Cores do tema"], ["mac", "macOS"], ["icons", "Só ícones"]] },
         { key: "mine:bars_mac_colors", group: "bars", label: "Cores dos botões", desc: "No estilo macOS", type: "seg", options: [["classic", "Clássicas"], ["theme", "Do tema"], ["none", "Sem cor"]] },
         { key: "mine:bars_side", group: "bars", label: "Lado dos botões", type: "seg", options: [["right", "Direita"], ["left", "Esquerda"]] },
-        { key: "mine:bars_app_headers", group: "bars", label: "Usar a barra do aplicativo", desc: "Classes de janela separadas por vírgula. Os diálogos continuam com a barra do shell.", type: "text" },
+        { key: "mine:bars_detect", group: "bars", label: "Sem barra nos apps com botões próprios", desc: "Discord, VS Code, apps do GNOME e outros que desenham minimizar, maximizar e fechar ficam só com os deles", type: "switch" },
+        { key: "mine:bars_app_headers", group: "bars", label: "Usar a barra do aplicativo", desc: "Para os que não dá para detectar (apps X11, como o Codex): classes de janela separadas por vírgula. Os diálogos continuam com a barra do shell.", type: "text" },
         { key: "mine:bars_hover", group: "bars", label: "Botões só ao passar o mouse", desc: "A barra fica limpa até o mouse chegar nela", type: "switch" },
         { key: "mine:bars_height", group: "bars", label: "Altura da barra", type: "slider", from: 24, to: 44, suffix: " px" },
         { key: "mine:float_all", group: "layout", label: "Janelas tradicionais", desc: "Soltas como no Windows ou no GNOME, com encaixe nas bordas e botões de minimizar, maximizar e fechar. Desligar volta ao lado a lado", type: "switch" },
@@ -66,7 +67,7 @@ Singleton {
         { key: "input:repeat_rate", group: "keyboard", label: "Repetições por segundo", type: "slider", from: 10, to: 80 },
         { key: "input:sensitivity", group: "mouse", label: "Velocidade do mouse", desc: "De -1 (mais lenta) a 1 (mais rápida); 0 é o normal", type: "slider", from: -1, to: 1, step: 0.05, float: true },
         { key: "input:accel_profile", group: "mouse", label: "Aceleração", type: "seg", options: [["", "Padrão"], ["adaptive", "Adaptativa"], ["flat", "Desligada (linear)"]] },
-        { key: "input:follow_mouse", group: "mouse", label: "Foco segue o mouse", type: "seg", options: [[0, "Não"], [1, "Sempre"], [2, "Só o cursor"], [3, "Só o clique"]] },
+        { key: "input:follow_mouse", group: "mouse", label: "Foco da janela", desc: "Ao clicar: passar o mouse por cima não tira o foco do teclado (a rolagem vai para a janela sob o cursor). O modo de janelas tradicionais usa este", type: "seg", options: [[1, "Ao passar o mouse"], [2, "Ao clicar"], [0, "Fixo"], [3, "Separado do teclado"]] },
         { key: "input:force_no_accel", group: "mouse", label: "Sem nenhuma aceleração", desc: "Entrega o movimento bruto do mouse", type: "switch" },
         { key: "input:left_handed", group: "mouse", label: "Mouse para canhotos", type: "switch" },
         { key: "input:natural_scroll", group: "mouse", label: "Rolagem natural", type: "switch" },
@@ -75,6 +76,7 @@ Singleton {
         { key: "cursor:inactive_timeout", group: "system", label: "Esconder o cursor parado", desc: "Em segundos; 0 nunca esconde", type: "slider", from: 0, to: 30, suffix: " s" },
         { key: "cursor:hide_on_key_press", group: "system", label: "Esconder o cursor ao digitar", type: "switch" },
         { key: "cursor:warp_on_change_workspace", group: "system", label: "Cursor segue ao trocar de workspace", desc: "O cursor vai para a janela do novo workspace", type: "seg", options: [[0, "Não"], [1, "Sim"], [2, "Sempre"]] },
+        { key: "cursor:no_warps", group: "system", label: "Cursor fica onde está ao focar janelas", desc: "Abrir ou focar uma janela (pela dock, por atalho) não leva o mouse até ela", type: "switch" },
         { key: "cursor:no_hardware_cursors", group: "system", label: "Cursor por hardware", desc: "Desligar ajuda quando o cursor some ou pisca", type: "seg", options: [[0, "Ligado"], [1, "Desligado"], [2, "Automático"]] },
         { key: "general:extend_border_grab_area", group: "shadow", label: "Área para agarrar a borda", type: "slider", from: 0, to: 40, suffix: " px", when: "general:resize_on_border" },
         { key: "general:allow_tearing", group: "system", label: "Permitir tearing", desc: "Em jogos, reduz a latência, mas pode rasgar a imagem", type: "switch" },
@@ -101,7 +103,7 @@ Singleton {
     property var cur: ({})            // valores lidos do Hyprland
     property var monitors: []
     // padroes das opcoes proprias (mine:*) que nao vem do Hyprland
-    readonly property var mineDefaults: ({ "mine:genie": true, "mine:bars_app_headers": "Chatgpt, com.anthropic.Claude, org.gnome.FileRoller", "mine:bars_mac_colors": "classic", "mine:bars_style": "glass", "mine:bars_side": "right", "mine:bars_hover": false, "mine:bars_height": 32 })
+    readonly property var mineDefaults: ({ "mine:bars_detect": true, "mine:genie": true, "mine:bars_app_headers": "Chatgpt, com.anthropic.Claude, org.gnome.FileRoller", "mine:bars_mac_colors": "classic", "mine:bars_style": "glass", "mine:bars_side": "right", "mine:bars_hover": false, "mine:bars_height": 32 })
     function value(key) {
         if (key === "decoration:rounding" && !Settings.roundCustom) return windowRound
         if (cfg[key] === undefined && mineDefaults[key] !== undefined) return mineDefaults[key]
@@ -191,6 +193,9 @@ Singleton {
             + '    hl.dispatch(hl.dsp.window.center({ window = w }))\n'
             + 'end)\n'
             + 'hl.config({ general = { snap = { enabled = true, window_gap = 12, monitor_gap = 12 } } })\n'
+            // foco pelo clique, como num desktop tradicional (passar o mouse por cima nao tira o foco do teclado); se a pessoa escolheu
+            // outro em Mouse, vale o dela
+            + (cfg["input:follow_mouse"] === undefined ? 'hl.config({ input = { follow_mouse = 2 } })\n' : '')
             + barsLua(true)
     }
     // barra do plugin proprio (plugins/minebars, derivado do hyprbars) sem o titulo, so com os botoes (da direita para a esquerda:
@@ -225,7 +230,7 @@ Singleton {
             + ' bar_part_of_window = true, bar_precedence_over_border = true, bar_buttons_alignment = "' + (left ? "left" : "right") + '", bar_padding = 10,'
             + ' bar_button_padding = ' + (mac ? 7 : 8) + ', icon_on_hover = ' + mac + ', buttons_on_hover = ' + !!value("mine:bars_hover") + ','
             + ' bar_text_font = "JetBrainsMono Nerd Font Propo", bar_text_size = ' + (mac ? 8 : 11) + ', on_double_click = [[' + maxCmd + ']],'
-            + ' genie = ' + !!value("mine:genie") + ' } } })\n'
+            + ' genie = ' + !!value("mine:genie") + ', detect_csd = ' + !!value("mine:bars_detect") + ' } } })\n'
             + close + (left ? min + max : max + min)
             + "end"
     }

@@ -53,6 +53,7 @@ struct SGlobalState {
         SP<Config::Values::CStringValue>     barTextFont, barTextAlign, barButtonsAlignment, onDoubleClick;
         SP<Config::Values::CBoolValue>       genie;          // mine: lampada magica ao minimizar
         SP<Config::Values::CIntValue>        genieDuration;  // ms
+        SP<Config::Values::CBoolValue>       detectCsd;      // mine: sem barra nas janelas que desenham os proprios botoes
     } config;
 };
 

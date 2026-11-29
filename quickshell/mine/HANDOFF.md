@@ -101,6 +101,24 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-11-29, Claude — foco pelo clique e cursor na barra
+
+- Modo tradicional com foco pelo clique (`input:follow_mouse = 2` no floatLua, só se o usuário não escolheu outro em Mouse). Rótulos da opção corrigidos ("Só o clique" era o 3, em que o clique não muda o foco).
+- Cursor na Minebar: redimensionar na beirada e nos cantos, mão aberta no corpo (arrastar move), mão fechada no arrasto, mão de clique nos botões (`buttonUnder`). `ownCursor`/`releaseCursor` usam a trava `g_pInputManager->m_cursorImageOverridden` (só com setCursorFromName o Hyprland voltava para a seta); só a barra dona devolve, e o PLUGIN_EXIT solta a trava. Sem teste com o mouse.
+- Dock: a janela minimizada continuava "ativa" (o foco não sai com o workspace vazio) e o segundo clique minimizava de novo; agora quem está no special:min não conta.
+
+### 2026-11-29, Claude — sem barra dupla nos apps que desenham os próprios botões
+
+- Discord (Electron no Wayland) mostrava a Minebar e os botões dele. `plugins/minebars/csd.*`: `Csd::drawsOwn(janela)` lê o pedido do app ao compositor no xdg-decoration (1 = o app desenha, 2 = o compositor, 0 = tanto faz) ou, sem ele, no protocolo do KDE (GTK3); sem nenhum dos dois (GTK4/libadwaita), desenha o próprio. X11 fica de fora (a dica _MOTIF_WM_HINTS não chega aos plugins): a lista "Usar a barra do aplicativo" continua para eles. Os quatro dados são privados: truque de acesso num arquivo só, com a biblioteca padrão incluída antes.
+- A barra esconde quando o app desenha (`m_bCsd` em `updateRules`); o `draw()` confere a cada quadro e, se mudar (o Brave ao ligar a barra do sistema), refaz as regras no laço de eventos (`doLater`), fora do desenho. Opção `detect_csd` no plugin e `mine:bars_detect` em Janelas → Tradicional (padrão ligado; o interruptor aparece no próximo início do shell, que não foi reiniciado por causa de uma chamada).
+- Ensaio: zenity (GTK4) ficou sem a Minebar, kitty com ela. O Discord não foi visto (workspace especial escondido, em chamada).
+
+### 2026-11-29, Claude — dock: reorganizar, clicar para minimizar e cursor parado
+
+- Reorganizar arrastando não funcionava: no Qt 6 o `activeTranslation` do DragHandler zera quando o arrasto termina, antes do `onActiveChanged`, que lia 0 e movia "0 casas". O deslocamento fica guardado durante o arrasto (`dh.along/away`), `dragIdx`/`dropIdx` no módulo, e os outros fixados abrem espaço animado (`shift`) onde o ícone vai cair. Arrastar para longe da dock continua desafixando. Sem teste com o mouse (só o usuário).
+- Clicar no ícone de um app cuja janela está com o foco minimiza (com a lâmpada mágica se o plugin está carregado; senão vai direto para o special:min). O próximo clique traz de volta.
+- `cursor:no_warps` nas opções do Hyprland (Sistema: "Cursor fica onde está ao focar janelas") e ligado para o usuário a pedido: focar pela dock não leva mais o mouse até a janela.
+
 ### 2026-11-29, Claude — boot com o desfoque padrão e sem o modo tradicional
 
 - Depois de reiniciar o PC, o granulado da moldura ficou forte (ruído 0,076 no Hyprland, contra 0,030 do usuário) e o modo de janelas tradicionais sumiu. O settings.json estava certo. Causa: o Settings lê o arquivo de forma assíncrona e o HyprSync começava antes, gravando o quickshell-blur.lua com os padrões (ruído 76, sem `mine:float_all`) e devolvendo o layout de botões do GTK. A regravação certa veio depois, mas o Hyprland já tinha recarregado (o plugin também força um recarregamento) e não recarregou de novo. Antes isso se corrigia sozinho porque o arquivo era regravado a cada troca de paleta; com a gravação só quando muda (`lastContent`), nada corrigia.

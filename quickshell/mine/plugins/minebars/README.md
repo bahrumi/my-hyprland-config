@@ -24,6 +24,8 @@ O que mudou em relação ao hyprbars:
 
 ## Barras próprias dos aplicativos
 
+Janelas que desenham os próprios botões ficam sem a Minebar (`detect_csd`, padrão ligado): o plugin lê o pedido do app ao compositor no xdg-decoration ou, sem ele, no protocolo de decoração do KDE (`csd.cpp`). Pedir "client side" ou não conhecer nenhum dos dois (GTK4/libadwaita) conta como desenhar os próprios. Apps X11 (XWayland) não dá para detectar; para eles vale a lista abaixo.
+
 Em **Configurações → Janelas → Tradicional → Barra de botões**, o campo **Usar a barra do aplicativo** recebe classes do Hyprland separadas por vírgula. Cada classe é comparada por inteiro. O padrão inclui `Chatgpt` (Codex), `com.anthropic.Claude` e `org.gnome.FileRoller`. Uma janela modal ou vinculada à janela de origem conserva a Minebar. Apagar uma classe devolve a barra ao aplicativo. Para consultar as classes abertas, use `hyprctl clients`.
 
 Em aplicativos com opção de moldura do sistema, como o Brave, ative essa opção dentro do aplicativo e deixe a classe fora da lista. A aplicação continua gerenciando as abas. O shell guarda os pedidos nativos de minimizar no workspace especial `min`, que a dock já sabe restaurar. O pedido nativo de maximizar faz o mesmo que o botão da Minebar: prende a janela entre a moldura e as barras, e um novo pedido solta. Para isso o plugin bloqueia o maximizar do próprio Hyprland nas janelas, devolvendo só o bloqueio que ele mesmo pôs.
