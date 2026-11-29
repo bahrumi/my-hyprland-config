@@ -13,6 +13,9 @@ namespace Csd {
     bool                drawsOwn(PHLWINDOW window);
     // a conferencia de cada quadro: so Wayland (barata); X11 fica para o drawsOwn, que pergunta ao servidor X
     std::optional<bool> cheap(PHLWINDOW window);
+    // o app escolhe: a quem pediu "client side" no xdg-decoration, a resposta passa a ser "client side" (o Hyprland responde
+    // "server side" a todos, e os que obedecem, como o Zed, ficavam sem botoes e sem a Minebar)
+    void                honor(PHLWINDOW window);
     // janela embutida: X11 transitoria e sem moldura (o jogo dentro do painel Jogo do Godot). Devolve a janela-mae, ou nada
     PHLWINDOW           embeddedParent(PHLWINDOW window);
 }

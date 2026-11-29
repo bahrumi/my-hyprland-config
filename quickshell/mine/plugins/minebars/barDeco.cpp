@@ -768,8 +768,29 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
                                              .primarySurfaceUVBottomRight = UV.pos() + UV.size(),
                                          });
         }
+        // sem o desfoque para apagar a cor depois (abaixo), a cor fica so na barra
+        CRegion colorClip = bg ? clip : CRegion{clipBox};
         g_pHyprOpenGL->renderRect(ctx, tall, color,
-                                  CHyprOpenGLImpl::SRectRenderData{.damage = &clip, .round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower()});
+                                  CHyprOpenGLImpl::SRectRenderData{.damage = &colorClip, .round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower()});
+        // dentro do arco do canto (por baixo do conteudo) fica so o desfoque, como no desenho normal (la a mascara tira a cor): numa
+        // janela semitransparente a cor da barra aparecia ali como um bloco escuro. O desfoque de novo, no formato do conteudo
+        if (bg && R > 1) {
+            CRegion corners{CBox{clipBox.x, clipBox.y + clipBox.h, R, R}};
+            corners.add(CBox{clipBox.x + clipBox.w - R, clipBox.y + clipBox.h, R, R});
+            const CBox content{exactBarBox.x + 1, exactBarBox.y + exactBarBox.h + 1, exactBarBox.w - 2, R * 3};
+            const auto UVC = resolveBlurUV(content, bg->m_size);
+            g_pHyprOpenGL->renderTexture(ctx, bg, content,
+                                         CHyprOpenGLImpl::STextureRenderData{
+                                             .damage                      = &corners,
+                                             .a                           = 1.F,
+                                             .round                       = sc<int>(scaledRounding),
+                                             .roundingPower               = m_pWindow->presentation().roundingPower(),
+                                             .allowCustomUV               = true,
+                                             .allowDim                    = false,
+                                             .primarySurfaceUVTopLeft     = UVC.pos(),
+                                             .primarySurfaceUVBottomRight = UVC.pos() + UVC.size(),
+                                         });
+        }
     } else {
         // mine: o renderRect com desfoque usa uma mascara propria (apaga a nossa) e pinta a cor por cima sem mascara: a cor da sobra
         // de 3x o raio ia para baixo da janela e aparecia enquanto ela esmaece ao abrir (faixa escura sob a barra). Entao o desfoque
@@ -1030,6 +1051,8 @@ void CHyprBar::updateRules() {
         m_hidden = value == "main" ? !traits.modal && !traits.transient && !PWINDOW->backend().parent() : truthy(value);
     }
     // mine: o app desenha os proprios botoes (pediu "client side" ao compositor): a barra sobraria duplicada
+    if (g_pGlobalState->config.detectCsd->value() && g_pGlobalState->config.enabled->value())
+        Csd::honor(PWINDOW);
     m_bCsd = Csd::drawsOwn(PWINDOW);
     if (m_bCsd && g_pGlobalState->config.detectCsd->value())
         m_hidden = true;

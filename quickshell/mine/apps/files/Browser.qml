@@ -38,6 +38,8 @@ FocusScope {
     signal menuAt(var rows, real x, real y)
     signal renameAt(int index)
     signal preview
+    signal aside(var rows)                    // clique do meio: pasta em aba nova
+    readonly property Item dragItem: dragProxy // quem solta (as abas) sabe se o arraste saiu daqui
 
     readonly property var selRows: { selRev; return Object.keys(sel).map(k => sel[k]) }
     readonly property string selectionSummary: {
@@ -239,6 +241,19 @@ FocusScope {
     Timer { id: pruneT; interval: 120; onTriggered: br.pruneSelection() }
     onCountChanged: if (pendingSelect !== "" || selRows.length) pruneT.restart()
     function expect(p: string, ren: bool): void { pendingSelect = p; pendingRename = ren; pruneT.restart() }
+    // aba que volta: a selecao e a rolagem de quando saiu, assim que a pasta carregar
+    property var pendingState: null
+    function restoreState(s: var): void { cancelExpectation(); pendingState = s; restoreT.restart() }
+    Timer { id: restoreT; interval: 50; onTriggered: br.applyState() }
+    onLoadingChanged: if (!loading && pendingState) restoreT.restart()
+    function applyState(): void {
+        const s = pendingState
+        if (!s || loading || !view) return
+        pendingState = null
+        if (s.sel.length) selectPaths(s.sel); else clearSel()
+        view.forceLayout()
+        view.contentY = Math.max(view.originY - view.topMargin, Math.min(s.y, view.originY + view.contentHeight - view.height + view.bottomMargin))
+    }
 
     // ---------- teclado (as teclas globais ficam em FilesWindow) ----------
     property string typed: ""
@@ -447,7 +462,7 @@ FocusScope {
                 return
             }
             if (m.button === Qt.MiddleButton) {
-                if (i >= 0) { br.selectOnly(i); br.activate(br.selRows) }
+                if (i >= 0) { br.selectOnly(i); br.aside(br.selRows) }
                 return
             }
             if (i >= 0) {

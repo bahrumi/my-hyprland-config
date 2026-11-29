@@ -79,7 +79,8 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 - [ ] **Arquivos — o usuário testa com mouse e teclado:** arrastar para outro app e soltar de fora, retângulo de seleção, Shift/Ctrl, setas, digitar para saltar, F2, Del, Ctrl+Z, espaço. Montar/ejetar um pendrive de verdade.
 - [ ] **Arquivos como padrão de pastas:** o usuário decide. Comando: `xdg-mime default mine-files.desktop inode/directory` (hoje é `kitty-open.desktop`). Super+E abre o Thunar (`fileExplorer` em `~/.config/hypr/variables.lua`): trocar só se ele pedir (backup antes).
-- [ ] **Arquivos — depois:** abas, pasta que abre sozinha ao segurar um arraste (700 ms), senha para volume criptografado (hoje manda para o Thunar), "excluir de vez" onde não há lixeira (hoje só avisa). Thunar fica de reserva para smb/sftp, MTP e renomear em lote.
+- [ ] **Arquivos — abas:** o usuário vê a faixa e testa com mouse (clique do meio, arrastar para a aba, Ctrl+Tab).
+- [ ] **Arquivos — depois:** pasta que abre sozinha ao segurar um arraste (700 ms), senha para volume criptografado (hoje manda para o Thunar), "excluir de vez" onde não há lixeira (hoje só avisa). Thunar fica de reserva para smb/sftp, MTP e renomear em lote.
 
 - [ ] **Boas-vindas:** uma tela no primeiro uso (DankMaterialShell e Noctalia têm).
 - [ ] **Combinações que quebram:** testar as de barras e moldura (por exemplo barra solta + sem fundo + dividida em abas) e travar as quebradas.
@@ -100,6 +101,25 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 ---
 
 ## Registro (mais recente primeiro)
+
+### 2026-11-29, Claude — bloco escuro no canto de janela semitransparente na gelatina
+
+- No ramo TRANSFORMED (gelatina, movimento, foto do fechamento) os quadradinhos do raio sob as pontas da barra recebiam a cor da barra inteiros, inclusive dentro do arco do canto, por baixo do conteúdo (no desenho normal a máscara tira a cor dali). O Arquivos, semitransparente, mostrava um bloco escuro de ~11 px na emenda. Agora o desfoque é desenhado de novo nos quadradinhos, no formato do conteúdo (caixa da janela com 1 px para dentro e o mesmo raio, como a máscara do desenho normal), e apaga a cor por baixo dele. Sem desfoque, a cor fica só na barra.
+- Carregado (smoke "tudo certo"). Falta o usuário arrastar o Arquivos e conferir as duas pontas.
+
+### 2026-11-29, Claude — o app escolhe a moldura (Zed sem botões e sem barra)
+
+- Causa: o Zed pede "client side" no xdg-decoration, o Hyprland responde sempre "server side" (log: "Ignoring and sending MODE_SERVER_SIDE"; `xdgModeOnRequestCSD` devolve a constante 2 e foi embutida, gancho não pega) e o Zed obedece: some com os botões. A Minebar lia só o pedido e se escondia. Discord e Chromium desenham os deles mesmo com a resposta "server side".
+- `Csd::honor` (csd.cpp, chamado no `updateRules` com a barra e a detecção ligadas): a quem pediu "client side" e recebeu "server side", manda "client side" e um configure da superfície. Sem trocar o tratador do Hyprland: um lambda do plugin dentro do recurso viraria código descarregado no `PLUGIN_EXIT`. Pedido trocado depois de aberta a janela só é revisto quando as regras se refazem.
+- Carregado (smoke "tudo certo"). Falta ver o Zed reaberto (deve vir com os botões dele) e conferir se a lista feita à mão `mine:bars_app_headers` (Codex, Claude, Compactador, do Codex antes da detecção) ainda precisa de algum: o usuário prefere o automático à lista.
+
+### 2026-11-29, Claude — abas no Arquivos
+
+- Uma vista só por janela (`Browser`); cada aba guarda pasta, histórico (voltar/avançar), busca (texto e subpastas), seleção e rolagem em `FilesWindow.tabs`. A da vez fica desatualizada na lista: o estado dela é o da janela (`snap()` ao sair). Voltar a uma aba chama `Browser.restoreState`, que aplica seleção e rolagem quando a pasta termina de carregar. Leve: um único FolderListModel e um único observador de pasta, qualquer que seja o número de abas.
+- A faixa aparece só com 2+ abas, entre a barra de ferramentas e a lista (rola de lado se não couber; largura 110–240 por aba). Ctrl+T (aba nova na mesma pasta), Ctrl+W (fecha a aba; a última fecha a janela), Ctrl+Shift+T (reabre, até 10), Ctrl+Tab/Ctrl+PgDown e Ctrl+Shift+Tab/Ctrl+PgUp. Clique do meio: numa pasta (vista e lateral) abre em aba de fundo, na fila depois da atual (como o Firefox); num arquivo abre; na aba, fecha. Menus: "Abrir em nova aba" (itens e lateral), "Nova aba" e "Reabrir aba fechada" no ⋮.
+- Soltar arquivos numa aba move (arraste de dentro, `Browser.dragItem`) ou copia (de outro app) para a pasta dela; segurar o arraste 600 ms em cima abre a aba.
+- Testado pela sonda `filesdev` (`tab`, `tabgo`, `tabclose`, `tabreopen`, `tabcycle`, `scroll`, `tabs`) fora da tela: seleção e rolagem voltam (900 px), histórico por aba, busca por aba, fechar a ativa vai para a da direita, reabrir volta no lugar, a última fecha a janela. Faixa vista na tela (grim da janela de teste, 4 abas): ativa em pílula com o X, as outras apagadas, "+" no fim. Sem mouse. `grabToImage` do contentItem não devolveu foto nem fora da tela nem no Wayland: use o grim pela posição da janela.
+- Atenção nos testes: `setsid` aqui às vezes cria outro processo (o `$!` não é o pid do qs). Rodar `qs -p shell.qml … &` sem setsid.
 
 ### 2026-11-29, Claude — X11 sem moldura (jogo do Godot) sem a Minebar
 

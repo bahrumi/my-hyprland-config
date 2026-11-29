@@ -98,6 +98,25 @@ bool Csd::drawsOwn(PHLWINDOW window) {
     return true; // nao conhece nenhum dos dois: GTK4/libadwaita, que sempre desenha o proprio cabecalho
 }
 
+void Csd::honor(PHLWINDOW window) {
+    const auto WL  = window ? dynamic_cast<Desktop::View::CWaylandBackend*>(&window->backend()) : nullptr;
+    const auto XDG = WL ? WL->m_resource.lock() : nullptr;
+    const auto TOP = XDG ? XDG->m_toplevel.lock() : nullptr;
+    if (!TOP || !TOP->m_resource || !PROTO::xdgDecoration)
+        return;
+    const auto& MAP = PROTO::xdgDecoration->m_decorations;
+    const auto  IT  = MAP.find(TOP->m_resource->resource());
+    if (IT == MAP.end() || !IT->second || !IT->second->m_resource)
+        return;
+    const auto& DECO = IT->second;
+    if (DECO->mostRecentlyRequested != ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE || DECO->mostRecentlySent == ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE)
+        return;
+    // a resposta da decoracao so vale com o configure seguinte da superficie (o protocolo junta os dois)
+    DECO->m_resource->sendConfigure(ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
+    DECO->mostRecentlySent = ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE;
+    XDG->scheduleConfigure();
+}
+
 PHLWINDOW Csd::embeddedParent(PHLWINDOW window) {
     const auto XB = window ? dynamic_cast<Desktop::View::CX11Backend*>(&window->backend()) : nullptr;
     const auto XS = XB ? XB->m_xwaylandSurface.lock() : nullptr;

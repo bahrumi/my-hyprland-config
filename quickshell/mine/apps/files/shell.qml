@@ -69,6 +69,13 @@ ShellRoot {
         function answer(a: string): void { root.w().parts.conflict.answer(a) }
         function chooser(): void { root.w().parts.chooser.show(root.w().sel[0]) }
         function closeall(): void { root.w().parts.chooser.close(); root.w().parts.renamer.close(); root.w().parts.ask.close(); root.w().parts.menu.close() }
+        function tab(p: string): void { const q = decodeURIComponent(p); root.w().newTab(q === "" ? root.w().path : q, q === "") }
+        function tabgo(i: int): void { root.w().switchTo(i) }
+        function tabclose(i: int): void { root.w().closeTab(i) }
+        function tabreopen(): void { root.w().reopenTab() }
+        function tabcycle(d: int): void { root.w().cycle(d) }
+        function scroll(y: real): void { root.w().parts.br.view.contentY = y }
+        function tabs(): string { const x = root.w(); return JSON.stringify({ cur: x.cur, tabs: x.tabs.map((t, i) => i === x.cur ? x.path : t.path), y: Math.round(x.parts.br.view.contentY), sel: x.sel.map(r => r.name), q: x.parts.search.text, hist: x.hist.length, closed: x.closed.length }) }
         function state(): string { const x = root.w(); return JSON.stringify({ path: x.path, count: x.parts.br.count, sel: x.sel.map(r => r.name), mode: x.parts.br.mode, jobs: Helper.jobs.count, undo: Helper.undoLabel, free: x.free }) }
     }
 

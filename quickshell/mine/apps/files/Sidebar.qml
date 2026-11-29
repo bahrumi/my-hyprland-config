@@ -6,6 +6,7 @@ Item {
     id: sb
     property string current
     signal go(string path)
+    signal aside(string path)    // clique do meio: aba nova
     signal menuAt(var entry, real x, real y)
 
     function mountAndGo(d: var): void {
@@ -97,6 +98,7 @@ Item {
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             onClicked: m => {
                 if (m.button === Qt.RightButton) { const p = mapToItem(sb, m.x, m.y); sb.menuAt({ name: e.name, path: e.path, fav: e.fav, dev: e.dev }, p.x, p.y); return }
+                if (m.button === Qt.MiddleButton) { if (e.path !== "") sb.aside(e.path); return }
                 if (e.dev) sb.mountAndGo(e.dev); else sb.go(e.path)
             }
         }

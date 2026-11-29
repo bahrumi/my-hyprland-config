@@ -71,6 +71,68 @@ FloatingWindow {
     function back(): void { if (!hist.length) return; fut.push(path); histRev++; go(hist.pop(), true) }
     function forward(): void { if (!fut.length) return; hist.push(path); histRev++; go(fut.pop(), true) }
     function up(): void { if (path !== "/" && path !== "trash:") go(Helper.parent(path), false) }
+
+    // ---------- abas (Nautilus, Dolphin): a vista e uma so; cada aba guarda pasta, historico, busca, selecao e rolagem ----------
+    property var tabs: [{ path: "" }]   // a da vez fica desatualizada: o estado dela e o da janela
+    property int cur: 0
+    property int tabsRev: 0
+    property int nextAside: -1          // abas do clique do meio entram em fila, depois da atual (Firefox)
+    property var closed: []             // Ctrl+Shift+T reabre
+    function snap(): var { return { path: path, hist: hist, fut: fut, sel: Object.keys(br.sel), y: br.view ? br.view.contentY : 0, q: search.text, deep: br.deep } }
+    function enterTab(i: int): void {
+        cur = i
+        const t = tabs[i]
+        hist = t.hist; fut = t.fut
+        if (t.path !== path) { path = ""; go(t.path, true) }
+        else br.forceActiveFocus()
+        search.text = t.q
+        br.deep = t.deep
+        br.restoreState(t)
+        tabsRev++; histRev++
+    }
+    function switchTo(i: int): void {
+        if (i < 0 || i >= tabs.length || i === cur) return
+        tabs[cur] = snap()
+        nextAside = -1
+        enterTab(i)
+    }
+    function cycle(d: int): void { if (tabs.length > 1) switchTo((cur + d + tabs.length) % tabs.length) }
+    function newTab(p: string, front: bool): void {
+        if (p === "") return
+        const at = !front && nextAside > cur ? nextAside : cur + 1
+        const t = tabs.slice()
+        if (front) t[cur] = snap()
+        t.splice(at, 0, { path: p, hist: [], fut: [], sel: [], y: 0, q: "", deep: false })
+        tabs = t
+        if (front) { nextAside = -1; enterTab(at) }
+        else { nextAside = at + 1; tabsRev++ }
+    }
+    function openAside(rows: var): void {
+        if (!inTrash && rows.length && rows.every(r => r.dir)) rows.forEach(r => newTab(r.path, false))
+        else openRows(rows)
+    }
+    function closeTab(i: int): void {
+        if (tabs.length <= 1) { win.visible = false; return }
+        closed.push({ at: i, t: i === cur ? snap() : tabs[i] })
+        if (closed.length > 10) closed.shift()
+        nextAside = -1
+        const t = tabs.slice()
+        t.splice(i, 1)
+        tabs = t
+        if (i === cur) enterTab(Math.min(i, t.length - 1))   // a da direita, ou a ultima
+        else { if (i < cur) cur--; tabsRev++ }
+    }
+    function reopenTab(): void {
+        const c = closed.pop()
+        if (!c) return
+        const t = tabs.slice()
+        t[cur] = snap()
+        const at = Math.min(c.at, t.length)
+        t.splice(at, 0, c.t)
+        tabs = t
+        nextAside = -1
+        enterTab(at)
+    }
     Component.onCompleted: {
         const s = start !== "" ? start.replace(/^file:\/\//, "").replace(/\/+$/, "") || "/" : Places.home
         go(s, false)
@@ -170,6 +232,7 @@ FloatingWindow {
         }
         menu.show([
             { text: "Abrir", icon: "openNew", keys: "Enter", act: () => openRows(rows) },
+            { text: "Abrir em nova aba", icon: "plus", visible: rows.every(r => r.dir), act: () => rows.forEach(r => newTab(r.path, false)) },
             { text: "Abrir em nova janela", icon: "folderOpen", visible: !!one && one.dir, act: () => spawn(one.path) },
             { text: "Abrir com…", icon: "apps", visible: !!one && !one.dir, act: () => chooser.show(one) },
             { text: "Abrir local do item", icon: "folder", visible: br.mode === "search" && !!one, act: () => { const t = one.path; go(Helper.parent(t), false); br.expect(t, false) } },
@@ -214,6 +277,8 @@ FloatingWindow {
         const p = moreBtn.mapToItem(win.contentItem, moreBtn.width - 252, moreBtn.height + 6)
         menu.show([
             { text: "Nova pasta", icon: "folderPlus", keys: "Ctrl+Shift+N", enabled: br.mode === "folder", act: () => newFolder(false) },
+            { text: "Nova aba", icon: "plus", keys: "Ctrl+T", act: () => newTab(path, true) },
+            { text: "Reabrir aba fechada", icon: "restore", keys: "Ctrl+Shift+T", visible: closed.length > 0, act: reopenTab },
             { text: "Nova janela", icon: "openNew", keys: "Ctrl+N", act: () => spawn(path) },
             { text: "Abrir terminal aqui", icon: "console", keys: "F4", enabled: !inTrash, act: () => openTerminal(path) },
             { sep: true },
@@ -246,6 +311,7 @@ FloatingWindow {
         const p = side.mapToItem(win.contentItem, x, y)
         menu.show([
             { text: "Abrir", icon: "folderOpen", enabled: e.path !== "", act: () => go(e.path, false) },
+            { text: "Abrir em nova aba", icon: "plus", enabled: e.path !== "", act: () => newTab(e.path, false) },
             { text: "Abrir em nova janela", icon: "openNew", enabled: e.path !== "" && e.path !== "trash:", act: () => spawn(e.path) },
             { text: "Remover dos favoritos", icon: "star", visible: e.fav, act: () => Places.removeFav(e.path) },
             { text: "Abrir terminal aqui", icon: "console", visible: e.path !== "" && e.path !== "trash:", act: () => openTerminal(e.path) },
@@ -263,7 +329,11 @@ FloatingWindow {
     Key { sequence: "Ctrl+H"; onActivated: Prefs.hidden = !Prefs.hidden }
     Key { sequence: "Alt+."; onActivated: Prefs.hidden = !Prefs.hidden }
     Key { sequence: "Ctrl+N"; onActivated: win.spawn(win.path) }
-    Key { sequence: "Ctrl+W"; onActivated: win.visible = false }
+    Key { sequence: "Ctrl+W"; onActivated: win.closeTab(win.cur) }
+    Key { sequence: "Ctrl+T"; onActivated: win.newTab(win.path, true) }
+    Key { sequence: "Ctrl+Shift+T"; onActivated: win.reopenTab() }
+    Key { sequences: ["Ctrl+Tab", "Ctrl+PgDown"]; onActivated: win.cycle(1) }
+    Key { sequences: ["Ctrl+Shift+Tab", "Ctrl+Shift+Backtab", "Ctrl+Backtab", "Ctrl+PgUp"]; onActivated: win.cycle(-1) }
     Key { sequence: "Alt+Left"; onActivated: win.back() }
     Key { sequence: "Alt+Right"; onActivated: win.forward() }
     Key { sequence: "Alt+Up"; onActivated: win.up() }
@@ -310,6 +380,7 @@ FloatingWindow {
         height: parent.height
         current: win.path
         onGo: p => win.go(p, false)
+        onAside: p => win.newTab(p, false)
         onMenuAt: (e, x, y) => win.sideMenu(e, x, y)
     }
 
@@ -391,6 +462,95 @@ FloatingWindow {
             IconBtn { id: moreBtn; chip: true; icon: "dots"; tip: "Menu"; onClicked: win.mainMenu() }
         }
     }
+    // ---------- abas: a faixa so aparece com duas ou mais ----------
+    Item {
+        id: strip
+        readonly property bool on: win.tabs.length > 1
+        readonly property real tabW: Math.max(110, Math.min(240, (width - addTab.width - 14 - (win.tabs.length - 1) * 4) / win.tabs.length))
+        x: bar.x
+        y: bar.height
+        width: bar.width
+        height: on ? 40 : 0
+        visible: on
+        ListView {
+            id: tabList
+            x: 3
+            width: Math.min(contentWidth, strip.width - addTab.width - 10)
+            height: 34
+            orientation: ListView.Horizontal
+            spacing: 4
+            clip: true
+            interactive: contentWidth > width
+            boundsBehavior: Flickable.StopAtBounds
+            model: win.tabs.length
+            delegate: Rectangle {
+                id: tb
+                required property int index
+                readonly property bool on: index === win.cur
+                readonly property string tpath: (win.tabsRev, on ? win.path : (win.tabs[index] ? win.tabs[index].path : ""))
+                width: strip.tabW
+                height: 34
+                radius: 11
+                color: on ? "transparent" : tdrop.containsDrag ? Theme.tint(0.14) : tma.containsMouse ? Theme.hover : "transparent"
+                Behavior on color { enabled: tb.visible; ColorAnimation { duration: 110 } }
+                Frost { anchors.fill: parent; visible: tb.on; radius: tb.radius; sheen: 0.6; upper: Theme.pillTop; lower: Theme.pillBot }
+                Glyph { x: 10; anchors.verticalCenter: parent.verticalCenter; name: tb.tpath === "trash:" ? "trash" : "folder"; size: 16; color: tb.on ? Theme.accent : Theme.muted }
+                Txt {
+                    x: 34
+                    width: parent.width - x - 32
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Places.title(tb.tpath)
+                    elide: Text.ElideRight
+                    color: tb.on ? Theme.text : Theme.muted
+                    font.weight: tb.on ? Font.DemiBold : Font.Normal
+                }
+                MouseArea {
+                    id: tma
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                    onClicked: m => m.button === Qt.MiddleButton ? win.closeTab(tb.index) : win.switchTo(tb.index)
+                    onContainsMouseChanged: Tips.show(tb, containsMouse && tb.tpath !== "trash:" ? tb.tpath : "")
+                }
+                IconBtn {
+                    id: tclose
+                    visible: tb.on || tma.containsMouse || hovered
+                    anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                    width: 26; height: 26; radius: 8; icon: "close"; size: 13; tone: Theme.muted
+                    tip: "Fechar a aba (Ctrl+W)"
+                    onClicked: win.closeTab(tb.index)
+                }
+                // soltar na aba: move (de dentro) ou copia (de outro app) para a pasta dela; segurar em cima abre a aba
+                DropArea {
+                    id: tdrop
+                    anchors.fill: parent
+                    onEntered: d => { if (!d.hasUrls || tb.tpath === "trash:") d.accepted = false; else if (!tb.on) holdT.restart() }
+                    onExited: holdT.stop()
+                    onDropped: d => {
+                        holdT.stop()
+                        const target = tb.tpath
+                        const paths = d.urls.map(u => u.toString()).filter(u => u.startsWith("file://")).map(u => Places.fromUri(u)).filter(p => p !== "" && p !== target)
+                        const move = d.source === br.dragItem ? d.proposedAction !== Qt.CopyAction : d.proposedAction === Qt.MoveAction
+                        if (!paths.length || (move && paths.every(p => Helper.parent(p) === target))) return
+                        Helper.transfer(paths, target, move, null)
+                        d.acceptProposedAction()
+                    }
+                    Timer { id: holdT; interval: 600; onTriggered: win.switchTo(tb.index) }
+                }
+            }
+        }
+        Connections {
+            target: win
+            function onCurChanged() { Qt.callLater(() => tabList.positionViewAtIndex(win.cur, ListView.Contain)) }
+        }
+        IconBtn {
+            id: addTab
+            x: tabList.x + tabList.width + 4
+            width: 34; height: 34; radius: 11; icon: "plus"; size: 17; tone: Theme.muted
+            tip: "Nova aba (Ctrl+T)"
+            onClicked: win.newTab(win.path, true)
+        }
+    }
     // a barra de progresso so aparece se a operacao passa de 500 ms (Dolphin)
     property bool jobsLate: false
     Timer { id: lateT; interval: 500; onTriggered: win.jobsLate = Helper.busy > 0 }
@@ -407,7 +567,7 @@ FloatingWindow {
     Rectangle {
         id: sheet
         x: bar.x - (Prefs.side ? 0 : 2)
-        y: bar.height
+        y: strip.y + strip.height
         width: parent.width - x - win.gut
         height: parent.height - y - win.gut
         radius: Theme.frostR - 2
@@ -448,6 +608,7 @@ FloatingWindow {
             onSortBy: k => win.setSort(k)
             focus: true
             onActivate: rows => win.openRows(rows)
+            onAside: rows => win.openAside(rows)
             onMenuAt: (rows, x, y) => win.itemMenu(rows, x, y)
             onRenameAt: i => win.renameAt(i)
             onPreview: if (win.sel.length) preview.show(win.sel[win.sel.length - 1])
