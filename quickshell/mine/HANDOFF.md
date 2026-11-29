@@ -4,6 +4,8 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 
 ## Estado atual (2026-11-29)
 
+O Arquivos aplica a barra própria a cada nova janela e posiciona os controles no canto configurado. Propriedades usa a decoração do sistema.
+
 O modo de janelas tradicionais continua ativo. O Brave usa a Minebar e o Codex, o Claude Desktop e o Compactador usam os cabeçalhos próprios nas janelas principais. A lista fica em Janelas → Tradicional. A barra Minebar agora repinta os ícones ao entrar ou sair do grupo de botões. A troca de paleta é compartilhada entre as barras da mesma passada de desenho. O carregador mantém a versão funcional enquanto prepara a próxima. O ensaio desta rodada e as pendências estão no registro.
 
 O seletor mantém a foto visível enquanto carrega a miniatura do mesmo wallpaper. O alternador de janelas permite que os aplicativos também recebam a soltura do Alt esquerdo. Falta confirmar o gesto dentro do Genshin Impact.
@@ -101,6 +103,14 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 ---
 
 ## Registro (mais recente primeiro)
+
+
+### 2026-11-29, Codex — cantos e barra dupla do Arquivos · `24e680a`
+
+- Reproduzido abrindo a segunda e a terceira janelas pelo IPC que o lançador usa. A preferência pela barra própria já era verdadeira, mas o delegate nem sempre tinha uma janela Qt associada no `Component.onCompleted`. Agora cada `FilesWindow` acompanha a associação de `contentItem.Window.window` e as mudanças de tema. As três janelas trocaram de decoração nos dois sentidos durante o teste. Propriedades conservou a moldura do compositor.
+- Os três botões ocupam células clicáveis até o canto externo. O recuo do disco vale nos dois eixos e acompanha a altura e o estilo escolhidos. No macOS de 32 px, os recuos lateral e superior passaram de 16/18,5 px à direita ou 18/18,5 px à esquerda para 9,5/9,5 px em ambos os lados. As abas reservam somente o espaço que o grupo ocupa na faixa.
+- O traço de minimizar, os cantos de maximizar e o X são vetoriais e têm o mesmo centro dos discos, independentemente das métricas da fonte. Na renderização OpenGL a 1×, o desvio medido caiu de até 0,90 px para menos de 0,01 px em cada eixo. No ensaio fora da tela, com escalas de 1× a 2×, ficou até 0,03 px.
+- Testados dez abas em 48 combinações de estilo, lado, altura e lateral, além de minimizar, restaurar, maximizar, voltar a flutuar, abrir Propriedades e fechar só a segunda janela. O teste integrado passou em 31 s. O hover foi exercitado pelo estado visual e as ações pelos sinais dos controles. O clique físico e o arrasto ficaram fora do ensaio. Estudos e scripts em `~/.cache/quickshell-mine/parity/ensaios/2026-11-29/arquivos-cantos/`. [Janela do Qt Quick](https://doc.qt.io/qt-6/qml-qtquick-window.html)
 
 ### 2026-11-29, Claude — modo claro, sombra do foco, espaço do terminal e barra própria do Arquivos
 
