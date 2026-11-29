@@ -4,7 +4,7 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 
 ## Estado atual (2026-11-29)
 
-O Arquivos aplica a barra própria a cada nova janela e posiciona os controles no canto configurado. Propriedades usa a decoração do sistema.
+O Arquivos aplica a barra própria a cada nova janela e posiciona os controles no canto configurado. Propriedades usa a decoração do sistema. A opção de execução fica abaixo do nome e do tipo do arquivo, e programas Linux abrem pelo duplo clique.
 
 O modo de janelas tradicionais continua ativo. O Brave usa a Minebar e o Codex, o Claude Desktop e o Compactador usam os cabeçalhos próprios nas janelas principais. A lista fica em Janelas → Tradicional. A barra Minebar agora repinta os ícones ao entrar ou sair do grupo de botões. A troca de paleta é compartilhada entre as barras da mesma passada de desenho. O carregador mantém a versão funcional enquanto prepara a próxima. O ensaio desta rodada e as pendências estão no registro.
 
@@ -103,6 +103,12 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 ---
 
 ## Registro (mais recente primeiro)
+
+### 2026-11-29, Codex — executar o Godot pelo Arquivos · `05643c0`
+
+O Godot em Downloads já tinha modo 0755. O Arquivos mandava programas para `gio open`, e a sessão não tinha associação para `application/x-executable`. A ativação compartilhada por duplo clique, Enter e Abrir agora consulta o ajudante. Ele verifica o tipo e o cabeçalho ELF, inicia o programa com sua pasta como diretório de trabalho e comunica falhas à janela. Documentos e scripts seguem a associação do desktop. O botão de permissão passou para baixo do nome e do tipo em Propriedades e no Inspetor. A grade detalhada continua disponível.
+
+A sonda offscreen reproduziu o encaminhamento anterior e testou a permissão 0644 → 0755 → 0644 pelo botão do diálogo, a execução com nome contendo espaços, cerquilha e parênteses, o diretório de trabalho e o encaminhamento de texto e script com +x. O botão de 34 px passou de y=630 para y=61 na área de 476 px, e coube também na área mínima de 136 px. A sonda aciona o sinal QML que recebe o duplo clique. O Godot real respondeu `4.7.2.stable.official.ed1daf0bf` a `--version` em um contêiner isolado. A interface gráfica do editor fica para confirmação no uso. O smoke completo com `--no-restart` passou em 31 s. A única janela do Arquivos foi reaberta pelo lançador com autorização e a seleção em Downloads foi confirmada pelo IPC. Ensaio para repetir em `~/.cache/quickshell-mine/parity/ensaios/2026-11-29/arquivos-executaveis/ensaio.py`.
 
 ### 2026-11-29, Codex — captura da duplicação pelo lançador após a atualização
 
