@@ -180,7 +180,7 @@ Singleton {
     // carregar o plugin (os dois voltam as cores do arquivo)
     readonly property string barsSig: HyprConf.barsLive(0)
     // troca de paleta: na hora e suave, no tempo da fusao de cores do shell (ThemeFade)
-    onBarsSigChanged: if (ready && barsLoaded) Quickshell.execDetached(["hyprctl", "eval", HyprConf.barsLive(ThemeFade.duration)])
+    onBarsSigChanged: if (ready && barsLoaded && barsSig !== "") Quickshell.execDetached(["hyprctl", "eval", HyprConf.barsLive(ThemeFade.duration)])
     Timer {
         id: barsT
         interval: 800
@@ -227,7 +227,7 @@ Singleton {
             onStreamFinished: {
                 const l = text.trim().split("\n")
                 root.barsMsg = l[l.length - 1] || ""
-                root.barsLoaded = root.barsMsg === "carregado"
+                root.barsLoaded = root.barsMsg === "carregado" || l[l.length - 2] === "anterior"
                 if (root.barsLoaded) barsT.restart()
             }
         }
