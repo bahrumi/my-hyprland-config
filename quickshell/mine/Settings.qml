@@ -865,16 +865,20 @@ Singleton {
     // gravacao agrupada: varias mudancas seguidas (aplicar composicao, preset...) viram uma escrita so; enquanto ha
     // mudanca local esperando para gravar, uma recarga do arquivo (vinda de uma escrita anterior) nao atropela ela
     Timer { id: saveT; interval: 80; onTriggered: fv.writeAdapter() }
+    // o arquivo chega depois do inicio (leitura assincrona): quem grava estado fora do shell a partir das opcoes (HyprSync) espera
+    // isto, senao grava os padroes. No boot isso deixou o Hyprland com o desfoque padrao e sem o modo de janelas tradicionais
+    property bool loaded: false
     FileView {
         id: fv
         path: Quickshell.env("HOME") + "/.config/quickshell/mine/settings.json"
         watchChanges: true
         onFileChanged: if (!saveT.running) reload()
-        onLoaded: root.migrate()
+        onLoaded: { root.migrate(); root.loaded = true }
         onAdapterUpdated: saveT.restart()
         onLoadFailed: error => {
             if (error === FileViewError.FileNotFound)
                 writeAdapter()   // primeira vez: cria o arquivo com os padroes
+            root.loaded = true   // valem os padroes
         }
 
         JsonAdapter {

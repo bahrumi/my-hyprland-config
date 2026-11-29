@@ -101,6 +101,13 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-11-29, Claude — boot com o desfoque padrão e sem o modo tradicional
+
+- Depois de reiniciar o PC, o granulado da moldura ficou forte (ruído 0,076 no Hyprland, contra 0,030 do usuário) e o modo de janelas tradicionais sumiu. O settings.json estava certo. Causa: o Settings lê o arquivo de forma assíncrona e o HyprSync começava antes, gravando o quickshell-blur.lua com os padrões (ruído 76, sem `mine:float_all`) e devolvendo o layout de botões do GTK. A regravação certa veio depois, mas o Hyprland já tinha recarregado (o plugin também força um recarregamento) e não recarregou de novo. Antes isso se corrigia sozinho porque o arquivo era regravado a cada troca de paleta; com a gravação só quando muda (`lastContent`), nada corrigia.
+- `Settings.loaded` (onLoaded/onLoadFailed) e o HyprSync só começa (`start()`) com ele. Conferência do início (`checkT`, 4 s depois, esperando o wallpaper e o plugin): lê `decoration:blur:noise` e, se não bater com `Settings.blurNoise`, avisa no log e faz `hyprctl reload` uma vez. Ensaio: valor errado forçado durante o início, corrigido pela conferência (aviso no log).
+- Configurações (em janela) e Aplicativos tinham dois fechar com o modo tradicional: o X próprio e o da barra do sistema. `HyprSync.sysBars` (plugin carregado e modo ligado) esconde o X próprio; sem a barra do sistema ele volta.
+- Ordem no hyprland.lua: hyprland-gui.lua (HyprMod: ruído 0,076, 4 passes, raio 3) vem antes do `pcall(require, "quickshell-blur")`; sem o arquivo do shell valem os do HyprMod.
+
 ### 2026-11-29, Claude — instalador com o desktop atual
 
 - `settings.default.json` (o que o install.sh instala numa máquina nova ou com --reset) agora é o desktop em uso: `scripts/gen-defaults.py` (na raiz do repositório) gera a partir do settings.json e copia o wallpaper para `quickshell/wallpapers/`. Repositório público: ficam de fora a chave do Wallhaven, o histórico do launcher, os visuais salvos, notas, prateleira, foto do banner, monitores, pastas, autostart e, do hyprCfg, teclado, mouse, cursor e VRR; qualquer valor com a pasta pessoal sai com aviso. 305 de 329 chaves.

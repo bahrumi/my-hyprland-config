@@ -133,7 +133,14 @@ Singleton {
     onRuleSigChanged: if (ready) timer.restart()
     onBlurSigChanged: if (ready) timer.restart()
 
-    Component.onCompleted: {
+    // so depois do settings.json lido (Settings.loaded): com os padroes, o arquivo do Hyprland saia sem as suas opcoes e o boot
+    // terminava com o desfoque padrao, sem o modo tradicional e com o layout dos botoes do GTK devolvido
+    Component.onCompleted: if (Settings.loaded) start()
+    Connections {
+        target: Settings
+        function onLoadedChanged() { if (Settings.loaded && !root.ready) root.start() }
+    }
+    function start(): void {
         lastRule = ruleSig
         lastTheme = themeActive
         lastAnim = animSig !== ""
@@ -144,6 +151,31 @@ Singleton {
         Qt.callLater(reapplyLive)   // bordas/sombra/botoes ao vivo: o arquivo nao traz mais as cores do tema
         if (floatOn) plugins.running = true
         syncAppButtons()
+        checkT.restart()
+    }
+    // conferencia do inicio: os recarregamentos do boot (o do arquivo, o do plugin) podem terminar com uma versao velha do arquivo, e
+    // nada mais o regrava (so muda quando as opcoes mudam). Confere uma opcao que o arquivo define e, se nao bater, recarrega uma vez
+    Timer {
+        id: checkT
+        interval: 4000
+        onTriggered: {
+            if (Wallpaper.busy || plugins.running) { restart(); return }
+            if (Settings.blurManaged) check.running = true
+        }
+    }
+    Process {
+        id: check
+        command: ["hyprctl", "-j", "getoption", "decoration:blur:noise"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let v = NaN
+                try { v = JSON.parse(text).float } catch (e) {}
+                if (!isNaN(v) && Math.abs(v - Settings.blurNoise / 1000) > 0.0005) {
+                    console.warn("HyprSync: o Hyprland nao esta com o arquivo do shell (ruido " + v + "); recarregando")
+                    Quickshell.execDetached(["hyprctl", "reload"])
+                }
+            }
+        }
     }
 
     // so regrava quando o texto muda: cada gravacao faz o Hyprland recarregar a config inteira
@@ -181,6 +213,8 @@ Singleton {
     readonly property bool floatOn: !!HyprConf.value("mine:float_all")
     property var before: null   // enderecos ja soltos ao ligar (so na memoria: depois de reiniciar o shell, desligar devolve todas)
     property bool barsLoaded: false   // plugin minebars carregado (a pagina Janelas mostra o andamento ou o problema)
+    // as janelas do Hyprland ganham a barra de botoes do sistema: as do shell (Configuracoes, Aplicativos) escondem o proprio X
+    readonly property bool sysBars: barsLoaded && floatOn
     property string barsMsg: ""
     property int barsGen: 0   // a cada carga do plugin (quem manda estado para ele, como a dock na lampada magica, manda de novo)
     readonly property bool barsBusy: plugins.running

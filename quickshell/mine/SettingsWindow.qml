@@ -577,7 +577,8 @@ Scope {
             // fundo da coluna de conteudo: segue o Vidro, mas nunca abaixo de 0.86 (texto de outra janela nao atravessa os rotulos)
             Rectangle { anchors.fill: parent; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, Math.max(0.86, Theme.gl(Theme.bg, 1).a)) }
 
-            UiButton { id: closeBtn; z: 10; anchors { right: parent.right; top: parent.top; margins: 14 } icon: "close"; kind: "ghost"; onClicked: Settings.settingsOpen = false }
+            // em janela com a barra do sistema (modo tradicional), fechar fica so nela
+            UiButton { id: closeBtn; z: 10; visible: !(root.windowed && HyprSync.sysBars); anchors { right: parent.right; top: parent.top; margins: 14 } icon: "close"; kind: "ghost"; onClicked: Settings.settingsOpen = false }
 
             // cabecalho das paginas antigas e da busca (as do kit trazem o proprio titulo)
             Item {
