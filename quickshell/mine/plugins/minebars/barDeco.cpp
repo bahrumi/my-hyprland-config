@@ -44,6 +44,21 @@ CHyprBar::CHyprBar(PHLWINDOW pWindow) : IHyprWindowDecoration(pWindow) {
     const auto PMONITOR         = pWindow->m_monitor.lock();
     PMONITOR->m_scheduledRecalc = true;
 
+    // Usa o mesmo destino do botao da Minebar para o pedido nativo desta janela.
+    m_clientStateRequest = pWindow->backend().m_events.stateRequest.listen([this](Desktop::View::SBackendStateRequest req) {
+        if (!req.minimized.value_or(false) || !g_pGlobalState->config.enabled->value())
+            return;
+        const auto win = m_pWindow.lock();
+        if (validMapped(win) && win->m_workspace && win->m_workspace->addressableName() != "special:min")
+            (void)Config::Actions::moveToWorkspace("special:min", true, win);
+    });
+
+    // Uma janela ja mapeada pode ganhar ou perder o pai ou se tornar modal.
+    m_clientTraitsChanged = pWindow->backend().m_events.traitsChanged.listen([this](Desktop::View::SBackendTraits) {
+        if (validMapped(m_pWindow))
+            updateRules();
+    });
+
     // button events
     m_pMouseButtonCallback = Event::bus()->m_events.input.mouse.button.listen([&](IPointer::SButtonEvent e, Event::SCallbackInfo& info) { onMouseButton(info, e); });
     m_pTouchDownCallback   = Event::bus()->m_events.input.touch.down.listen([&](ITouch::SDownEvent e, Event::SCallbackInfo& info) { onTouchDown(info, e); });
@@ -78,12 +93,14 @@ SDecorationPositioningInfo CHyprBar::getPositioningInfo() {
     const auto                 ENABLED    = g_pGlobalState->config.enabled->value();
     const auto                 PRECEDENCE = g_pGlobalState->config.barPrecedenceOverBorder->value();
 
+    if (m_hidden || !ENABLED)
+        return {};
     SDecorationPositioningInfo info;
-    info.policy         = m_hidden ? DECORATION_POSITION_ABSOLUTE : DECORATION_POSITION_STICKY;
+    info.policy         = DECORATION_POSITION_STICKY;
     info.edges          = DECORATION_EDGE_TOP;
     info.priority       = PRECEDENCE ? 10005 : 5000;
     info.reserved       = true;
-    info.desiredExtents = {{0, sc<int>(m_hidden || !ENABLED ? 0 : HEIGHT)}, {0, 0}};
+    info.desiredExtents = {{0, sc<int>(HEIGHT)}, {0, 0}};
     return info;
 }
 
@@ -140,15 +157,14 @@ bool CHyprBar::inputIsValid() {
 }
 
 void CHyprBar::onMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEvent e) {
-    if (!inputIsValid())
-        return;
-
     if (e.state != WL_POINTER_BUTTON_STATE_PRESSED) {
-        handleUpEvent(info);
+        if (!m_bTouchEv && (m_bCancelledDown || m_bDraggingThis || m_bDragPending))
+            handleUpEvent(info);
         return;
     }
 
-    handleDownEvent(info, std::nullopt);
+    if (inputIsValid())
+        handleDownEvent(info, std::nullopt);
 }
 
 void CHyprBar::onTouchDown(Event::SCallbackInfo& info, ITouch::SDownEvent e) {
@@ -171,6 +187,8 @@ void CHyprBar::onTouchUp(Event::SCallbackInfo& info, ITouch::SUpEvent e) {
 
 void CHyprBar::onMouseMove(Vector2D coords) {
     syncWobble();   // mine: arrasto pelo Super + mouse tambem solta a gelatina
+    if (m_hidden || !g_pGlobalState->config.enabled->value())
+        return;
     const auto box = assignedBoxGlobal();
     const auto relative = g_pInputManager->getMouseCoordsInternal() - box.pos();
     // ensure proper redraws of button icons on hover when using hardware cursors
@@ -820,7 +838,17 @@ void CHyprBar::updateWindow(PHLWINDOW pWindow) {
     damageEntire();
 }
 
+void CHyprBar::clearHover() {
+    if (g_pGlobalState->cursorOwner == this) {
+        g_pGlobalState->cursorOwner = nullptr;
+        g_pHyprRenderer->setCursorFromName("left_ptr");
+    }
+    m_bCursorSet = m_bButtonHovered = m_bBarHovered = false;
+}
+
 void CHyprBar::onConfigReloaded() {
+    if (!g_pGlobalState->config.enabled->value())
+        clearHover();
     m_bTitleColorChanged = true;
     m_pTextTex           = nullptr;
 
@@ -829,7 +857,8 @@ void CHyprBar::onConfigReloaded() {
 }
 
 void CHyprBar::damageEntire() {
-    g_pHyprRenderer->damageBox(assignedBoxGlobal());
+    if (!m_hidden && g_pGlobalState->config.enabled->value())
+        g_pHyprRenderer->damageBox(assignedBoxGlobal());
 }
 
 Vector2D CHyprBar::cursorRelativeToBar() {
@@ -841,6 +870,8 @@ eDecorationLayer CHyprBar::getDecorationLayer() {
 }
 
 uint64_t CHyprBar::getDecorationFlags() {
+    if (m_hidden || !g_pGlobalState->config.enabled->value())
+        return 0;
     return DECORATION_ALLOWS_MOUSE_INPUT | (g_pGlobalState->config.barPartOfWindow->value() ? DECORATION_PART_OF_MAIN_WINDOW : 0);
 }
 
@@ -875,15 +906,22 @@ void CHyprBar::updateRules() {
     m_bForcedTitleColor = std::nullopt;
     m_hidden            = false;
 
-    if (PWINDOW->m_ruleApplicator->m_otherProps.props.contains(g_pGlobalState->nobarRuleIdx))
-        m_hidden = truthy(PWINDOW->m_ruleApplicator->m_otherProps.props.at(g_pGlobalState->nobarRuleIdx)->effect);
+    const auto& props = PWINDOW->m_ruleApplicator->m_otherProps.props;
+    if (const auto rule = props.find(g_pGlobalState->nobarRuleIdx); rule != props.end()) {
+        const auto& value = rule->second->effect;
+        const auto traits = PWINDOW->backend().traits();
+        m_hidden = value == "main" ? !traits.modal && !traits.transient && !PWINDOW->backend().parent() : truthy(value);
+    }
     if (PWINDOW->m_ruleApplicator->m_otherProps.props.contains(g_pGlobalState->barColorRuleIdx))
         m_bForcedBarColor = CHyprColor(Config::ParserUtils::parseColor(PWINDOW->m_ruleApplicator->m_otherProps.props.at(g_pGlobalState->barColorRuleIdx)->effect).value_or(0));
     if (PWINDOW->m_ruleApplicator->m_otherProps.props.contains(g_pGlobalState->titleColorRuleIdx))
         m_bForcedTitleColor = CHyprColor(Config::ParserUtils::parseColor(PWINDOW->m_ruleApplicator->m_otherProps.props.at(g_pGlobalState->titleColorRuleIdx)->effect).value_or(0));
 
-    if (prevHidden != m_hidden)
+    if (prevHidden != m_hidden) {
+        g_pHyprRenderer->damageBox(assignedBoxGlobal());
+        clearHover();
         g_pDecorationPositioner->repositionDeco(this);
+    }
     if (prevForcedTitleColor != m_bForcedTitleColor)
         m_bTitleColorChanged = true;
 }

@@ -22,6 +22,14 @@ O que mudou em relação ao hyprbars:
   desfoque ao vivo da cópia limpa do fundo (`blurMainFramebuffer`, com as outras janelas) como textura, que respeita a
   translação, cortado no formato dela pela área de desenho; sem a cópia, o desfoque pronto do wallpaper.
 
+## Barras próprias dos aplicativos
+
+Em **Configurações → Janelas → Tradicional → Barra de botões**, o campo **Usar a barra do aplicativo** recebe classes do Hyprland separadas por vírgula. Cada classe é comparada por inteiro. O padrão inclui `Chatgpt` (Codex), `com.anthropic.Claude` e `org.gnome.FileRoller`. Uma janela modal ou vinculada à janela de origem conserva a Minebar. Apagar uma classe devolve a barra ao aplicativo. Para consultar as classes abertas, use `hyprctl clients`.
+
+Em aplicativos com opção de moldura do sistema, como o Brave, ative essa opção dentro do aplicativo e deixe a classe fora da lista. A aplicação continua gerenciando as abas. O shell guarda os pedidos nativos de minimizar no workspace especial `min`, que a dock já sabe restaurar.
+
+A regra interna `minebars:no_bar = "main"` atende às janelas principais da lista. Regras explícitas existentes com valor booleano continuam valendo. [Decoração no Wayland](https://github.com/wayland-mirror/wayland-protocols/blob/main/unstable/xdg-decoration/xdg-decoration-unstable-v1.xml)
+
 ## Compilar
 
 `load.sh` compila contra os cabeçalhos que o pacote `hyprland` instala em `/usr/include/hyprland` (precisa de `make`, `g++` e

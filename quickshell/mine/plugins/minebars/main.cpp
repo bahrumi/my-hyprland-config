@@ -31,15 +31,14 @@ APICALL EXPORT std::string PLUGIN_API_VERSION() {
 }
 
 static void onNewWindow(PHLWINDOW window) {
-    if (true) {
-        if (std::ranges::any_of(window->presentation().decorations(), [](const auto& d) { return d->getDisplayName() == "Minebar"; }))
-            return;
+    if (std::ranges::any_of(window->presentation().decorations(), [](const auto& d) { return d->getDisplayName() == "Minebar"; }))
+        return;
 
-        auto bar = Hyprutils::Memory::makeShared<CHyprBar>(window);
-        g_pGlobalState->bars.emplace_back(bar);
-        bar->m_self = bar;
-        HyprlandAPI::addWindowDecoration(PHANDLE, window, std::move(bar));
-    }
+    auto bar = Hyprutils::Memory::makeShared<CHyprBar>(window);
+    g_pGlobalState->bars.emplace_back(bar);
+    bar->m_self = bar;
+    HyprlandAPI::addWindowDecoration(PHANDLE, window, bar);
+    bar->updateRules();
 }
 
 static void onPreConfigReload() {

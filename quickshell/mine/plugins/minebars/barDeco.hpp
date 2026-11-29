@@ -83,6 +83,7 @@ class CHyprBar : public IHyprWindowDecoration {
     void                       renderBarTitle(const Vector2D& bufferSize, const float scale);
     void renderBarButtons(Render::CRenderContext& ctx, CBox* barBox, const float scale, const float a);
     void renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, const float scale, const float a);
+    void clearHover();
     void damageOnButtonHover(Vector2D coords, double width);
 
     bool inputIsValid();
@@ -102,6 +103,8 @@ class CHyprBar : public IHyprWindowDecoration {
 
     CBox assignedBoxGlobal();
 
+    CHyprSignalListener m_clientStateRequest;
+    CHyprSignalListener m_clientTraitsChanged;
     CHyprSignalListener m_pMouseButtonCallback;
     CHyprSignalListener m_pTouchDownCallback;
     CHyprSignalListener m_pTouchUpCallback;

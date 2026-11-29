@@ -45,6 +45,7 @@ Singleton {
         { key: "mine:bars_style", group: "bars", label: "Estilo dos botões", type: "seg", options: [["glass", "Vidro"], ["theme", "Cores do tema"], ["mac", "macOS"], ["icons", "Só ícones"]] },
         { key: "mine:bars_mac_colors", group: "bars", label: "Cores dos botões", desc: "No estilo macOS", type: "seg", options: [["classic", "Clássicas"], ["theme", "Do tema"], ["none", "Sem cor"]] },
         { key: "mine:bars_side", group: "bars", label: "Lado dos botões", type: "seg", options: [["right", "Direita"], ["left", "Esquerda"]] },
+        { key: "mine:bars_app_headers", group: "bars", label: "Usar a barra do aplicativo", desc: "Classes de janela separadas por vírgula. Os diálogos continuam com a barra do shell.", type: "text" },
         { key: "mine:bars_hover", group: "bars", label: "Botões só ao passar o mouse", desc: "A barra fica limpa até o mouse chegar nela", type: "switch" },
         { key: "mine:bars_height", group: "bars", label: "Altura da barra", type: "slider", from: 24, to: 44, suffix: " px" },
         { key: "mine:float_all", group: "layout", label: "Janelas tradicionais", desc: "Soltas como no Windows ou no GNOME, com encaixe nas bordas e botões de minimizar, maximizar e fechar. Desligar volta ao lado a lado", type: "switch" },
@@ -99,7 +100,7 @@ Singleton {
     property var cur: ({})            // valores lidos do Hyprland
     property var monitors: []
     // padroes das opcoes proprias (mine:*) que nao vem do Hyprland
-    readonly property var mineDefaults: ({ "mine:bars_mac_colors": "classic", "mine:bars_style": "glass", "mine:bars_side": "right", "mine:bars_hover": false, "mine:bars_height": 32 })
+    readonly property var mineDefaults: ({ "mine:bars_app_headers": "Chatgpt, com.anthropic.Claude, org.gnome.FileRoller", "mine:bars_mac_colors": "classic", "mine:bars_style": "glass", "mine:bars_side": "right", "mine:bars_hover": false, "mine:bars_height": 32 })
     function value(key) {
         if (key === "decoration:rounding" && !Settings.roundCustom) return windowRound
         if (cfg[key] === undefined && mineDefaults[key] !== undefined) return mineDefaults[key]
@@ -201,6 +202,10 @@ Singleton {
         const off = "if hl.plugin and hl.plugin.hyprbars then\n    hl.config({ plugin = { hyprbars = { enabled = false } } })\nend\n"
         const g = off + "if hl.plugin and hl.plugin.minebars then\n"
         if (!on) return g + "    hl.config({ plugin = { minebars = { enabled = false } } })\nend"
+        // Classes literais: o usuario pode colar IDs com pontos, espacos ou outros caracteres de regexp.
+        const ids = String(value("mine:bars_app_headers") ?? "").split(",").map(s => s.trim()).filter(s => s && !/[\x00-\x1f\x7f]/.test(s))
+        const patterns = [...new Set(ids)].map(s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+        const headers = patterns.length ? '    hl.window_rule({ name = "mine-app-headers", match = { class = ' + luaVal("^(" + patterns.join("|") + ")$") + ' }, ["minebars:no_bar"] = "main" })\n' : ""
         // estilos: vidro (neutro claro/escuro), cores do tema (as cores entram ao vivo pelo barsLive, sem recarregar), macOS
         // (vermelho/amarelo/verde, icone so ao passar o mouse) e so icones (sem circulo). Esquerda segue a ordem do macOS
         const style = value("mine:bars_style"), left = value("mine:bars_side") === "left", h = Math.round(value("mine:bars_height"))
@@ -214,7 +219,7 @@ Singleton {
         const close = b("\u{F0156}", "hyprctl dispatch 'hl.dsp.window.close()'", tint("rgb(ff5f57)"), mink("rgba(4d000099)"))
         const max = b("\u{F0293}", maxCmd, tint("rgb(28c840)"), mink("rgba(00330099)"))
         const min = b("\u{F05B0}", "hyprctl dispatch 'hl.dsp.window.move({ workspace = \"special:min\", follow = false })'", tint("rgb(febc2e)"), mink("rgba(5a3a0099)"))
-        return g + '    hl.config({ plugin = { minebars = { enabled = true, bar_height = ' + h + ', bar_color = "' + bar + '", bar_blur = true, bar_title_enabled = false,'
+        return g + headers + '    hl.config({ plugin = { minebars = { enabled = true, bar_height = ' + h + ', bar_color = "' + bar + '", bar_blur = true, bar_title_enabled = false,'
             + ' bar_part_of_window = true, bar_precedence_over_border = true, bar_buttons_alignment = "' + (left ? "left" : "right") + '", bar_padding = 10,'
             + ' bar_button_padding = ' + (mac ? 7 : 8) + ', icon_on_hover = ' + mac + ', buttons_on_hover = ' + !!value("mine:bars_hover") + ','
             + ' bar_text_font = "JetBrainsMono Nerd Font Propo", bar_text_size = ' + (mac ? 8 : 11) + ', on_double_click = [[' + maxCmd + ']] } } })\n'
