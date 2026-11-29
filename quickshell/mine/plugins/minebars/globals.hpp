@@ -23,7 +23,9 @@ struct SHyprButton {
     std::string          icon    = "";
     CHyprColor           fromBg, toBg, fromFg, toFg;   // mine: transicao de cor do restyle
     SP<Render::ITexture> iconTex;
-    std::optional<float> m_fIconScale;
+    float                iconScale = 0;
+    CHyprColor           iconColor;
+    std::string          iconFont;
 };
 
 class CHyprBar;
@@ -32,7 +34,7 @@ struct SGlobalState {
     std::vector<SHyprButton>  buttons;
     void*                     cursorOwner = nullptr;   // mine: barra que pos o cursor de redimensionar
     // mine: transicao das cores dos botoes (restyle com duration): os circulos sao redesenhados a cada quadro com a cor do momento
-    bool                                  styling = false, styleFg = false;
+    bool                                  styling = false, styleFg = false, styleSampled = false;
     std::chrono::steady_clock::time_point styleStart;
     float                                 styleMs = 0;
     std::vector<WP<CHyprBar>> bars;

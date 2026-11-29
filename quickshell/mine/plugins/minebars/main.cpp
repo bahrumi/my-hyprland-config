@@ -135,9 +135,9 @@ int newLuaButton(lua_State* L) {
     button.fromFg = button.toFg = button.fgcol;
     g_pGlobalState->buttons.push_back(std::move(button));
 
-    for (auto& b : g_pGlobalState->bars) {
-        b->m_bButtonsDirty = true;
-    }
+    for (auto& bar : g_pGlobalState->bars)
+        if (bar)
+            bar->damageEntire();
 
     return 0;
 }
@@ -195,6 +195,7 @@ int restyleLua(lua_State* L) {
         }
     }
     if (duration > 0) {
+        g_pGlobalState->styleSampled = false;
         g_pGlobalState->styling    = true;
         g_pGlobalState->styleFg    = g_pGlobalState->styleFg || colors[1].has_value();
         g_pGlobalState->styleStart = std::chrono::steady_clock::now();
@@ -203,7 +204,6 @@ int restyleLua(lua_State* L) {
     for (auto& b : g_pGlobalState->bars) {
         if (!b)
             continue;
-        b->m_bButtonsDirty = true;
         b->damageEntire();
     }
     return 0;
@@ -292,6 +292,9 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
     static auto P4 = Event::bus()->m_events.config.preReload.listen([&] { onPreConfigReload(); });
     static auto P5 = Event::bus()->m_events.config.reloaded.listen([&] { onConfigReloaded(); });
+
+    // A primeira barra desenhada amostra a paleta para toda a passada deste monitor.
+    static auto preRender = Event::bus()->m_events.render.pre.listen([](PHLMONITOR) { g_pGlobalState->styleSampled = false; });
 
     // add deco to existing windows
     for (auto& w : Desktop::windowState()->windows()) {

@@ -28,13 +28,16 @@ Item {
     implicitWidth: vertical ? isz + 8 : list.implicitWidth
     implicitHeight: vertical ? list.implicitHeight : isz + 8
 
-    readonly property var ignore: String(opts.ignore ?? "").trim().split(/\s+/).filter(x => x)
+    readonly property var ignore: String(opts.ignore ?? "").trim().split(/\s+/).filter(Boolean).map(p => {
+        if (p.length > 2 && p.startsWith("/") && p.endsWith("/")) {
+            try { return { regex: new RegExp(p.slice(1, -1), "i") } } catch (e) { return null }
+        }
+        const prefix = p.endsWith("*")
+        return { prefix: prefix, text: (prefix ? p.slice(0, -1) : p).toLowerCase() }
+    }).filter(Boolean)
     function ignored(cls) {
         const c = cls.toLowerCase()
-        return ignore.some(p => {
-            if (p.length > 2 && p.startsWith("/") && p.endsWith("/")) { try { return new RegExp(p.slice(1, -1), "i").test(cls) } catch (e) { return false } }
-            return p.endsWith("*") ? c.startsWith(p.slice(0, -1).toLowerCase()) : c === p.toLowerCase()
-        })
+        return ignore.some(p => p.regex ? p.regex.test(cls) : (p.prefix ? c.startsWith(p.text) : c === p.text))
     }
     readonly property var wins: Hyprland.toplevels.values.filter(t => t.lastIpcObject && t.lastIpcObject.class && !ignored(t.lastIpcObject.class))
     // os .desktop sao lidos depois do shell subir (no boot, ainda mais): o dock refaz a busca quando a lista chega
@@ -56,7 +59,11 @@ Item {
         })
         for (const t of wins) {
             const cls = t.lastIpcObject.class
-            if (!byClass.has(cls)) byClass.set(cls, termPinned && (termKeys.indexOf(keyOf(cls).toLowerCase()) >= 0 || termKeys.indexOf(cls.toLowerCase()) >= 0) ? "terminal" : keyOf(cls))
+            if (!byClass.has(cls)) {
+                const id = keyOf(cls)
+                const isTerminal = termPinned && (termKeys.includes(cls.toLowerCase()) || termKeys.includes(id.toLowerCase()))
+                byClass.set(cls, isTerminal ? "terminal" : id)
+            }
             const k = byClass.get(cls)
             let a = byId.get(k)
             if (!a) {

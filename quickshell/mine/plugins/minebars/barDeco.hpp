@@ -43,8 +43,6 @@ class CHyprBar : public IHyprWindowDecoration {
 
     virtual uint64_t                   getDecorationFlags();
 
-    bool                               m_bButtonsDirty = true;
-
     virtual std::string                getDisplayName();
 
     PHLWINDOW                          getOwner();
@@ -56,8 +54,6 @@ class CHyprBar : public IHyprWindowDecoration {
     WP<CHyprBar>                       m_self;
 
   private:
-    SBoxExtents                m_seExtents;
-
     PHLWINDOWREF               m_pWindow;
 
     CBox                       m_bAssignedBox;
@@ -87,7 +83,7 @@ class CHyprBar : public IHyprWindowDecoration {
     void                       renderBarTitle(const Vector2D& bufferSize, const float scale);
     void renderBarButtons(Render::CRenderContext& ctx, CBox* barBox, const float scale, const float a);
     void renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, const float scale, const float a);
-    void damageOnButtonHover();
+    void damageOnButtonHover(Vector2D coords, double width);
 
     bool inputIsValid();
     void onMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEvent e);
@@ -99,7 +95,7 @@ class CHyprBar : public IHyprWindowDecoration {
     void handleDownEvent(Event::SCallbackInfo& info, std::optional<ITouch::SDownEvent> touchEvent);
     void handleUpEvent(Event::SCallbackInfo& info);
     bool startTopEdgeResize(Event::SCallbackInfo& info, PHLWINDOW window, const Vector2D& coords);
-    Layout::eRectCorner resizeEdge(PHLWINDOW window, const Vector2D& coords);
+    Layout::eRectCorner resizeEdge(PHLWINDOW window, const Vector2D& coords, double width);
     void                syncWobble();
     void handleMovement();
     bool doButtonPress(Config::INTEGER barPadding, Config::INTEGER barButtonPadding, Config::INTEGER barHeight, Vector2D COORDS, bool BUTTONSRIGHT);
@@ -121,9 +117,6 @@ class CHyprBar : public IHyprWindowDecoration {
     bool                m_bDragPending   = false;
     bool                m_bCancelledDown = false;
     int                 m_touchId        = 0;
-
-    // store hover state for buttons as a bitfield
-    unsigned int m_iButtonHoverState = 0;
 
     // for dynamic updates
     int    m_iLastHeight = 0;
