@@ -37,7 +37,7 @@ Lista completa: [docs/RECURSOS.md](docs/RECURSOS.md).
 ## Instalar
 
 ```bash
-git clone https://github.com/neverevis/my-hyprland-config
+git clone https://github.com/bahramix/my-hyprland-config
 cd my-hyprland-config
 ./install.sh
 ```
