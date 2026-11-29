@@ -101,6 +101,12 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-11-29, Claude — instalador com o desktop atual
+
+- `settings.default.json` (o que o install.sh instala numa máquina nova ou com --reset) agora é o desktop em uso: `scripts/gen-defaults.py` (na raiz do repositório) gera a partir do settings.json e copia o wallpaper para `quickshell/wallpapers/`. Repositório público: ficam de fora a chave do Wallhaven, o histórico do launcher, os visuais salvos, notas, prateleira, foto do banner, monitores, pastas, autostart e, do hyprCfg, teclado, mouse, cursor e VRR; qualquer valor com a pasta pessoal sai com aviso. 305 de 329 chaves.
+- install.sh: copia os wallpapers do repositório para a pasta de wallpapers (sem sobrescrever), aponta `wallpaper` para o dele e tira da dock os fixados sem .desktop na máquina (terminal e Arquivos ficam). Testado com uma pasta pessoal falsa.
+- Para atualizar o padrão depois: `python3 scripts/gen-defaults.py` e conferir o diff.
+
 ### 2026-11-29, Claude — janela minimizada sumindo da dock e lâmpada mágica refinada
 
 - Bug: abrir um app e minimizar às vezes tirava a janela da dock (fixados sem o pontinho; os outros sumiam), sem caminho de volta. A dock só listava janelas com `lastIpcObject.class`, que o Quickshell só preenche relendo a lista; a releitura do foco chega antes de a janela nova existir para ele, e a do `Settings.qml` só roda com os cantos automáticos. `diag wins()` (novo) mostrou a janela nova com `cls=undefined` e `app=minebars-sonda`. Agora a dock usa `clsOf` (classe do Hyprland ou o appId do Wayland) e `addrOf` ("0x" + `address` do objeto), e o HyprSync relê a lista 60 ms depois de `openwindow` e `movewindowv2`. Ensaio: aberta e minimizada, a janela aparece na dock com o pontinho.

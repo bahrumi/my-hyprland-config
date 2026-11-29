@@ -355,16 +355,26 @@ run cp -a "$HERE"/quickshell/mine/. "$QS_DIR"/
 if [ "$RESET" = 1 ] || [ ! -f "$QS_DIR/settings.json" ]; then
     # pastas do usuario (XDG): a Imagens/Videos do portugues ou Pictures/Videos do ingles
     PICS="$(tilde "$(xdg_dir PICTURES Pictures)")"; VIDS="$(tilde "$(xdg_dir VIDEOS Videos)")"
-    if [ "$DRY" = 1 ]; then note "[dry-run] settings.json padrao (wallpapers em $PICS/Wallpapers, capturas em $PICS/Screenshots, gravacoes em $VIDS/Recordings)"
+    if [ "$DRY" = 1 ]; then note "[dry-run] settings.json padrao (wallpapers em $PICS/Wallpapers, com os do repositorio; capturas em $PICS/Screenshots, gravacoes em $VIDS/Recordings)"
     else
-        python3 - "$HERE/quickshell/settings.default.json" "$QS_DIR/settings.json" "$PICS" "$VIDS" <<'PY'
-import json, sys
-src, dst, pics, vids = sys.argv[1:5]
+        python3 - "$HERE/quickshell/settings.default.json" "$QS_DIR/settings.json" "$PICS" "$VIDS" "$HERE/quickshell/wallpapers" <<'PY'
+import glob, json, os, shutil, sys
+src, dst, pics, vids, wps = sys.argv[1:6]
 d = json.load(open(src, encoding="utf-8"))
 d["wpDir"] = pics + "/Wallpapers"; d["shotDir"] = pics + "/Screenshots"; d["recDir"] = vids + "/Recordings"
+# o desktop do repositorio: os wallpapers vao para a pasta de wallpapers (sem trocar os que ja existem) e o padrao aponta para o dele
+wpdir = os.path.expanduser(d["wpDir"]); os.makedirs(wpdir, exist_ok=True)
+for f in glob.glob(os.path.join(wps, "*")):
+    if not os.path.exists(os.path.join(wpdir, os.path.basename(f))): shutil.copy2(f, wpdir)
+if d.get("wallpaper") and "/" not in d["wallpaper"]:
+    p = os.path.join(wpdir, d["wallpaper"]); d["wallpaper"] = p if os.path.isfile(p) else ""
+# dock: so o que existe nesta maquina (terminal e Arquivos sempre; o .desktop do Arquivos e instalado logo depois)
+dirs = [os.path.expanduser("~/.local/share")] + (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+has = lambda i: any(os.path.isfile(os.path.join(x, "applications", i + ".desktop")) for x in dirs)
+d["dockPinned"] = [i for i in d.get("dockPinned", []) if i in ("terminal", "mine-files") or has(i)]
 json.dump(d, open(dst, "w", encoding="utf-8"), indent=2, ensure_ascii=False); open(dst, "a").write("\n")
 PY
-        say "settings.json padrao instalado"
+        say "settings.json padrao instalado (o desktop do repositorio, com o wallpaper dele em $PICS/Wallpapers)"
     fi
 else
     say "Mantendo o seu settings.json (use --reset para trocar pelo padrao)"
