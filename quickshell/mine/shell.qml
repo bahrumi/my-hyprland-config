@@ -7,6 +7,7 @@
 // Recarregue com: mine-shell restart
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.SystemTray
 import QtQuick
@@ -123,6 +124,12 @@ ShellRoot {
             return "ok " + ThemeFade.layers.filter(l => l.canFade).length + " janelas"
         }
         function bars(): string { return HyprConf.barsLive(0) + " | carregado=" + HyprSync.barsLoaded + " msg=" + HyprSync.barsMsg }   // cores da barra das janelas tradicionais
+        function looks(): string { return JSON.stringify(Looks.snapshot(["windows"])) }   // o que o grupo Janelas de um visual guardaria agora
+        // janelas como o Quickshell as ve (a dock so lista as que tem classe no lastIpcObject)
+        function wins(): string {
+            return Hyprland.toplevels.values.map(t => (t.address ?? "?") + " cls=" + (t.lastIpcObject ? t.lastIpcObject.class : "-") + " app=" + (t.wayland ? t.wayland.appId : "-")
+                + " ws=" + (t.workspace ? t.workspace.name : "-")).join("\n")
+        }
         function bench(ms: int): string { benchFA.times = []; benchT.interval = Math.max(200, ms); benchT.restart(); benchFA.running = true; return "ok" }
         function report(): string {
             const t = benchFA.times.map(x => Math.round(x * 1000)), s = t.slice().sort((a, b) => a - b)

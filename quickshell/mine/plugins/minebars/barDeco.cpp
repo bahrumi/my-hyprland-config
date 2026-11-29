@@ -8,6 +8,7 @@
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
 #include <hyprland/src/desktop/view/window/WindowEffectsController.hpp>
+#include <hyprland/src/desktop/view/window/WindowFullscreenPolicy.hpp>
 #include <hyprland/src/desktop/view/LayerSurface.hpp>
 #include <hyprland/src/helpers/MiscFunctions.hpp>
 #include <hyprland/src/keybinds/Manager.hpp>
@@ -25,10 +26,12 @@
 #include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/layout/LayoutManager.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
+#include <hyprland/src/render/Framebuffer.hpp>
 #include <hyprland/src/state/MonitorState.hpp>
 
 #include "globals.hpp"
 #include "BarPassElement.hpp"
+#include "genie.hpp"
 
 #include <climits>
 
@@ -46,11 +49,27 @@ CHyprBar::CHyprBar(PHLWINDOW pWindow) : IHyprWindowDecoration(pWindow) {
 
     // Usa o mesmo destino do botao da Minebar para o pedido nativo desta janela.
     m_clientStateRequest = pWindow->backend().m_events.stateRequest.listen([this](Desktop::View::SBackendStateRequest req) {
-        if (!req.minimized.value_or(false) || !g_pGlobalState->config.enabled->value())
-            return;
         const auto win = m_pWindow.lock();
-        if (validMapped(win) && win->m_workspace && win->m_workspace->addressableName() != "special:min")
-            (void)Config::Actions::moveToWorkspace("special:min", true, win);
+        if (!g_pGlobalState->config.enabled->value() || !validMapped(win))
+            return;
+        if (req.minimized.value_or(false))
+            Genie::minimize(win);   // com a lampada magica, se ligada
+        // mine: maximizar pelo aplicativo faz o mesmo que o botao (prende entre a moldura e as barras). So quando o pedido nativo
+        // esta bloqueado por nos (syncMaximize); um suppress_event do usuario continua valendo. O app nunca recebe o estado
+        // maximizado, entao pede maximizar de novo para soltar; um pedido repetido logo em seguida nao desfaz o primeiro
+        if (!req.maximized.has_value() || !m_bMaxHeld)
+            return;
+        if (!win->fullscreenPolicy().requestSuppression().maximize) {
+            m_bMaxHeld = false;   // algo desfez o bloqueio (regra reaplicada): o Hyprland ja tratou este pedido
+            syncMaximize();
+            return;
+        }
+        const auto now = std::chrono::steady_clock::now();
+        if (now - m_lastMaxRequest < std::chrono::milliseconds(300))
+            return;
+        m_lastMaxRequest = now;
+        if (*req.maximized || !win->isFloating())
+            (void)Config::Actions::floatWindow(*req.maximized ? Config::Actions::eTogglableAction::TOGGLE_ACTION_TOGGLE : Config::Actions::eTogglableAction::TOGGLE_ACTION_ENABLE, win);
     });
 
     // Uma janela ja mapeada pode ganhar ou perder o pai ou se tornar modal.
@@ -77,6 +96,7 @@ CHyprBar::CHyprBar(PHLWINDOW pWindow) : IHyprWindowDecoration(pWindow) {
         PW->m_ruleApplicator->noWobble().set(true, Desktop::Types::PRIORITY_LAYOUT);
         m_bWobbleHeld = true;
     }
+    syncMaximize();
 }
 
 CHyprBar::~CHyprBar() {
@@ -84,6 +104,12 @@ CHyprBar::~CHyprBar() {
     if (m_bWobbleHeld)
         if (const auto PWINDOW = m_pWindow.lock())
             PWINDOW->m_ruleApplicator->noWobble().unset(Desktop::Types::PRIORITY_LAYOUT);
+    if (m_bMaxHeld)
+        if (const auto PWINDOW = m_pWindow.lock()) {
+            auto sup     = PWINDOW->fullscreenPolicy().requestSuppression();
+            sup.maximize = false;
+            PWINDOW->fullscreenPolicy().setRequestSuppression(sup);
+        }
     if (g_pGlobalState->cursorOwner == this)   // mine: a janela fechou com o cursor de redimensionar
         g_pGlobalState->cursorOwner = nullptr;
 }
@@ -625,8 +651,10 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
 
     color.a *= a;
     const bool BUTTONSRIGHT = ALIGNBUTTONS != "left";
-    // mine: deformada, o desfoque e a cor sao desenhados mais abaixo (ramo TRANSFORMED), como textura
-    const bool TRANSFORMED  = PWINDOW->effects().hasActiveTransformers();
+    // mine: deformada, o desfoque e a cor sao desenhados mais abaixo (ramo TRANSFORMED), como textura. O mesmo vale para um
+    // quadro sem mascara (stencil): a foto da janela que o Hyprland anima ao fechar nao tem, e a sobra de 3x o raio saia inteira
+    const bool NOSTENCIL    = !ctx.m_data.currentFB || !ctx.m_data.currentFB->getStencilTex();
+    const bool TRANSFORMED  = PWINDOW->effects().hasActiveTransformers() || NOSTENCIL;
     const bool SHOULDBLUR   = ENABLEBLUR && *PENABLEBLURGLOBAL && color.a < 1.F && !TRANSFORMED;
 
     if (HEIGHT < 1) {
@@ -710,6 +738,24 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
         g_pHyprOpenGL->renderRect(ctx, tall, color,
                                   CHyprOpenGLImpl::SRectRenderData{.damage = &clip, .round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower()});
     } else {
+        // mine: o renderRect com desfoque usa uma mascara propria (apaga a nossa) e pinta a cor por cima sem mascara: a cor da sobra
+        // de 3x o raio ia para baixo da janela e aparecia enquanto ela esmaece ao abrir (faixa escura sob a barra). Entao o desfoque
+        // vem antes e so na barra e nas juncoes (os quadradinhos do raio sob as pontas), e a cor depois, com a nossa mascara
+        if (SHOULDBLUR) {
+            const double R = std::ceil(scaledRounding) + 1;
+            CRegion      clip{exactBarBox};
+            if (R > 1) {
+                clip.add(CBox{exactBarBox.x, exactBarBox.y + exactBarBox.h, R, R});
+                clip.add(CBox{exactBarBox.x + exactBarBox.w - R, exactBarBox.y + exactBarBox.h, R, R});
+            }
+            g_pHyprOpenGL->renderRect(ctx, titleBarBox, CHyprColor(color.r, color.g, color.b, 0.F),
+                                      CHyprOpenGLImpl::SRectRenderData{.damage        = &clip,
+                                                                       .round         = sc<int>(scaledRounding),
+                                                                       .roundingPower = m_pWindow->presentation().roundingPower(),
+                                                                       .blur          = true,
+                                                                       .blurA         = a});
+        }
+
         g_pHyprOpenGL->scissor(ctx, titleBarBox);
 
         if (ROUNDING) {
@@ -743,13 +789,8 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
             glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
         }
 
-        if (SHOULDBLUR)
-            g_pHyprOpenGL->renderRect(
-                ctx, titleBarBox, color,
-                CHyprOpenGLImpl::SRectRenderData{.round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower(), .blur = true, .blurA = a});
-        else
-            g_pHyprOpenGL->renderRect(ctx, titleBarBox, color,
-                                      CHyprOpenGLImpl::SRectRenderData{.round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower()});
+        g_pHyprOpenGL->renderRect(ctx, titleBarBox, color,
+                                  CHyprOpenGLImpl::SRectRenderData{.round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower()});
     }
 
     // render title
@@ -846,7 +887,28 @@ void CHyprBar::clearHover() {
     m_bCursorSet = m_bButtonHovered = m_bBarHovered = false;
 }
 
+// mine: com a barra ligada, o maximizar nativo fica bloqueado nesta janela e o pedido do app vai pelo stateRequest. So devolve o
+// bloqueio que nos mesmos pusemos (um suppress_event "maximize" do usuario fica como esta)
+void CHyprBar::syncMaximize() {
+    const auto PWINDOW = m_pWindow.lock();
+    if (!PWINDOW)
+        return;
+    auto&      policy = PWINDOW->fullscreenPolicy();
+    auto       sup    = policy.requestSuppression();
+    const bool WANT   = g_pGlobalState->config.enabled->value();
+    if (WANT && !sup.maximize) {
+        sup.maximize = true;
+        policy.setRequestSuppression(sup);
+        m_bMaxHeld = true;
+    } else if (!WANT && m_bMaxHeld) {
+        sup.maximize = false;
+        policy.setRequestSuppression(sup);
+        m_bMaxHeld = false;
+    }
+}
+
 void CHyprBar::onConfigReloaded() {
+    syncMaximize();
     if (!g_pGlobalState->config.enabled->value())
         clearHover();
     m_bTitleColorChanged = true;
@@ -924,6 +986,7 @@ void CHyprBar::updateRules() {
     }
     if (prevForcedTitleColor != m_bForcedTitleColor)
         m_bTitleColorChanged = true;
+    syncMaximize();   // as regras podem ter refeito o bloqueio de eventos da janela
 }
 
 void CHyprBar::damageOnButtonHover(Vector2D coords, double width) {

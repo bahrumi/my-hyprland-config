@@ -51,6 +51,8 @@ struct SGlobalState {
         SP<Config::Values::CIntValue>        barButtonPadding;
         SP<Config::Values::CBoolValue>       barBlur, barTitleEnabled, barPartOfWindow, barPrecedenceOverBorder, enabled, iconOnHover, buttonsOnHover;
         SP<Config::Values::CStringValue>     barTextFont, barTextAlign, barButtonsAlignment, onDoubleClick;
+        SP<Config::Values::CBoolValue>       genie;          // mine: lampada magica ao minimizar
+        SP<Config::Values::CIntValue>        genieDuration;  // ms
     } config;
 };
 

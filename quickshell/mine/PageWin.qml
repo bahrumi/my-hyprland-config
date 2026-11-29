@@ -211,6 +211,13 @@ SetPage {
             SetHypr { sub: true; keys: ["decoration:wobble:intensity", "decoration:wobble:stiffness", "decoration:wobble:damping"] }
         }
     }
+    SetSection {
+        property string tabKey: "classic"
+        visible: page.tab === "classic"
+        title: "Lâmpada mágica"; icon: "minimize"
+        subtitle: "Minimizar escorre a janela até o ícone dela na dock; restaurar faz o caminho de volta"
+        SetHypr { keys: ["mine:genie"] }
+    }
 
     // ---- foco e layout ----
     SetSection {

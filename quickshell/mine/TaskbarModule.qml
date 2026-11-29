@@ -39,7 +39,11 @@ Item {
         const c = cls.toLowerCase()
         return ignore.some(p => p.regex ? p.regex.test(cls) : (p.prefix ? c.startsWith(p.text) : c === p.text))
     }
-    readonly property var wins: Hyprland.toplevels.values.filter(t => t.lastIpcObject && t.lastIpcObject.class && !ignored(t.lastIpcObject.class))
+    // classe e endereco sem depender do lastIpcObject, que so chega quando o Quickshell rele a lista de janelas: a janela recem-aberta
+    // vinha sem classe, ficava fora da dock e, minimizada, sem caminho de volta
+    function clsOf(t) { return (t.lastIpcObject && t.lastIpcObject.class) || (t.wayland && t.wayland.appId) || "" }
+    function addrOf(t) { return "0x" + t.address }
+    readonly property var wins: Hyprland.toplevels.values.filter(t => { const c = clsOf(t); return c !== "" && !ignored(c) })
     // os .desktop sao lidos depois do shell subir (no boot, ainda mais): o dock refaz a busca quando a lista chega
     readonly property int entriesN: DesktopEntries.applications.values.length
     function entryOf(cls) { entriesN; return DesktopEntries.heuristicLookup(cls) }
@@ -58,7 +62,7 @@ Item {
             return app
         })
         for (const t of wins) {
-            const cls = t.lastIpcObject.class
+            const cls = clsOf(t)
             if (!byClass.has(cls)) {
                 const id = keyOf(cls)
                 const isTerminal = termPinned && (termKeys.includes(cls.toLowerCase()) || termKeys.includes(id.toLowerCase()))
@@ -88,12 +92,12 @@ Item {
         items.push({ text: "Abrir nova janela", icon: "plus", fn: () => { if (e) e.execute() } })
         if (a.wins.length) {
             items.push({ sep: true }, { header: "Mover para o workspace" })
-            items.push({ wsrow: true, fn: n => hypr('hl.dsp.window.move({ workspace = ' + n + ', window = "address:' + a.wins[0].lastIpcObject.address + '" })') })
+            items.push({ wsrow: true, fn: n => hypr('hl.dsp.window.move({ workspace = ' + n + ', window = "address:' + addrOf(a.wins[0]) + '" })') })
         }
         items.push({ sep: true })
         items.push({ text: a.pinned ? "Desafixar do dock" : "Fixar no dock", icon: a.pinned ? "pinOff" : "pin", fn: () => togglePin(a.id) })
         if (a.wins.length) items.push({ text: a.wins.length > 1 ? "Fechar todas as janelas" : "Fechar a janela", icon: "close", danger: true,
-            fn: () => { for (const t of a.wins) hypr('hl.dsp.window.close({ window = "address:' + t.lastIpcObject.address + '" })') } })
+            fn: () => { for (const t of a.wins) hypr('hl.dsp.window.close({ window = "address:' + addrOf(t) + '" })') } })
         const req = { kind: "appmenu", bar: root.barIdx, side: root.side, rect: rc, items: items, opts: ({}) }
         BarState.popPending = req
         BarState.pop = req
@@ -105,14 +109,48 @@ Item {
         if (j === i) return
         l.splice(i, 1); l.splice(j, 0, id); Settings.dockPinned = l
     }
+    // lampada magica (plugin minebars): o centro de cada icone na tela, por endereco de janela, para o minimizar levar a janela ate
+    // ele. Manda depois de mudancas de janela (com folga) e so quando algo mudou; cada dock (tela e barra) manda o proprio conjunto
+    readonly property string genieKey: (QsWindow.window && QsWindow.window.screen ? QsWindow.window.screen.name : "") + "/" + barIdx
+    property string genieSent: ""
+    function sendGenie() {
+        const w = QsWindow.window
+        if (!HyprSync.barsLoaded || !w || !w.screen || !w.contentItem) return
+        const ox = w.screen.x + (w.margins ? w.margins.left : 0), oy = w.screen.y + (w.margins ? w.margins.top : 0)
+        const at = it => {
+            const p = it.mapToItem(w.contentItem, it.width / 2, it.height / 2)
+            return "{ x = " + Math.round(ox + p.x) + ", y = " + Math.round(oy + p.y) + ", size = " + Math.round(isz) + " }"
+        }
+        let t = ""
+        for (let k = 0; k < appRep.count; k++) {
+            const d = appRep.itemAt(k)
+            if (d) for (const tl of d.modelData.wins) if (tl.address) t += '["' + addrOf(tl) + '"] = ' + at(d.cellItem) + ", "
+        }
+        const lua = "{ " + t + "default = " + at(list) + " }"
+        if (lua === genieSent) return
+        genieSent = lua
+        Quickshell.execDetached(["hyprctl", "eval", "if hl.plugin and hl.plugin.minebars and hl.plugin.minebars.genie_targets then hl.plugin.minebars.genie_targets('"
+            + genieKey + "', " + lua + ") end"])
+    }
+    Timer { id: genieT; interval: 500; onTriggered: root.sendGenie() }
+    onAppsChanged: genieT.restart()
+    Connections {
+        target: HyprSync
+        function onBarsGenChanged() { root.genieSent = ""; genieT.restart() }   // plugin (re)carregado: o conjunto se perdeu
+    }
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) { if (["openwindow", "closewindow", "movewindowv2", "changefloatingmode"].indexOf(event.name) >= 0) genieT.restart() }
+    }
+
     property var cycle: ({})
     function activate(a) {
         if (!a.wins.length) { const e = entryFor(a.id); if (e) e.execute(); return }
         const i = ((cycle[a.id] ?? -1) + 1) % a.wins.length
         const c = Object.assign({}, cycle); c[a.id] = i; cycle = c
-        const t = a.wins[i], w = '"address:' + t.lastIpcObject.address + '"'
+        const t = a.wins[i], w = '"address:' + addrOf(t) + '"'
         // minimizada (janelas tradicionais: workspace especial "min"): volta para o workspace atual antes de focar
-        const wsName = String(t.workspace ? t.workspace.name : (t.lastIpcObject.workspace ? t.lastIpcObject.workspace.name : ""))
+        const wsName = String(t.workspace ? t.workspace.name : (t.lastIpcObject && t.lastIpcObject.workspace ? t.lastIpcObject.workspace.name : ""))
         const here = Hyprland.focusedMonitor && Hyprland.focusedMonitor.activeWorkspace ? Hyprland.focusedMonitor.activeWorkspace.id : 0
         const back = wsName.startsWith("special:min") && here ? "hl.dispatch(hl.dsp.window.move({ workspace = " + here + ", follow = false, window = " + w + " }))\n" : ""
         // focar so nao basta com janelas soltas: a janela ficava atras das outras; traz para a frente tambem
@@ -165,11 +203,13 @@ Item {
         }
 
         Repeater {
+            id: appRep
             model: root.apps
             delegate: Item {
                 id: app
                 required property var modelData
                 required property int index
+                readonly property Item cellItem: cell   // lampada magica: o centro do icone na tela
                 readonly property var e: (root.entriesN, root.entryFor(modelData.id, modelData.cls))
                 readonly property bool focused: modelData.wins.some(t => t.activated)
                 readonly property bool sepBefore: !!root.opts.separator && index === root.pinnedIds.length && index > 0

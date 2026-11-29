@@ -41,6 +41,7 @@ Singleton {
         { key: "decoration:wobble:intensity", group: "wobble", label: "Intensidade", desc: "Quanto a janela se deforma", type: "slider", from: 0.05, to: 1, step: 0.05, float: true },
         { key: "decoration:wobble:stiffness", group: "wobble", label: "Firmeza", desc: "Mais firme volta ao lugar mais rápido", type: "slider", from: 50, to: 600, step: 10, float: true },
         { key: "decoration:wobble:damping", group: "wobble", label: "Amortecimento", desc: "Mais alto balança menos vezes antes de parar", type: "slider", from: 2, to: 40, step: 1, float: true },
+        { key: "mine:genie", group: "wobble", label: "Lâmpada mágica ao minimizar", desc: "A janela escorre até o ícone dela na dock ao minimizar, e volta pelo mesmo caminho", type: "switch" },
         // barra das janelas tradicionais (plugin minebars)
         { key: "mine:bars_style", group: "bars", label: "Estilo dos botões", type: "seg", options: [["glass", "Vidro"], ["theme", "Cores do tema"], ["mac", "macOS"], ["icons", "Só ícones"]] },
         { key: "mine:bars_mac_colors", group: "bars", label: "Cores dos botões", desc: "No estilo macOS", type: "seg", options: [["classic", "Clássicas"], ["theme", "Do tema"], ["none", "Sem cor"]] },
@@ -100,7 +101,7 @@ Singleton {
     property var cur: ({})            // valores lidos do Hyprland
     property var monitors: []
     // padroes das opcoes proprias (mine:*) que nao vem do Hyprland
-    readonly property var mineDefaults: ({ "mine:bars_app_headers": "Chatgpt, com.anthropic.Claude, org.gnome.FileRoller", "mine:bars_mac_colors": "classic", "mine:bars_style": "glass", "mine:bars_side": "right", "mine:bars_hover": false, "mine:bars_height": 32 })
+    readonly property var mineDefaults: ({ "mine:genie": true, "mine:bars_app_headers": "Chatgpt, com.anthropic.Claude, org.gnome.FileRoller", "mine:bars_mac_colors": "classic", "mine:bars_style": "glass", "mine:bars_side": "right", "mine:bars_hover": false, "mine:bars_height": 32 })
     function value(key) {
         if (key === "decoration:rounding" && !Settings.roundCustom) return windowRound
         if (cfg[key] === undefined && mineDefaults[key] !== undefined) return mineDefaults[key]
@@ -218,11 +219,13 @@ Singleton {
         const tint = c => mac && !plain ? c : btn, mink = c => mac && !plain ? c : ink
         const close = b("\u{F0156}", "hyprctl dispatch 'hl.dsp.window.close()'", tint("rgb(ff5f57)"), mink("rgba(4d000099)"))
         const max = b("\u{F0293}", maxCmd, tint("rgb(28c840)"), mink("rgba(00330099)"))
-        const min = b("\u{F05B0}", "hyprctl dispatch 'hl.dsp.window.move({ workspace = \"special:min\", follow = false })'", tint("rgb(febc2e)"), mink("rgba(5a3a0099)"))
+        // minimizar pelo plugin: com a lampada magica, a janela escorre ate o icone da dock antes de ir para o special:min
+        const min = b("\u{F05B0}", "hyprctl eval 'hl.plugin.minebars.minimize()'", tint("rgb(febc2e)"), mink("rgba(5a3a0099)"))
         return g + headers + '    hl.config({ plugin = { minebars = { enabled = true, bar_height = ' + h + ', bar_color = "' + bar + '", bar_blur = true, bar_title_enabled = false,'
             + ' bar_part_of_window = true, bar_precedence_over_border = true, bar_buttons_alignment = "' + (left ? "left" : "right") + '", bar_padding = 10,'
             + ' bar_button_padding = ' + (mac ? 7 : 8) + ', icon_on_hover = ' + mac + ', buttons_on_hover = ' + !!value("mine:bars_hover") + ','
-            + ' bar_text_font = "JetBrainsMono Nerd Font Propo", bar_text_size = ' + (mac ? 8 : 11) + ', on_double_click = [[' + maxCmd + ']] } } })\n'
+            + ' bar_text_font = "JetBrainsMono Nerd Font Propo", bar_text_size = ' + (mac ? 8 : 11) + ', on_double_click = [[' + maxCmd + ']],'
+            + ' genie = ' + !!value("mine:genie") + ' } } })\n'
             + close + (left ? min + max : max + min)
             + "end"
     }

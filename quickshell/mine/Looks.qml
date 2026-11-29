@@ -30,6 +30,7 @@ Singleton {
                  "themeBorders", "themeBorderA", "themeBorderB", "themeBorderIn", "themeBorderAngle", "themeBorderAlpha", "themeBorderInAlpha",
                  "themeGtk", "themeQt", "themeKitty", "themeBrave"] },
         { id: "anims", label: "Animações", icon: "animation", def: true, keys: ["animCfg"] },
+        { id: "windows", label: "Janelas (barra de botões, gelatina e lâmpada mágica)", icon: "window", def: true, keys: ["hyprWin"] },
         { id: "panels", label: "Painéis e composição", icon: "frame", def: true,
           keys: ["launcherDocked", "launcherSide", "launcherPos", "launcherOffset", "launcherFillet", "launcherRadius", "launcherWidth", "launcherRows", "launcherIcon",
                  "homeDocked", "homeSide", "homeOffset", "homeFillet", "homeRadius", "homeBanner", "homeBannerImage", "homeColumns", "homeToggleStyle",
@@ -63,14 +64,36 @@ Singleton {
     readonly property var roundBase: ({ cornerRadius: 24, fillet: 13, topRadius: 11, homeFillet: 13, homeRadius: 14, notifFillet: 12, notifRadius: 14,
         launcherRadius: 20, launcherFillet: 33, wpPickerRadius: 21, wpPickerFillet: 40, wpCardRadius: 13 })
     function slot(k) { return roundBase[k] !== undefined ? k + "Raw" : k }
-    function read(k) { return clone(Settings[slot(k)]) }
+    // janelas: as opcoes do Hyprland ficam todas juntas em Settings.hyprCfg (teclado, mouse e sistema tambem). O visual guarda so as
+    // das janelas, numa chave propria ("hyprWin"): aparencia, sombra, modo tradicional, barra de botoes, gelatina e lampada magica.
+    // A opcao no padrao vai como null, para aplicar o visual voltar exatamente ao que estava ao salvar
+    readonly property var winKeys: HyprConf.options.filter(o => ["windows", "shadow", "wobble", "bars"].indexOf(o.group) >= 0 || o.key === "mine:float_all").map(o => o.key)
+    function has(k) { return k === "hyprWin" || Settings[slot(k)] !== undefined }
+    function read(k) {
+        if (k === "hyprWin") {
+            const c = Settings.hyprCfg || {}, o = {}
+            for (const w of winKeys) o[w] = c[w] === undefined ? null : clone(c[w])
+            return o
+        }
+        return clone(Settings[slot(k)])
+    }
     function put(k, v) {
+        if (k === "hyprWin") {   // so as chaves das janelas; o resto do hyprCfg fica como esta
+            const c = Object.assign({}, Settings.hyprCfg || {})
+            for (const w of Object.keys(v || {})) {
+                if (winKeys.indexOf(w) < 0) continue
+                if (v[w] === null) delete c[w]
+                else c[w] = clone(v[w])
+            }
+            Settings.hyprCfg = c
+            return
+        }
         try { Settings[slot(k)] = clone(v) } catch (e) { console.warn("visual: " + k + " nao aplicado: " + e) }   // uma chave ruim nao para as outras
     }
     // files: ao salvar de verdade (a previa da pagina inicial tambem tira retratos e nao deve copiar arquivos)
     function snapshot(gids, files, facePath) {
         const d = {}
-        for (const g of groups) if (gids.indexOf(g.id) >= 0) for (const k of g.keys) if (Settings[slot(k)] !== undefined) d[k] = read(k)
+        for (const g of groups) if (gids.indexOf(g.id) >= 0) for (const k of g.keys) if (has(k)) d[k] = read(k)
         if (files && gids.indexOf("profile") >= 0) d.profileFace = storeFace(facePath)
         return d
     }
@@ -160,7 +183,7 @@ Singleton {
             if (allKeys.indexOf(k) < 0) continue
             if (k === "wallpaper") { if (d[k0] && d[k0] !== Settings.wallpaper) Settings.wallpaper = d[k0]; continue }
             if (k === "profileFace") { setFace(d[k0], true); continue }
-            if (Settings[slot(k)] === undefined) continue
+            if (!has(k)) continue
             put(k, d[k0])
         }
         return true

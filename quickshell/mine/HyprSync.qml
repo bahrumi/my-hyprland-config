@@ -143,6 +143,7 @@ Singleton {
         ready = true
         Qt.callLater(reapplyLive)   // bordas/sombra/botoes ao vivo: o arquivo nao traz mais as cores do tema
         if (floatOn) plugins.running = true
+        syncAppButtons()
     }
 
     // so regrava quando o texto muda: cada gravacao faz o Hyprland recarregar a config inteira
@@ -157,8 +158,14 @@ Singleton {
     // cores dos botoes da barra voltam aqui
     Connections {
         target: Hyprland
-        function onRawEvent(event) { if (event.name === "configreloaded") root.reapplyLive() }
+        function onRawEvent(event) {
+            if (event.name === "configreloaded") root.reapplyLive()
+            else if (event.name === "openwindow" || event.name === "movewindowv2") topT.restart()
+        }
     }
+    // classe e endereco da janela nova (lastIpcObject) so chegam quando o Quickshell rele a lista; a releitura do foco vem antes de a
+    // janela existir para ele, e a do Settings so roda com os cantos automaticos. A dock dependia disso para listar a janela
+    Timer { id: topT; interval: 60; onTriggered: Hyprland.refreshToplevels() }
     function reapplyLive(): void {
         const parts = []
         if (themeActive) parts.push(themeLua())
@@ -175,6 +182,7 @@ Singleton {
     property var before: null   // enderecos ja soltos ao ligar (so na memoria: depois de reiniciar o shell, desligar devolve todas)
     property bool barsLoaded: false   // plugin minebars carregado (a pagina Janelas mostra o andamento ou o problema)
     property string barsMsg: ""
+    property int barsGen: 0   // a cada carga do plugin (quem manda estado para ele, como a dock na lampada magica, manda de novo)
     readonly property bool barsBusy: plugins.running
     // "Cores do tema" da barra: ao vivo (restyle + bar_color), sem recarregar; reenviado depois de recarregar a config e de
     // carregar o plugin (os dois voltam as cores do arquivo)
@@ -191,6 +199,15 @@ Singleton {
         }
     }
     onFloatOnChanged: if (ready) { floatT.restart(); if (floatOn) plugins.running = true }
+    // botoes dos apps que desenham o proprio cabecalho (GTK, Electron): no modo tradicional ganham minimizar e maximizar, na
+    // ordem do lado da Minebar. O valor de antes fica guardado e volta ao desligar (ou no inicio, se o shell caiu ligado)
+    readonly property string appButtons: !floatOn ? "" : HyprConf.value("mine:bars_side") === "left" ? "close,minimize,maximize:appmenu" : "appmenu:minimize,maximize,close"
+    onAppButtonsChanged: if (ready) syncAppButtons()
+    function syncAppButtons(): void {
+        Quickshell.execDetached(["sh", "-c", 'k="org.gnome.desktop.wm.preferences button-layout"; d="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell-mine"; f="$d/button-layout.antes"\n'
+            + 'if [ -n "$1" ]; then [ -f "$f" ] || { mkdir -p "$d"; gsettings get $k > "$f"; }; [ "$(gsettings get $k)" = "\'$1\'" ] || gsettings set $k "\'$1\'"\n'
+            + 'elif [ -f "$f" ]; then gsettings set $k "$(cat "$f")" && rm -f "$f"; fi', "sh", appButtons])
+    }
     Timer { id: floatT; interval: 600; onTriggered: clients.running = true }   // depois do recarregamento com a regra nova
     Process {
         id: clients
@@ -228,7 +245,7 @@ Singleton {
                 const l = text.trim().split("\n")
                 root.barsMsg = l[l.length - 1] || ""
                 root.barsLoaded = root.barsMsg === "carregado" || l[l.length - 2] === "anterior"
-                if (root.barsLoaded) barsT.restart()
+                if (root.barsLoaded) { barsT.restart(); root.barsGen++ }
             }
         }
     }

@@ -7,6 +7,7 @@
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
+#include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/config/ConfigManager.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/event/EventBus.hpp>
@@ -18,6 +19,8 @@
 #include <algorithm>
 
 #include "barDeco.hpp"
+#include "lookDeco.hpp"
+#include "genie.hpp"
 #include "globals.hpp"
 
 extern "C" {
@@ -31,6 +34,10 @@ APICALL EXPORT std::string PLUGIN_API_VERSION() {
 }
 
 static void onNewWindow(PHLWINDOW window) {
+    // mine: o visual final da janela para a foto do fechamento (lookDeco)
+    if (!std::ranges::any_of(window->presentation().decorations(), [](const auto& d) { return d->getDisplayName() == "MineLook"; }))
+        HyprlandAPI::addWindowDecoration(PHANDLE, window, Hyprutils::Memory::makeShared<CMineLook>(window));
+
     if (std::ranges::any_of(window->presentation().decorations(), [](const auto& d) { return d->getDisplayName() == "Minebar"; }))
         return;
 
@@ -221,6 +228,42 @@ int setLuaTitle(lua_State* L) {
     return 0;
 }
 
+// mine: hl.plugin.minebars.genie_targets(instancia, { ["0x..."] = { x, y, size }, default = { x, y, size } }): onde fica o icone de
+// cada janela na dock (coordenadas globais logicas). Cada dock manda o proprio conjunto, que substitui o anterior dela
+int genieTargetsLua(lua_State* L) {
+    const std::string INSTANCE = luaL_checkstring(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    std::unordered_map<std::string, Genie::STarget> targets;
+    lua_pushnil(L);
+    while (lua_next(L, 2)) {
+        if (lua_type(L, -2) == LUA_TSTRING && lua_istable(L, -1)) {
+            Genie::STarget t;
+            lua_getfield(L, -1, "x");
+            t.x = lua_tonumber(L, -1);
+            lua_pop(L, 1);
+            lua_getfield(L, -1, "y");
+            t.y = lua_tonumber(L, -1);
+            lua_pop(L, 1);
+            lua_getfield(L, -1, "size");
+            t.size = lua_tonumber(L, -1);
+            lua_pop(L, 1);
+            targets[lua_tostring(L, -2)] = t;
+        }
+        lua_pop(L, 1);
+    }
+    Genie::setTargets(INSTANCE, std::move(targets));
+    return 0;
+}
+
+// mine: hl.plugin.minebars.minimize([janela]): minimizar com a lampada magica (sem janela: a que tem o foco)
+int minimizeLua(lua_State* L) {
+    const auto WINDOW = lua_isnoneornil(L, 1) ? Desktop::focusState()->window() : Config::Lua::Bindings::Internal::windowFromLuaSelectorOrObject(L, 1, "hl.plugin.minebars.minimize");
+    if (!WINDOW)
+        return Config::Lua::Bindings::Internal::configError(L, "hl.plugin.minebars.minimize: expected a window");
+    Genie::minimize(WINDOW);
+    return 0;
+}
+
 APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     PHANDLE = handle;
 
@@ -239,6 +282,12 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_pGlobalState->titleColorRuleIdx = Desktop::Rule::windowEffects()->registerEffect("minebars:title_color");
 
     static auto P  = Event::bus()->m_events.window.open.listen([&](PHLWINDOW w) { onNewWindow(w); });
+    // o evento de fechamento chega antes da foto que o Hyprland anima: so essa foto usa a copia do visual
+    static auto PCLOSE = Event::bus()->m_events.window.close.listen([&](PHLWINDOW w) {
+        for (const auto& d : w->presentation().decorations())
+            if (const auto LOOK = dynamic_cast<CMineLook*>(d.get()))
+                LOOK->m_closing = true;
+    });
     static auto P3 = Event::bus()->m_events.window.updateRules.listen([&](PHLWINDOW w) { onUpdateWindowRules(w); });
 
     g_pGlobalState->config.barColor            = makeShared<Config::Values::CColorValue>("plugin:minebars:bar_color", "Change the bar color", 0x88333333);
@@ -264,6 +313,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_pGlobalState->config.buttonsOnHover      = makeShared<Config::Values::CBoolValue>(
         "plugin:minebars:buttons_on_hover", "Whether the buttons are only drawn while the cursor is over the bar", false);
     g_pGlobalState->config.onDoubleClick       = makeShared<Config::Values::CStringValue>("plugin:minebars:on_double_click", "Action to execute on double click of the bar", "");
+    g_pGlobalState->config.genie               = makeShared<Config::Values::CBoolValue>("plugin:minebars:genie", "Genie effect when minimizing and restoring", true);
+    g_pGlobalState->config.genieDuration       = makeShared<Config::Values::CIntValue>("plugin:minebars:genie_duration", "Genie effect duration (ms)", 520);
 
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.barColor);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.textColor);
@@ -284,10 +335,15 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.iconOnHover);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.buttonsOnHover);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.onDoubleClick);
+    HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.genie);
+    HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.genieDuration);
 
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "add_button", ::newLuaButton);
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "set_title", ::setLuaTitle);
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "restyle", ::restyleLua);
+    HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "genie_targets", ::genieTargetsLua);
+    HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "minimize", ::minimizeLua);
+    Genie::init();
 
     static auto P4 = Event::bus()->m_events.config.preReload.listen([&] { onPreConfigReload(); });
     static auto P5 = Event::bus()->m_events.config.reloaded.listen([&] { onConfigReloaded(); });
@@ -313,6 +369,8 @@ APICALL EXPORT void PLUGIN_EXIT() {
         m->m_scheduledRecalc = true;
 
     g_pHyprRenderer->context().m_pass.removeAllOfType("CMineBarPassElement");
+    g_pHyprRenderer->context().m_pass.removeAllOfType("CMineLookPassElement");
+    Genie::clear();
 
     Desktop::Rule::windowEffects()->unregisterEffect(g_pGlobalState->barColorRuleIdx);
     Desktop::Rule::windowEffects()->unregisterEffect(g_pGlobalState->titleColorRuleIdx);
