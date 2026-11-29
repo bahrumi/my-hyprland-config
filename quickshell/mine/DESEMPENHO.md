@@ -77,3 +77,24 @@ Em `644b7fb`, o índice passou a existir enquanto houver uma vista aberta naquel
 No ensaio com os diretórios A e B, cada um tinha um arquivo chamado `programa`. Em A ele começava com `#!`, em B era um binário de teste. Abrir três janelas na sequência A, B, A disparava seis pedidos `execs` ao ajudante e o tipo de B sumia. A nova versão fez dois pedidos, um por pasta, e manteve os três rótulos corretos. O ensaio passou também para mudança de permissão, criação, renomeação com a mesma contagem de arquivos e transferência da observação ao fechar a primeira janela. Os registros contam varreduras de diretório pedidas ao ajudante.
 
 O teste final de seleção e busca foi repetido com ambas as mudanças instaladas. As medianas foram abaixo de 0,125 ms para seleção vazia, 0,125 ms para um item e 5,250 ms para 64. Na sessão real, `scripts/smoke.sh --no-restart` terminou com “tudo certo” em 30 s. No conjunto ativo, 265 QML compilaram para bytecode, 24 arquivos Python passaram pela análise de sintaxe e o leitor do Qt abriu os 27 pacotes de shader.
+
+### Janelas tradicionais e dock em 29/11/2026
+
+Base `fdf4b46`, incluindo as mudanças do Claude que estavam em uso. Hyprland 0.57.2, minebars ativo, botões à esquerda no estilo macOS com cores do tema. O problema medido ocorre ao percorrer os botões e durante a troca de paleta. A dock também repetia a busca do mesmo aplicativo e a compilação de filtros.
+
+| Medida e entrada da sonda | Antes | Depois |
+| --- | ---: | ---: |
+| Pedidos de repintura ao entrar nos botões, mover 2.000 vezes entre dois deles e sair | 4.000 | 2 |
+| Pedidos de repintura na transição de 420 ms com 8 barras e 28 amostras | 1.736 | 224 |
+| Rasterizações de glifos nos primeiros 60 desenhos com ícones ocultos | 3 | 0 |
+| Consultas de aplicativo na dock com 96 janelas e terminal fixado | 26 | 14 |
+| Tentativas de compilar regex para a mesma configuração de filtros nessa amostra | 167 | 2 |
+| Compilações ao iniciar o mesmo código nas localidades pt_BR.UTF-8 e C | 2 | 1 |
+
+O hover representa o conjunto de botões, pois os três ícones acendem juntos. Use a mesma geometria usada para clicar, compare o estado uma vez por movimento e repinte na entrada e na saída. Na mudança de paleta, a primeira barra desenhada na passada de cada monitor atualiza as cores comuns. Testes compararam as áreas clicáveis à esquerda e à direita, a posição dos ícones em 1× e 1,5× e a curva das cores a cada amostra. A textura de texto só existe ao precisar do glifo e passa a acompanhar a cor, a escala e a fonte. O teste detectou que a versão anterior podia reutilizar a cor antiga após uma mudança de primeiro plano.
+
+O filtro da dock é preparado quando a configuração muda. A chave de agrupamento de cada classe usa uma única consulta ao catálogo. Compare a lista completa de grupos com as mesmas entradas para conferir o terminal genérico, aplicativos sem entrada de desktop, fixados duplicados e as opções de ocultação.
+
+Na inicialização, a ordem dos arquivos entregues ao hash dependia da localidade. O binário preparado no terminal e o recompilado pela sessão eram idênticos. A lista agora tem ordem fixa. A biblioteca atual segue carregada durante a compilação e fica disponível para retorno se a nova falhar. A sonda cobre cache, falha, recuperação e chamadas simultâneas.
+
+Cada pedido de repintura contabilizado acima é uma chamada ao compositor. O compositor pode agrupar várias chamadas. A sonda mede esse trabalho e a equivalência do resultado, sem estimar FPS ou uso total da GPU. Roteiro, código e amostras estão em `~/.cache/quickshell-mine/parity/ensaios/2026-11-29/`. [Passada de renderização do Hyprland nesta revisão](https://github.com/hyprwm/Hyprland/blob/11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947/src/render/Renderer.cpp)

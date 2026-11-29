@@ -2,7 +2,9 @@
 
 Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao terminar, escreva uma entrada no topo do registro (modelo no fim do arquivo). O protocolo completo está em `AGENTS.md`.
 
-## Estado atual (2026-11-28)
+## Estado atual (2026-11-29)
+
+O modo de janelas tradicionais do Claude continua ativo no Hyprland. A barra Minebar agora repinta os ícones ao entrar ou sair do grupo de botões. A troca de paleta é compartilhada entre as barras da mesma passada de desenho. O carregador mantém a versão funcional enquanto prepara a próxima. O ensaio desta rodada e as pendências estão no registro.
 
 O seletor mantém a foto visível enquanto carrega a miniatura do mesmo wallpaper. O alternador de janelas permite que os aplicativos também recebam a soltura do Alt esquerdo. Falta confirmar o gesto dentro do Genshin Impact.
 
@@ -98,6 +100,16 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 ---
 
 ## Registro (mais recente primeiro)
+
+### 2026-11-29, Codex — desempenho das janelas tradicionais e da dock · `295dc74` e `608c73e`
+
+- `fdf4b46` guarda em separado o estado do Claude que já estava no shell ativo. Inclui o vidro durante a deformação, a gelatina restrita ao arrasto, os estilos dos botões e o terminal genérico fixado. O teste integrado dessa base passou em 30 s.
+- Havia um único indicador de hover, mas ele era atualizado dentro do laço de cada botão. Mover o ponteiro no interior do mesmo botão marcava e desmarcava a barra repetidamente. Agora o estado representa o grupo visível e usa a mesma geometria do clique. No teste de 2.001 movimentos, os pedidos de repintura caíram de 4.000 para 2. O código deixa de preparar ícones ocultos. Os visíveis recebem nova textura quando a cor do glifo, a fonte ou a escala mudam.
+- Cada barra também recalculava a paleta e pedia um novo quadro para todas as demais. A primeira barra em cada passada do monitor agora atualiza o conjunto. O teste com oito barras, durante 420 ms, passou de 1.736 para 224 pedidos. As cores conferiram em todos os 28 instantes. Geometria de clique e posição dos ícones conferiram para os dois lados da barra.
+- Na dock, o filtro fica preparado enquanto sua configuração for a mesma. O agrupamento do terminal reutiliza a consulta de classe. Com 96 janelas, as consultas caíram de 26 para 14 e as tentativas de compilar expressões regulares de 167 para 2. Mesmos grupos, ordem e janelas nas quatro combinações de opções.
+- O terminal e a sessão gráfica compilavam o mesmo código sob nomes diferentes por causa da ordenação dos arquivos em C e pt_BR.UTF-8. A comparação byte a byte confirmou bibliotecas iguais. A chave independente da localidade passou em duas inicializações com uma compilação. A barra anterior continua disponível durante o build e pode ser restaurada em caso de rejeição da nova. O ensaio também cobriu dois pedidos concorrentes.
+- No Hyprland ativo, uma janela temporária abriu flutuante, recebeu a decoração, foi para `special:min` e voltou ao workspace inicial nas duas versões. Configuração sem erros, minebars novo confirmado por caminho e por conteúdo. Os três QML compilaram e o smoke final passou em 31 s. Duas amostras de 1,6 s da moldura tiveram 96 intervalos cada e máximo de 17 ms. Ainda falta validar o gesto físico de arrastar e redimensionar com mouse e caneta. O wallpaper lido no fim era diferente do inicial. As sondas não aplicam wallpaper e a seleção encontrada ao final foi preservada.
+- Para repetir a comparação use as sondas em `~/.cache/quickshell-mine/parity/ensaios/2026-11-29/`. Guardar o caminho de volta antes de trocar código nativo. A cópia do código e da biblioteca anterior está em `~/.config/quickshell/mine/backups/20261129-minebars/`. [Método e medidas](DESEMPENHO.md)
 
 ### 2026-11-28, Codex — miniaturas do seletor e Alt esquerdo · `0faf235` e `8f7c256`
 
