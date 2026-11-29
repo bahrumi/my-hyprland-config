@@ -179,6 +179,21 @@ SetPage {
         title: "Layout"; icon: "view_column"
         subtitle: "Como as janelas se organizam sozinhas"
         SetHypr { keys: ["mine:float_all", "general:layout"] }
+        UiText {
+            visible: !!HyprConf.value("mine:float_all") && !HyprSync.barsLoaded && (HyprSync.barsBusy || HyprSync.barsMsg !== "")
+            width: parent.width
+            wrapMode: Text.Wrap
+            color: Theme.muted; font.pixelSize: 12
+            readonly property var why: ({
+                "sem compilador": "falta o compilador: instale os pacotes base-devel (sudo pacman -S --needed base-devel).",
+                "sem cabecalhos": "faltam os arquivos de desenvolvimento do Hyprland, que vêm no pacote hyprland.",
+                "versao diferente": "o Hyprland foi atualizado e a sessão ainda roda o antigo. Eles voltam no próximo login.",
+                "compilacao falhou": "a versão nova do Hyprland mudou por dentro e o plugin precisa de ajuste. Log em ~/.local/share/quickshell-mine/minebars/build.log.",
+                "nao carregou": "o Hyprland recusou o plugin. Veja o log em ~/.local/share/quickshell-mine/minebars/build.log."
+            })
+            text: HyprSync.barsBusy ? "Preparando os botões das janelas (na primeira vez o plugin é compilado, uns 30 s)…"
+                : "Os botões de minimizar, maximizar e fechar não carregaram: " + (why[HyprSync.barsMsg] ?? HyprSync.barsMsg)
+        }
         SetExpander {
             icon: "tune"; label: "Avançado"; description: "Ajustes da espiral, do mestre, dos grupos e dos workspaces"
             SetHypr { sub: true; keys: ["dwindle:preserve_split", "dwindle:smart_split", "dwindle:force_split", "dwindle:default_split_ratio"] }

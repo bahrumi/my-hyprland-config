@@ -98,9 +98,13 @@ Item {
         if (!a.wins.length) { const e = DesktopEntries.byId(a.id) ?? entryOf(a.id); if (e) e.execute(); return }
         const i = ((cycle[a.id] ?? -1) + 1) % a.wins.length
         const c = Object.assign({}, cycle); c[a.id] = i; cycle = c
-        const w = '"address:' + a.wins[i].lastIpcObject.address + '"'
+        const t = a.wins[i], w = '"address:' + t.lastIpcObject.address + '"'
+        // minimizada (janelas tradicionais: workspace especial "min"): volta para o workspace atual antes de focar
+        const wsName = String(t.workspace ? t.workspace.name : (t.lastIpcObject.workspace ? t.lastIpcObject.workspace.name : ""))
+        const here = Hyprland.focusedMonitor && Hyprland.focusedMonitor.activeWorkspace ? Hyprland.focusedMonitor.activeWorkspace.id : 0
+        const back = wsName.startsWith("special:min") && here ? "hl.dispatch(hl.dsp.window.move({ workspace = " + here + ", follow = false, window = " + w + " }))\n" : ""
         // focar so nao basta com janelas soltas: a janela ficava atras das outras; traz para a frente tambem
-        Quickshell.execDetached(["hyprctl", "eval", "hl.dispatch(hl.dsp.focus({ window = " + w + " }))\nhl.dispatch(hl.dsp.window.alter_zorder({ mode = 'top', window = " + w + " }))"])
+        Quickshell.execDetached(["hyprctl", "eval", back + "hl.dispatch(hl.dsp.focus({ window = " + w + " }))\nhl.dispatch(hl.dsp.window.alter_zorder({ mode = 'top', window = " + w + " }))"])
     }
 
     // ampliacao: posicao do mouse ao longo do dock

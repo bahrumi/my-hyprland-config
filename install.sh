@@ -288,6 +288,7 @@ OPTIONAL=(
     starship                                                   # prompt montado na pagina Terminal
     fastfetch chafa                                            # boas-vindas do terminal com imagem (chafa: imagem fora do kitty)
     poppler                                                    # previa de PDF no Arquivos
+    make gcc pkgconf                                           # botoes das janelas tradicionais (o shell compila o plugin minebars)
 )
 FONT_NEW=0
 if [ "$DEPS" = 1 ]; then

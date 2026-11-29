@@ -1,0 +1,25 @@
+# minebars
+
+Barra das **janelas tradicionais** do shell mine: só os botões (minimizar, maximizar, fechar), sem título. É um plugin do
+Hyprland em C++, carregado pelo shell (`load.sh`) quando o modo "Janelas tradicionais" está ligado.
+
+## Origem e licença
+
+Derivado do [hyprbars](https://github.com/hyprwm/hyprland-plugins/tree/main/hyprbars), do repositório hyprland-plugins
+(Vaxry / Hypr Development), no commit `2e03a09` (16/11/2026), o último que compila no Hyprland 0.57.2. Licença BSD 3-Clause:
+o texto original está em [LICENSE](LICENSE) e vale para este código.
+
+O que mudou em relação ao hyprbars:
+
+- Nome do plugin, das opções (`plugin:minebars:*`), das funções Lua (`hl.plugin.minebars.*`) e das regras (`minebars:no_bar`),
+  para poder conviver com o hyprbars instalado.
+- **Redimensionar pela barra:** o Hyprland mede a faixa de redimensionar a partir do conteúdo da janela, sem a barra; o
+  hyprbars só cobria a faixa acima dela. Aqui também as laterais na altura da barra e os 4 px de cima dela redimensionam, cada
+  um pela borda certa (`resizeEdge`, passada como `forcedEdge` ao `beginDragTarget`), com o cursor de redimensionar ao passar.
+
+## Compilar
+
+`load.sh` compila contra os cabeçalhos que o pacote `hyprland` instala em `/usr/include/hyprland` (precisa de `make`, `g++` e
+`pkg-config`), sem rede e sem `hyprpm`. O `.so` fica em `~/.local/share/quickshell-mine/minebars/minebars-<commit>-<código>.so` e só é
+refeito quando o Hyprland ou o código do plugin muda. Se uma versão nova do Hyprland mudar a API interna, a compilação falha (o log fica em
+`build.log`, na mesma pasta) e o modo segue sem os botões até o código ser ajustado.

@@ -36,7 +36,7 @@ Singleton {
         { key: "decoration:shadow:render_power", group: "shadow", label: "Suavidade da sombra", type: "slider", from: 1, to: 4, when: "decoration:shadow:enabled" },
         { key: "general:resize_on_border", group: "shadow", label: "Redimensionar puxando a borda", type: "switch" },
         // do shell: vira uma regra "float" para todas as janelas (como no GNOME/Fedora: soltas, sem se encaixar)
-        { key: "mine:float_all", group: "layout", label: "Janelas soltas", desc: "Abrem flutuando, em tamanho de janela, como no GNOME", type: "switch" },
+        { key: "mine:float_all", group: "layout", label: "Janelas tradicionais", desc: "Soltas como no Windows ou no GNOME, com encaixe nas bordas e botões de minimizar, maximizar e fechar. Desligar volta ao lado a lado", type: "switch" },
         { key: "general:layout", group: "layout", label: "Como as janelas se organizam", type: "seg", options: [["dwindle", "Espiral"], ["master", "Mestre"], ["scrolling", "Rolagem"]] },
         { key: "dwindle:preserve_split", group: "layout", label: "Manter a divisão ao reorganizar", desc: "No layout espiral", type: "switch" },
         { key: "dwindle:smart_split", group: "layout", label: "Divisão inteligente", desc: "No layout espiral: a nova janela vai para o lado do cursor", type: "switch" },
@@ -162,8 +162,10 @@ Singleton {
     // janelas soltas: toda janela nova abre flutuando (Super+V continua alternando cada uma)
     // e quem abre quase do tamanho da tela (navegador, editores: lembram o tamanho de quando estavam encaixados) vira uma
     // janela normal, ~62% x 70% da tela e centralizada, como no Windows/Fedora; as pequenas (dialogos, calculadora) ficam como vieram
+    // janelas tradicionais: todas soltas (regra + tamanho de janela ao abrir), encaixe nas bordas e a barra do plugin minebars (plugins/minebars)
+    // so com os botoes. Desligado, o bloco do plugin (se carregado) so desliga as barras
     function floatLua() {
-        if (!value("mine:float_all")) return ""
+        if (!value("mine:float_all")) return barsLua(false)
         return 'hl.window_rule({ name = "mine-float-all", match = { class = ".*" }, float = true })\n'
             + 'hl.on("window.open", function(w)\n'
             + '    if not w or not w.floating or w.fullscreen ~= 0 or not w.monitor then return end\n'
@@ -171,7 +173,30 @@ Singleton {
             + '    if w.size.x < m.width * 0.8 and w.size.y < m.height * 0.8 then return end\n'
             + '    hl.dispatch(hl.dsp.window.resize({ x = math.floor(m.width * 0.62), y = math.floor(m.height * 0.7), window = w }))\n'
             + '    hl.dispatch(hl.dsp.window.center({ window = w }))\n'
-            + 'end)'
+            + 'end)\n'
+            + 'hl.config({ general = { snap = { enabled = true, window_gap = 12, monitor_gap = 12 } } })\n'
+            + barsLua(true)
+    }
+    // barra do plugin proprio (plugins/minebars, derivado do hyprbars) sem o titulo, so com os botoes (da direita para a esquerda:
+    // fechar, maximizar, minimizar). Maximizar prende a janela no lugar (como Super + Alt + Espaco): ocupa a area entre a moldura
+    // e as barras, e clicar de novo solta no tamanho de antes; o "maximizado" do Hyprland ignorava a moldura. Minimizar manda para
+    // o workspace especial "min"; clicar na dock traz de volta. Cores neutras (claro/escuro): seguir a paleta recarregaria o
+    // Hyprland a cada troca de wallpaper (o add_button nao da para refazer ao vivo). O hyprbars, se ainda carregado, fica desligado
+    readonly property string maxCmd: "hyprctl dispatch 'hl.dsp.window.float({ action = \"toggle\" })'"
+    function barsLua(on) {
+        const off = "if hl.plugin and hl.plugin.hyprbars then\n    hl.config({ plugin = { hyprbars = { enabled = false } } })\nend\n"
+        const g = off + "if hl.plugin and hl.plugin.minebars then\n"
+        if (!on) return g + "    hl.config({ plugin = { minebars = { enabled = false } } })\nend"
+        const L = Theme.lightMode
+        const bar = L ? "rgba(f4f4f666)" : "rgba(14141a80)", btn = L ? "rgba(0000001a)" : "rgba(ffffff21)", ink = L ? "rgb(2a2a2e)" : "rgb(ececf0)"
+        const b = (icon, cmd) => '    hl.plugin.minebars.add_button({ bg_color = "' + btn + '", fg_color = "' + ink + '", size = 18, icon = "' + icon + '", action = [[' + cmd + ']] })\n'
+        return g + '    hl.config({ plugin = { minebars = { enabled = true, bar_height = 32, bar_color = "' + bar + '", bar_blur = true, bar_title_enabled = false,'
+            + ' bar_part_of_window = true, bar_precedence_over_border = true, bar_buttons_alignment = "right", bar_padding = 10, bar_button_padding = 8,'
+            + ' bar_text_font = "JetBrainsMono Nerd Font Propo", bar_text_size = 11, on_double_click = [[' + maxCmd + ']] } } })\n'
+            + b("\u{F0156}", "hyprctl dispatch 'hl.dsp.window.close()'")
+            + b("\u{F0293}", maxCmd)
+            + b("\u{F05B0}", "hyprctl dispatch 'hl.dsp.window.move({ workspace = \"special:min\", follow = false })'")
+            + "end"
     }
     // sombra das janelas: a cor padrao do Hyprland (ee1a1a1a) e pesada; uma sombra preta bem translucida da profundidade sem sujar (como em end4/caelestia)
     function shadowLua() { return cfg["decoration:shadow:enabled"] === true ? 'hl.config({ decoration = { shadow = { color = "rgba(00000040)", color_inactive = "rgba(00000024)" } } })' : "" }

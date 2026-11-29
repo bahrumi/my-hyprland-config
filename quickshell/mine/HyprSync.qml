@@ -6,6 +6,7 @@ pragma Singleton
 
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import QtQuick
 
 Singleton {
@@ -139,6 +140,57 @@ Singleton {
         lastHypr = { cfg: Object.assign({}, Settings.hyprCfg || {}), mon: HyprConf.monSig }
         out.setText(content())
         ready = true
+        if (floatOn) plugins.running = true
+    }
+
+    // ---- janelas tradicionais (HyprConf "mine:float_all") ----
+    // a regra so vale para janelas novas: ao ligar, as ja abertas tambem soltam; ao desligar, as que o modo soltou voltam ao lado a
+    // lado (as que ja estavam soltas antes ficam) e as minimizadas voltam para o workspace atual
+    readonly property bool floatOn: !!HyprConf.value("mine:float_all")
+    property var before: null   // enderecos ja soltos ao ligar (so na memoria: depois de reiniciar o shell, desligar devolve todas)
+    property bool barsLoaded: false   // plugin minebars carregado (a pagina Janelas mostra o andamento ou o problema)
+    property string barsMsg: ""
+    readonly property bool barsBusy: plugins.running
+    onFloatOnChanged: if (ready) { floatT.restart(); if (floatOn) plugins.running = true }
+    Timer { id: floatT; interval: 600; onTriggered: clients.running = true }   // depois do recarregamento com a regra nova
+    Process {
+        id: clients
+        command: ["hyprctl", "clients", "-j"]
+        stdout: StdioCollector { onStreamFinished: root.applyFloat(text) }
+    }
+    function applyFloat(json: string): void {
+        let cs = []
+        try { cs = JSON.parse(json) } catch (e) { return }
+        const ws = Hyprland.focusedMonitor && Hyprland.focusedMonitor.activeWorkspace ? Hyprland.focusedMonitor.activeWorkspace.id : 1
+        const w = c => '"address:' + c.address + '"'
+        const L = []
+        if (floatOn) {
+            before = cs.filter(c => c.floating).map(c => c.address)
+            for (const c of cs) if (!c.floating && !c.fullscreen) L.push('hl.dispatch(hl.dsp.window.float({ action = "set", window = ' + w(c) + ' }))')
+        } else {
+            const keep = before || []
+            for (const c of cs) {
+                if (String(c.workspace ? c.workspace.name : "").startsWith("special:min"))
+                    L.push('hl.dispatch(hl.dsp.window.move({ workspace = ' + ws + ', follow = false, window = ' + w(c) + ' }))')
+                if (c.floating && keep.indexOf(c.address) < 0 && c.title !== "Configurações do shell")
+                    L.push('hl.dispatch(hl.dsp.window.float({ action = "unset", window = ' + w(c) + ' }))')
+            }
+            before = null
+        }
+        if (L.length) Quickshell.execDetached(["hyprctl", "eval", L.join("\n")])
+    }
+    // compila (so quando o Hyprland muda, ~30 s) e carrega o plugin dos botoes; ao carregar ele mesmo recarrega a config do
+    // Hyprland, entao a barra ja nasce com o bloco do HyprConf
+    Process {
+        id: plugins
+        command: [Qt.resolvedUrl("plugins/minebars/load.sh").toString().replace("file://", "")]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const l = text.trim().split("\n")
+                root.barsMsg = l[l.length - 1] || ""
+                root.barsLoaded = root.barsMsg === "carregado"
+            }
+        }
     }
 
     FileView { id: out; path: root.file }
