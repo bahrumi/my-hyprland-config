@@ -6,6 +6,8 @@
 // (quickshell.lua), ele entra nele so enquanto grava (volta ao apertar Esc, ao capturar, ao cancelar, depois de 10 s e ao fechar).
 // Modo de teste (SysAct.dry): grava em ~/.cache/quickshell-mine/keys-test/, nao recarrega o Hyprland e nao entra no submap.
 // Leituras so com a pagina visivel; nada roda parado.
+// Atalhos dos aplicativos: o que os apps registram pelo portal (GlobalShortcuts; hyprctl globalshortcuts). No Hyprland o app
+// so da o nome; a combinacao vai para `global` no quickshell-keys.lua (id aqui: "@" + nome). Grava tambem botoes extras do mouse.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -23,6 +25,8 @@ SetPage {
     property var entries: []
     property var conflicts: ({})
     property var override: ({})
+    property var glob: ({})               // atalhos dos aplicativos: nome -> combinacao (ou lista)
+    property var apps: []                 // registrados agora no portal: {name, desc}
     property var binds: []
     property bool hasSubmap: false
     property string editor: ""
@@ -34,7 +38,7 @@ SetPage {
     property var groupIds: ({})
     property string groupKey: ""
     property string verifyId: ""
-    readonly property var userBinds: { rev; return binds.filter(b => !b.mine && !b.mouse && b.submap === "" && b.key !== "") }
+    readonly property var userBinds: { rev; return binds.filter(b => !b.mine && !b.app && !b.mouse && b.submap === "" && b.key !== "") }
 
     readonly property string script: Qt.resolvedUrl("scripts/keys.py").toString().replace("file://", "")
     // em modo de teste o python le/escreve a copia em ~/.cache/quickshell-mine/keys-test/ (criada na primeira vez)
@@ -49,6 +53,7 @@ SetPage {
             let d
             try { d = JSON.parse(text); page.loadErr = false } catch (e) { page.loadErr = true; return }
             page.entries = d.entries; page.conflicts = d.conflicts; page.override = d.override; page.binds = d.binds
+            page.glob = d.global || ({}); page.apps = d.apps || []
             page.hasSubmap = d.hasSubmap; page.editor = d.editor; page.userFile = d.userBinds
             const m = {}, g = {}, names = []
             d.entries.forEach(e => { m[e.id] = e; if (!g[e.grp]) { g[e.grp] = []; names.push(e.grp) } g[e.grp].push(e.id) })
@@ -96,6 +101,23 @@ SetPage {
         })
         return out
     }
+    // ---- atalhos dos aplicativos ----
+    function appCombos(name) { const v = glob[name]; return v === undefined || v === false ? [] : Array.isArray(v) ? v : [v] }
+    function appLabel(name) { const id = name.split(":")[0], last = id.split(".").pop(); return last.charAt(0).toUpperCase() + last.slice(1) }
+    function appHit(name, combo) {
+        const n = norm(combo)
+        for (const k of Object.keys(glob)) if (k !== name && appCombos(k).some(c => same(norm(c), n))) return { kind: "app", who: appLabel(k) }
+        return null
+    }
+    readonly property var appRows: {
+        rev
+        const seen = {}, out = []
+        apps.forEach(a => { if (!seen[a.name]) { seen[a.name] = true; out.push({ name: a.name, desc: a.desc, live: true }) } })
+        Object.keys(glob).forEach(n => { if (!seen[n]) { seen[n] = true; out.push({ name: n, desc: "", live: false }) } })
+        return out
+    }
+    function removeApp(name) { const nu = clone(); delete nu.global[name]; save(nu, "@" + name) }
+
     readonly property var conflictList: {
         rev
         const out = []
@@ -124,7 +146,7 @@ SetPage {
         if (!/^[A-Za-z0-9_:.\-]+$/.test(key)) return { err: "A tecla “" + key + "” tem caracteres que o Hyprland não aceita." }
         if (modCanon[key.toUpperCase()] && !mods.length) return { err: "Falta a tecla final (por exemplo SUPER + K)." }
         if (key.length === 1) key = key.toUpperCase()
-        if (!mods.length && !/^(F\d+|Print|Pause|Insert|XF86\w+)$/i.test(key)) return { err: "Use Super, Ctrl ou Alt junto, senão a tecla deixa de digitar." }
+        if (!mods.length && !/^(F\d+|Print|Pause|Insert|XF86\w+|mouse:(27[5-9]|2[89]\d)|code:\d+)$/i.test(key)) return { err: "Use Super, Ctrl ou Alt junto, senão a tecla deixa de digitar." }
         const order = ["SUPER", "CTRL", "ALT", "SHIFT"]
         return { combo: order.filter(m => mods.indexOf(m) >= 0).concat([key]).join(" + ") }
     }
@@ -140,6 +162,10 @@ SetPage {
         if (editId === "" || pending === "") return null
         const v = validate(pending)
         if (!v.combo) return { err: v.err }
+        if (editId.startsWith("@")) {
+            if (appCombos(editId.slice(1)).some(c => same(norm(c), norm(v.combo)))) return { err: "Já é este atalho." }
+            return { combo: v.combo, hit: findConflict({ id: editId, release: false }, -1, v.combo) }
+        }
         const e = byId[editId]
         const cur = shown(e)
         if (same(norm(cur[editIdx] || ""), norm(v.combo))) return { err: "Já é este atalho." }
@@ -154,7 +180,7 @@ SetPage {
         }
         const u = userHits(e, [combo])
         if (u.length) return { kind: "user", who: bindText(u[0]) }
-        return null
+        return appHit(e.id.startsWith("@") ? e.id.slice(1) : "", combo)
     }
     function startEdit(id, idx) {
         if (editId !== id || editIdx !== idx) exitRec()
@@ -201,18 +227,31 @@ SetPage {
         if (k >= Qt.Key_F1 && k <= Qt.Key_F24) return "F" + (k - Qt.Key_F1 + 1)
         return keyNames[k] || null
     }
+    function modsOf(mods, shift) {
+        const ms = []
+        if (mods & Qt.MetaModifier) ms.push("SUPER")
+        if (mods & Qt.ControlModifier) ms.push("CTRL")
+        if (mods & Qt.AltModifier) ms.push("ALT")
+        if ((mods & Qt.ShiftModifier) || shift) ms.push("SHIFT")
+        return ms
+    }
     function handleCap(e) {
         e.accepted = true
         if (e.key === Qt.Key_Escape) { cancelEdit(); return }
         if (modKeys.indexOf(e.key) >= 0) return
-        const k = hyprKey(e.key)
+        // tecla sem nome conhecido (teclas extras de mouse e teclado gamer): pelo codigo, que o Hyprland aceita como "code:N"
+        const k = hyprKey(e.key) || (e.nativeScanCode > 8 ? "code:" + e.nativeScanCode : null)
         if (!k) return
-        const ms = []
-        if (e.modifiers & Qt.MetaModifier) ms.push("SUPER")
-        if (e.modifiers & Qt.ControlModifier) ms.push("CTRL")
-        if (e.modifiers & Qt.AltModifier) ms.push("ALT")
-        if ((e.modifiers & Qt.ShiftModifier) || e.key === Qt.Key_Backtab) ms.push("SHIFT")
-        pending = ms.concat([k]).join(" + ")
+        pending = modsOf(e.modifiers, e.key === Qt.Key_Backtab).concat([k]).join(" + ")
+        exitRec()
+        captured()
+    }
+    // botoes extras do mouse: Qt.ExtraButtonN e o BTN_SIDE + N - 1 do kernel (275 = lateral de tras, 276 = da frente)
+    function handleMouse(m) {
+        let n = 0
+        for (let b = m.button; b > 1; b >>= 1) n++
+        if (n < 3) return
+        pending = modsOf(m.modifiers, false).concat(["mouse:" + (272 + n)]).join(" + ")
         exitRec()
         captured()
     }
@@ -221,7 +260,7 @@ SetPage {
     property bool saving: false
     property var note: ({ text: "", kind: "" })
     function say(text, kind) { note = { text: text, kind: kind } }
-    function clone() { return { conflicts: Object.assign({}, conflicts), override: Object.assign({}, override) } }
+    function clone() { return { conflicts: Object.assign({}, conflicts), override: Object.assign({}, override), global: Object.assign({}, glob) } }
     function setOverride(nu, e, list) {      // lista igual ao padrao some do arquivo
         const d = defaults(e)
         if (!e.off && list.length === d.length && list.every((c, i) => same(norm(c), norm(d[i])))) delete nu.override[e.id]
@@ -249,6 +288,15 @@ SetPage {
     Timer { id: reloadT; interval: 800; onTriggered: page.load() }
     // le os binds de novo e confere se a combinacao nova esta valendo
     function verifyDone() {
+        if (verifyId.startsWith("@")) {
+            const name = verifyId.slice(1)
+            verifyId = ""; saving = false; editId = ""; pending = ""
+            if (SysAct.dry) { say("Aplicado (modo de teste: nada foi recarregado)", "ok"); return }
+            const want = appCombos(name), have = binds.filter(b => b.app && b.desc === "[mine-app] " + name)
+            const ok = want.every(c => have.some(h => same({ mask: h.mask, key: h.key.toLowerCase() }, norm(c)))) && (want.length > 0 || have.length === 0)
+            say(ok ? "Aplicado: já vale no Hyprland" : "Gravado, mas o Hyprland ainda não mostra o atalho (reinicie a sessão se não mudar)", ok ? "ok" : "err")
+            return
+        }
         const e = byId[verifyId]
         verifyId = ""; saving = false; editId = ""; pending = ""
         if (!e) { say("Aplicado", "ok"); return }
@@ -261,7 +309,17 @@ SetPage {
     Timer { interval: 7000; running: page.note.text !== "" && page.note.kind !== "run"; onTriggered: page.note = { text: "", kind: "" } }
 
     function commit(replace) {
+        if (editId.startsWith("@")) {
+            const ra = ev
+            if (!ra || !ra.combo || (ra.hit && !(replace && ra.hit.kind === "shell"))) return
+            const na = clone()
+            na.global[editId.slice(1)] = ra.combo
+            if (ra.hit) na.override[ra.hit.id] = false
+            save(na, editId)
+            return
+        }
         const e = byId[editId], r = ev
+        if (r && r.hit && r.hit.kind === "app") return
         if (!e || !r || !r.combo) return
         const nu = clone()
         const list = shown(e).slice()
@@ -302,7 +360,9 @@ SetPage {
         function type(text: string): string { page.pending = text.split("+").join(" + "); page.captured(); return JSON.stringify(page.ev) }
         function cancel(): void { page.cancelEdit() }
         function apply(replace: bool): void { page.commit(replace) }
-        function state(): string { return JSON.stringify({ conflicts: page.conflicts, override: page.override, edit: page.editId, pending: page.pending, ev: page.ev, note: page.note, groups: page.groupNames, rec: page.recArmed, sub: page.hasSubmap, dry: SysAct.dry }) }
+        function appedit(name: string): string { page.startEdit("@" + name, 0); return "ok" }
+        function appremove(name: string): void { page.removeApp(name) }
+        function state(): string { return JSON.stringify({ global: page.glob, apps: page.apps.length, conflicts: page.conflicts, override: page.override, edit: page.editId, pending: page.pending, ev: page.ev, note: page.note, groups: page.groupNames, rec: page.recArmed, sub: page.hasSubmap, dry: SysAct.dry }) }
     }
 
     // ---- leitura dos atalhos ----
@@ -343,6 +403,43 @@ SetPage {
                     enabled: !page.saving
                     onPicked: v => page.setDecision(modelData.id, v)
                 }
+            }
+        }
+    }
+
+    // ---- atalhos dos aplicativos (portal GlobalShortcuts) ----
+    SetSection {
+        title: "Atalhos dos aplicativos"; icon: "apps"
+        subtitle: "Atalhos globais que os apps pedem ao sistema, como mutar o microfone no Discord. O app só dá o nome: a tecla ou o botão do mouse você escolhe aqui"
+        SetRow {
+            visible: page.appRows.length === 0
+            icon: "info"; label: "Nenhum aplicativo pediu um atalho"
+            description: "Crie o atalho no próprio app (no Discord: Configurações › Atalhos de teclado) e ele aparece aqui"
+        }
+        Repeater {
+            model: page.appRows
+            delegate: SetRow {
+                id: ar
+                required property var modelData
+                readonly property string aid: "@" + modelData.name
+                readonly property var list: { page.rev; return page.appCombos(modelData.name) }
+                icon: "apps"
+                label: modelData.desc || page.appLabel(modelData.name)
+                description: page.appLabel(modelData.name) + (modelData.live ? "" : " · fechado agora: o atalho volta a valer quando o app abrir")
+                enabled: !page.saving
+                UiButton { visible: ar.list.length > 0; icon: "trash"; kind: "ghost"; onClicked: page.removeApp(ar.modelData.name) }
+                UiButton { icon: "pencil"; kind: "ghost"; onClicked: page.editId === ar.aid ? page.cancelEdit() : page.startEdit(ar.aid, 0) }
+                below: [
+                    Item {
+                        width: parent.width; height: kcA.implicitHeight + 12
+                        KeyCaps { id: kcA; combo: ar.list.length ? ar.list[0] : "" }
+                    },
+                    Loader {
+                        width: parent.width
+                        active: page.editId === ar.aid
+                        sourceComponent: recC
+                    }
+                ]
             }
         }
     }
@@ -436,6 +533,15 @@ SetPage {
             Component.onCompleted: capt.forceActiveFocus()
             Connections { target: page; function onCaptured() { fld.text = page.pending } }
             Connections { target: page; function onEditIdxChanged() { fld.text = ""; capt.forceActiveFocus() } }
+            // botoes extras do mouse em qualquer ponto da janela enquanto grava; os outros cliques e a rolagem passam
+            MouseArea {
+                parent: rc.Window.contentItem
+                anchors.fill: parent
+                z: 1000
+                acceptedButtons: Qt.ExtraButton1 | Qt.ExtraButton2 | Qt.ExtraButton3 | Qt.ExtraButton4 | Qt.ExtraButton5 | Qt.ExtraButton6 | Qt.ExtraButton7 | Qt.ExtraButton8 | Qt.ExtraButton9
+                onPressed: m => page.handleMouse(m)
+                onWheel: w => { w.accepted = false }
+            }
             Rectangle { anchors { fill: parent; bottomMargin: 12 } radius: SetK.innerRadius; color: Theme.tint(0.06); border.width: 1; border.color: Theme.tint(0.28) }
             Column {
                 id: col
@@ -451,7 +557,7 @@ SetPage {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 12
                         UiIcon { anchors.verticalCenter: parent.verticalCenter; name: "keyboard"; size: 18; color: Theme.accent }
-                        UiText { visible: page.pending === ""; anchors.verticalCenter: parent.verticalCenter; text: "Aperte a nova combinação agora…"; color: Theme.text; font.pixelSize: 13 }
+                        UiText { visible: page.pending === ""; anchors.verticalCenter: parent.verticalCenter; text: "Aperte a nova combinação ou um botão extra do mouse…"; color: Theme.text; font.pixelSize: 13 }
                         KeyCaps { visible: page.pending !== ""; anchors.verticalCenter: parent.verticalCenter; combo: page.ev && page.ev.combo ? page.ev.combo : page.pending }
                     }
                     UiButton { visible: page.hasSubmap && !SysAct.dry && !page.recArmed; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: "Gravar de novo"; kind: "ghost"; onClicked: { page.pending = ""; page.enterRec(); capt.forceActiveFocus() } }
@@ -474,13 +580,13 @@ SetPage {
                     width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: SetK.fDesc
                     readonly property var v: page.ev
                     color: v && (v.err || v.hit) ? Theme.danger : Theme.muted
-                    text: !v ? "" : v.err ? v.err : v.hit ? (v.hit.kind === "shell" ? "Esta combinação já é do atalho do shell “" + v.hit.who + "”." : "Esta combinação já é um atalho seu: " + v.hit.who + ".") : "Livre. Aplicar grava e recarrega o Hyprland."
+                    text: !v ? "" : v.err ? v.err : v.hit ? (v.hit.kind === "shell" ? "Esta combinação já é do atalho do shell “" + v.hit.who + "”." : v.hit.kind === "app" ? "Esta combinação já é de um atalho do " + v.hit.who + "." : "Esta combinação já é um atalho seu: " + v.hit.who + ".") : "Livre. Aplicar grava e recarrega o Hyprland."
                 }
                 Row {
                     spacing: SetK.sm
                     UiButton { text: "Aplicar atalho"; kind: "accent"; enabled: !!page.ev && !!page.ev.combo && !page.ev.hit && !page.saving; onClicked: page.commit(false) }
                     UiButton {
-                        visible: !!page.ev && !!page.ev.hit
+                        visible: !!page.ev && !!page.ev.hit && (page.ev.hit.kind === "shell" || (page.ev.hit.kind === "user" && !page.editId.startsWith("@")))
                         text: "Substituir"; kind: "danger"; enabled: !page.saving
                         onClicked: page.commit(true)
                     }

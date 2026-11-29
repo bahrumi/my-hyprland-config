@@ -24,6 +24,9 @@ Row {
         if (names[t] !== undefined) return names[t]
         if (names[t.toUpperCase()] !== undefined) return names[t.toUpperCase()]
         if (t.startsWith("XF86")) return t.slice(4)
+        const mb = /^mouse:(\d+)$/.exec(t)   // 272/273/274 = esquerdo, direito, meio; 275 em diante, os extras (Mouse 4, 5…)
+        if (mb) return ["Clique", "Clique direito", "Botão do meio"][+mb[1] - 272] ?? "Mouse " + (+mb[1] - 271)
+        if (/^code:\d+$/.test(t)) return "Tecla " + t.slice(5)
         return t.length === 1 ? t.toUpperCase() : t
     }
     readonly property var parts: combo === "" ? [] : combo.split("+").map(s => s.trim()).filter(s => s !== "")

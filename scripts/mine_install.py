@@ -76,8 +76,13 @@ def read_keys_file(path):
         t = open(path, encoding="utf-8").read()
         m = re.search(r'conflicts\s*=\s*\{(.*?)\}', t, re.S)
         if m: conflicts = dict(re.findall(r'(\w+)\s*=\s*"(replace|keep)"', m.group(1)))
-        m = re.search(r'^  override\s*=\s*\{.*?^  \},?[ \t]*$', t, re.S | re.M)
+        # qualquer recuo (o editor das configuracoes grava com 4 espacos); a tabela dos aplicativos vai junto
+        m = re.search(r'^[ \t]*override\s*=\s*\{.*?^[ \t]*\},?[ \t]*$', t, re.S | re.M)
         if m: override_block = m.group(0)
+        m = re.search(r'^[ \t]*global\s*=\s*\{.*?^[ \t]*\},?[ \t]*$', t, re.S | re.M)
+        if m:
+            fix = lambda x: x.rstrip() if x.rstrip().endswith(",") else x.rstrip() + ","
+            override_block = (fix(override_block) + "\n" if override_block else "") + fix(m.group(0))
     return conflicts, override_block
 
 def write_keys_file(path, conflicts, override_block, dry=False):

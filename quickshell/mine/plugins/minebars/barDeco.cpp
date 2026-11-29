@@ -773,17 +773,19 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
         g_pHyprOpenGL->renderRect(ctx, tall, color,
                                   CHyprOpenGLImpl::SRectRenderData{.damage = &colorClip, .round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower()});
         // dentro do arco do canto (por baixo do conteudo) fica so o desfoque, como no desenho normal (la a mascara tira a cor): numa
-        // janela semitransparente a cor da barra aparecia ali como um bloco escuro. O desfoque de novo, no formato do conteudo
+        // janela semitransparente a cor da barra aparecia ali como um bloco escuro. O desfoque de novo, no formato exato do conteudo
+        // (a caixa e o raio da janela): com 1 px para dentro e o raio menor, como a mascara do desenho normal, sobrava um arco fino
+        // da cor sob a borda do conteudo. Com o mesmo formato, a borda suavizada dos dois coincide
         if (bg && R > 1) {
             CRegion corners{CBox{clipBox.x, clipBox.y + clipBox.h, R, R}};
             corners.add(CBox{clipBox.x + clipBox.w - R, clipBox.y + clipBox.h, R, R});
-            const CBox content{exactBarBox.x + 1, exactBarBox.y + exactBarBox.h + 1, exactBarBox.w - 2, R * 3};
+            const CBox content{exactBarBox.x, exactBarBox.y + exactBarBox.h, exactBarBox.w, R * 3};
             const auto UVC = resolveBlurUV(content, bg->m_size);
             g_pHyprOpenGL->renderTexture(ctx, bg, content,
                                          CHyprOpenGLImpl::STextureRenderData{
                                              .damage                      = &corners,
                                              .a                           = 1.F,
-                                             .round                       = sc<int>(scaledRounding),
+                                             .round                       = sc<int>(std::round(PWINDOW->presentation().rounding() * pMonitor->m_scale)),
                                              .roundingPower               = m_pWindow->presentation().roundingPower(),
                                              .allowCustomUV               = true,
                                              .allowDim                    = false,

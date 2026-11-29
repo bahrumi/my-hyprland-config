@@ -462,16 +462,14 @@ FloatingWindow {
             IconBtn { id: moreBtn; chip: true; icon: "dots"; tip: "Menu"; onClicked: win.mainMenu() }
         }
     }
-    // ---------- abas: a faixa so aparece com duas ou mais ----------
+    // ---------- abas: a faixa fica sempre a vista (com uma so, sem o X: fechar a ultima fecha a janela) ----------
     Item {
         id: strip
-        readonly property bool on: win.tabs.length > 1
         readonly property real tabW: Math.max(110, Math.min(240, (width - addTab.width - 14 - (win.tabs.length - 1) * 4) / win.tabs.length))
         x: bar.x
         y: bar.height
         width: bar.width
-        height: on ? 40 : 0
-        visible: on
+        height: 40
         ListView {
             id: tabList
             x: 3
@@ -509,12 +507,12 @@ FloatingWindow {
                     anchors.fill: parent
                     hoverEnabled: true
                     acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                    onClicked: m => m.button === Qt.MiddleButton ? win.closeTab(tb.index) : win.switchTo(tb.index)
+                    onClicked: m => { if (m.button !== Qt.MiddleButton) win.switchTo(tb.index); else if (win.tabs.length > 1) win.closeTab(tb.index) }
                     onContainsMouseChanged: Tips.show(tb, containsMouse && tb.tpath !== "trash:" ? tb.tpath : "")
                 }
                 IconBtn {
                     id: tclose
-                    visible: tb.on || tma.containsMouse || hovered
+                    visible: win.tabs.length > 1 && (tb.on || tma.containsMouse || hovered)
                     anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
                     width: 26; height: 26; radius: 8; icon: "close"; size: 13; tone: Theme.muted
                     tip: "Fechar a aba (Ctrl+W)"

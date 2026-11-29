@@ -20,6 +20,8 @@
 --                                                              -- ou "keep" (o seu vence: o do shell nao e criado)
 --     override  = { settings = "SUPER + ALT + C",             -- id -> outra combinacao (string ou lista),
 --                   overview = false },                       -- ou false para desligar aquele atalho
+--     global    = { ["discord:discord-toggle-mute"] = "mouse:276" },   -- atalhos que os aplicativos registram pelo portal
+--                                                              -- (GlobalShortcuts): "app:nome" -> combinacao ou lista
 --   }
 -- Ordem: este arquivo precisa ser carregado DEPOIS dos seus proprios atalhos (o install.sh poe o require no fim do
 -- hyprland.lua), senao o hl.unbind roda antes do atalho existir e nao remove nada.
@@ -97,6 +99,16 @@ for _, b in ipairs(keys) do
             -- escolhida em `override` (o editor das configuracoes usa isso quando voce troca por uma combinacao ja usada)
             if conflicts[b.id] == "replace" then pcall(hl.unbind, combo) end
             hl.bind(combo, hl.dsp.exec_cmd(b.cmd), opts)
+        end
+    end
+end
+
+-- atalhos que os aplicativos registram pelo portal (GlobalShortcuts, como o mutar do Discord): no Hyprland o app so da o
+-- nome e a tecla vem da configuracao. Escolhida em Configuracoes > Atalhos de teclado > Atalhos dos aplicativos
+for name, k in pairs(user.global or {}) do
+    if type(name) == "string" and k then
+        for _, combo in ipairs(list(k)) do
+            hl.bind(combo, hl.dsp.global(name), { description = "[mine-app] " .. name })
         end
     end
 end

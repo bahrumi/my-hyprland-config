@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # Ajudante da pagina "Atalhos de teclado" (configuracoes). So biblioteca padrao.
 #   keys.py state [--keys ARQ]            JSON: atalhos do shell (tabela de quickshell.lua), escolhas do usuario, binds do Hyprland
-#   keys.py write JSON [--keys ARQ]       grava as escolhas (JSON {"conflicts":{},"override":{}}) de forma atomica, com .bak unico e luac -p
+#   keys.py write JSON [--keys ARQ]       grava as escolhas (JSON {"conflicts":{},"override":{},"global":{}}) de forma atomica, com .bak unico e luac -p
+#                                         (global: atalhos que os aplicativos registram pelo portal, "app:nome" -> combinacao)
 # Mesmas regras de combinacao do mine_install.py do repositorio (SUPER=64, SHIFT=1, CTRL=4, ALT=8).
 import json, os, re, subprocess, sys, tempfile
 
@@ -38,9 +39,9 @@ def norm(combo):
     return (mask, toks[-1].lower())
 
 def read_user(path):
-    conflicts, override = {}, {}
+    conflicts, override, glob = {}, {}, {}
     try: t = open(path, encoding="utf-8").read()
-    except OSError: return conflicts, override
+    except OSError: return conflicts, override, glob
     t = re.sub(r'--[^\n]*', '', t)
     m = re.search(r'conflicts\s*=\s*\{(.*?)\}', t, re.S)
     if m: conflicts = dict(re.findall(r'(\w+)\s*=\s*"(replace|keep)"', m.group(1)))
@@ -53,11 +54,19 @@ def read_user(path):
         for mm in re.finditer(r'(\w+)\s*=\s*(false|' + STR + r'|\{[^}]*\})', body):
             k, v = mm.group(1), mm.group(2)
             override[k] = False if v == "false" else (json.loads(v) if v.startswith('"') else [json.loads(x) for x in re.findall(STR, v)])
-    return conflicts, override
+    m = re.search(r'global\s*=\s*\{', t)
+    if m:
+        i, d = m.end(), 1
+        while i < len(t) and d:
+            d += {"{": 1, "}": -1}.get(t[i], 0); i += 1
+        for mm in re.finditer(r'\[\s*(' + STR + r')\s*\]\s*=\s*(' + STR + r'|\{[^}]*\})', t[m.end():i - 1]):
+            k, v = json.loads(mm.group(1)), mm.group(2)
+            glob[k] = json.loads(v) if v.startswith('"') else [json.loads(x) for x in re.findall(STR, v)]
+    return conflicts, override, glob
 
 def lq(s): return json.dumps(s, ensure_ascii=False)
 
-def render(path, conflicts, override):
+def render(path, conflicts, override, glob):
     head = []
     try:
         for ln in open(path, encoding="utf-8").read().splitlines():
@@ -70,7 +79,9 @@ def render(path, conflicts, override):
     c = "".join(f'        {k} = "{v}",\n' for k, v in sorted(conflicts.items()))
     def val(v): return "false" if v is False else (lq(v) if isinstance(v, str) else "{ " + ", ".join(lq(x) for x in v) + " }")
     o = "".join(f'        {k} = {val(v)},\n' for k, v in sorted(override.items()))
-    return "\n".join(head) + "\nreturn {\n    conflicts = {\n" + c.replace("        ", "        ") + "    },\n    override = {\n" + o + "    },\n}\n"
+    g = "".join(f'        [{lq(k)}] = {val(v)},\n' for k, v in sorted(glob.items()))
+    return ("\n".join(head) + "\nreturn {\n    conflicts = {\n" + c + "    },\n    override = {\n" + o + "    },\n"
+            + ("    global = {\n" + g + "    },\n" if g else "") + "}\n")
 
 def lua_ok(path):
     for exe in ("luac", "luac5.4", "luajit"):
@@ -89,7 +100,14 @@ def cmd_write(a):
         if not re.fullmatch(r'\w+', k): continue
         if v is False or isinstance(v, str): override[k] = v
         elif isinstance(v, list): override[k] = [str(x) for x in v]
-    text = render(a.keys, conflicts, override)
+    # nome do atalho do aplicativo: o que o portal registrou (sem controle, aspas ou barra invertida); combinacao no formato do Hyprland
+    glob = {}
+    for k, v in (d.get("global") or {}).items():
+        if not isinstance(k, str) or not re.fullmatch(r'[^\x00-\x1f\x7f"\\]{1,200}', k): continue
+        vs = [v] if isinstance(v, str) else v if isinstance(v, list) else []
+        vs = [x for x in vs if isinstance(x, str) and re.fullmatch(r'[A-Za-z0-9_:.+\- ]{1,80}', x)]
+        if vs: glob[k] = vs[0] if len(vs) == 1 else vs
+    text = render(a.keys, conflicts, override, glob)
     os.makedirs(os.path.dirname(a.keys), exist_ok=True)
     tmp = tempfile.NamedTemporaryFile("w", dir=os.path.dirname(a.keys), suffix=".tmp", delete=False, encoding="utf-8")
     tmp.write(text); tmp.close()
@@ -125,7 +143,9 @@ def labels():
 
 def cmd_state(a):
     entries = parse_keys(LUA)
-    conflicts, override = read_user(a.keys)
+    conflicts, override, glob = read_user(a.keys)
+    try: apps = json.loads(subprocess.run(["hyprctl", "globalshortcuts", "-j"], capture_output=True, text=True, timeout=5).stdout)
+    except Exception: apps = []
     try: raw = json.loads(subprocess.run(["hyprctl", "binds", "-j"], capture_output=True, text=True, timeout=5).stdout)
     except Exception: raw = []
     lab = labels()
@@ -133,10 +153,11 @@ def cmd_state(a):
     for b in raw:
         d = str(b.get("description", ""))
         binds.append({"mask": int(b.get("modmask", 0)) & 77, "key": str(b.get("key", "")), "release": bool(b.get("release")),
-                      "mouse": bool(b.get("mouse")), "submap": b.get("submap", ""), "mine": d.startswith("[mine]"), "desc": d,
+                      "mouse": bool(b.get("mouse")), "submap": b.get("submap", ""), "mine": d.startswith("[mine]"), "app": d.startswith("[mine-app] "), "desc": d,
                       "disp": b.get("dispatcher", ""), "arg": str(b.get("arg", ""))[:60],
                       "label": lab.get(( int(b.get("modmask", 0)) & 77, str(b.get("key", "")).lower()), "")})
-    print(json.dumps({"entries": entries, "conflicts": conflicts, "override": override, "binds": binds,
+    apps = [{"name": str(x.get("name", "")), "desc": str(x.get("description", ""))} for x in apps if isinstance(x, dict) and x.get("name")]
+    print(json.dumps({"entries": entries, "conflicts": conflicts, "override": override, "global": glob, "apps": apps, "binds": binds,
                       "hasSubmap": any(b["submap"] == "mine-rec" for b in binds), "editor": editor(), "keysPath": a.keys,
                       "userBinds": os.path.join(HYPR, "hyprland", "keybinds.lua")}, ensure_ascii=False))
 
