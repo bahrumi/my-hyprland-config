@@ -4,7 +4,7 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 
 ## Estado atual (2026-11-29)
 
-O modo de janelas tradicionais do Claude continua ativo no Hyprland. A barra Minebar agora repinta os ícones ao entrar ou sair do grupo de botões. A troca de paleta é compartilhada entre as barras da mesma passada de desenho. O carregador mantém a versão funcional enquanto prepara a próxima. O ensaio desta rodada e as pendências estão no registro.
+O modo de janelas tradicionais continua ativo. O Brave usa a Minebar e o Codex, o Claude Desktop e o Compactador usam os cabeçalhos próprios nas janelas principais. A lista fica em Janelas → Tradicional. A barra Minebar agora repinta os ícones ao entrar ou sair do grupo de botões. A troca de paleta é compartilhada entre as barras da mesma passada de desenho. O carregador mantém a versão funcional enquanto prepara a próxima. O ensaio desta rodada e as pendências estão no registro.
 
 O seletor mantém a foto visível enquanto carrega a miniatura do mesmo wallpaper. O alternador de janelas permite que os aplicativos também recebam a soltura do Alt esquerdo. Falta confirmar o gesto dentro do Genshin Impact.
 
@@ -100,6 +100,14 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 ---
 
 ## Registro (mais recente primeiro)
+
+### 2026-11-29, Codex — uma barra de controles por janela · `589cd54`
+
+- Brave usa a moldura do sistema no perfil Default desta máquina. A única chave alterada foi `browser.custom_chrome_frame`, com backup privado ao lado de Preferences. O espelho guarda somente código e documentação. O Brave instalado solicitou modo 1 com o valor antigo e modo 2 com o novo, em perfis de teste independentes.
+- Configurações → Janelas → Tradicional → Barra de botões permite indicar classes literais. O padrão cobre as janelas principais do Codex, do Claude Desktop e do Compactador de arquivos. A classe desconhecida recebe a Minebar. A regra `main` preserva modais e janelas vinculadas e acompanha mudanças de parentesco. As regras booleanas continuam disponíveis.
+- Minimizar pelo aplicativo envia a janela que fez o pedido para `special:min`. Testados Qt em Wayland e XIconifyWindow em XWayland, com restauração pelo endereço usado pela dock. Testados também duas janelas da mesma classe, uma classe com os pontos trocados por letras e um ZIP no Compactador instalado. Teste integrado passou em 31 s, com configuração do Hyprland sem erros.
+- Ao testar outros aplicativos, prefira a opção de barra do sistema quando existir. Para cabeçalho integrado, confirme os controles da janela principal e abra um diálogo antes de adicionar sua classe. O campo identifica aplicativos por classe. Uma janela independente com a mesma classe recebe a mesma regra. O Qt da máquina não emitiu o pedido de desvincular no ensaio inicial. A sonda Wayland confirmou a transição ao enviar o pedido e o quadro correspondentes.
+- Os ensaios e as saídas estão em `~/.cache/quickshell-mine/parity/ensaios/2026-11-29/barras-apps/`. Sem teste de clique físico ou de abas individuais dos aplicativos. Referências e procedimento no caderno de aprendizados.
 
 ### 2026-11-29, Codex — desempenho das janelas tradicionais e da dock · `295dc74` e `608c73e`
 
