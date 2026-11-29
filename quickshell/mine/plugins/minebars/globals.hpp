@@ -1,5 +1,7 @@
 #pragma once
 
+#include <chrono>
+
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/render/Texture.hpp>
 #include <hyprland/src/config/values/types/BoolValue.hpp>
@@ -19,6 +21,7 @@ struct SHyprButton {
     CHyprColor           bgcol   = CHyprColor(0, 0, 0, 0);
     float                size    = 10;
     std::string          icon    = "";
+    CHyprColor           fromBg, toBg, fromFg, toFg;   // mine: transicao de cor do restyle
     SP<Render::ITexture> iconTex;
     std::optional<float> m_fIconScale;
 };
@@ -28,6 +31,10 @@ class CHyprBar;
 struct SGlobalState {
     std::vector<SHyprButton>  buttons;
     void*                     cursorOwner = nullptr;   // mine: barra que pos o cursor de redimensionar
+    // mine: transicao das cores dos botoes (restyle com duration): os circulos sao redesenhados a cada quadro com a cor do momento
+    bool                                  styling = false, styleFg = false;
+    std::chrono::steady_clock::time_point styleStart;
+    float                                 styleMs = 0;
     std::vector<WP<CHyprBar>> bars;
     uint32_t                  nobarRuleIdx      = 0;
     uint32_t                  barColorRuleIdx   = 0;

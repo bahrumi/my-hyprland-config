@@ -17,6 +17,11 @@ O que mudou em relação ao hyprbars:
   hyprbars só cobria a faixa acima dela. Aqui também as laterais na altura da barra e os 4 px de cima dela redimensionam, cada
   um pela borda certa (`resizeEdge`, passada como `forcedEdge` ao `beginDragTarget`), com o cursor de redimensionar ao passar.
 
+- **Vidro durante a gelatina:** com a janela deformada, o Hyprland a desenha num quadro à parte, transladado; ali o recorte
+  e a máscara da barra (coordenadas da tela) não valem e o desfoque do `renderRect` sai fora do lugar. A barra desenha o
+  desfoque ao vivo da cópia limpa do fundo (`blurMainFramebuffer`, com as outras janelas) como textura, que respeita a
+  translação, cortado no formato dela pela área de desenho; sem a cópia, o desfoque pronto do wallpaper.
+
 ## Compilar
 
 `load.sh` compila contra os cabeçalhos que o pacote `hyprland` instala em `/usr/include/hyprland` (precisa de `make`, `g++` e

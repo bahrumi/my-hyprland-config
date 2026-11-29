@@ -131,12 +131,81 @@ int newLuaButton(lua_State* L) {
         button.cmd = lua_tostring(L, -1);
     }
 
+    button.fromBg = button.toBg = button.bgcol;
+    button.fromFg = button.toFg = button.fgcol;
     g_pGlobalState->buttons.push_back(std::move(button));
 
     for (auto& b : g_pGlobalState->bars) {
         b->m_bButtonsDirty = true;
     }
 
+    return 0;
+}
+
+// mine: troca ao vivo a cor de todos os botoes (hyprctl eval), sem recarregar a config: o shell segue a paleta do wallpaper.
+// { bg_color = "...", fg_color = "...", index = n, duration = ms }, todos opcionais
+int restyleLua(lua_State* L) {
+    if (!lua_istable(L, 1))
+        return Config::Lua::Bindings::Internal::configError(L, "restyle: expected a table { bg_color, fg_color }");
+
+    std::optional<CHyprColor> colors[2];
+    const char*               FIELDS[2] = {"bg_color", "fg_color"};
+    for (int i = 0; i < 2; i++) {
+        Hyprutils::Utils::CScopeGuard x([L] { lua_pop(L, 1); });
+        lua_getfield(L, 1, FIELDS[i]);
+        if (lua_isnil(L, -1))
+            continue;
+        Config::Lua::CLuaConfigColor parser(0);
+        if (parser.parse(L).errorCode != Config::Lua::PARSE_ERROR_OK)
+            return Config::Lua::Bindings::Internal::configError(L, "restyle: failed to parse a color");
+        colors[i] = parser.parsed();
+    }
+
+    // index (opcional, 1 = o primeiro botao adicionado): so aquele botao
+    int index = 0;
+    {
+        Hyprutils::Utils::CScopeGuard x([L] { lua_pop(L, 1); });
+        lua_getfield(L, 1, "index");
+        if (lua_isnumber(L, -1))
+            index = sc<int>(lua_tointeger(L, -1));
+    }
+
+    // duration (opcional, ms): a cor anda da atual ate a nova nesse tempo (a mesma fusao de cores do shell)
+    float duration = 0;
+    {
+        Hyprutils::Utils::CScopeGuard x([L] { lua_pop(L, 1); });
+        lua_getfield(L, 1, "duration");
+        if (lua_isnumber(L, -1))
+            duration = sc<float>(lua_tonumber(L, -1));
+    }
+
+    for (size_t i = 0; i < g_pGlobalState->buttons.size(); i++) {
+        if (index > 0 && sc<int>(i) + 1 != index)
+            continue;
+        auto& b  = g_pGlobalState->buttons[i];
+        b.fromBg = b.bgcol;
+        b.fromFg = b.fgcol;
+        b.toBg   = colors[0].value_or(b.bgcol);
+        b.toFg   = colors[1].value_or(b.fgcol);
+        if (colors[1])
+            b.userfg = true;
+        if (duration <= 0) {
+            b.bgcol = b.toBg;
+            b.fgcol = b.toFg;
+        }
+    }
+    if (duration > 0) {
+        g_pGlobalState->styling    = true;
+        g_pGlobalState->styleFg    = g_pGlobalState->styleFg || colors[1].has_value();
+        g_pGlobalState->styleStart = std::chrono::steady_clock::now();
+        g_pGlobalState->styleMs    = duration;
+    }
+    for (auto& b : g_pGlobalState->bars) {
+        if (!b)
+            continue;
+        b->m_bButtonsDirty = true;
+        b->damageEntire();
+    }
     return 0;
 }
 
@@ -219,6 +288,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "add_button", ::newLuaButton);
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "set_title", ::setLuaTitle);
+    HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "restyle", ::restyleLua);
 
     static auto P4 = Event::bus()->m_events.config.preReload.listen([&] { onPreConfigReload(); });
     static auto P5 = Event::bus()->m_events.config.reloaded.listen([&] { onConfigReloaded(); });

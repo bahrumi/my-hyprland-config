@@ -42,6 +42,11 @@ Item {
     function entryOf(cls) { entriesN; return DesktopEntries.heuristicLookup(cls) }
     function keyOf(cls) { const e = entryOf(cls); return e ? e.id : cls.toLowerCase() }
     readonly property var pinnedIds: Settings.list(Settings.dockPinned)
+    // "terminal" fixado: o terminal padrao (Configuracoes > Terminal), com o icone generico; agrupa as janelas dele, seja qual for
+    readonly property bool termPinned: pinnedIds.indexOf("terminal") >= 0
+    readonly property var termKeys: [(Terminal.cur.dsk || "").replace(/\.desktop$/, ""), Terminal.term || "", Terminal.id || ""].map(x => x.toLowerCase()).filter(x => x !== "")
+    readonly property var termEntry: ({ id: "terminal", name: "Terminal", icon: "utilities-terminal", actions: [], execute: () => AppCmds.run("terminal") })
+    function entryFor(id, cls) { return id === "terminal" ? termEntry : (DesktopEntries.byId(id) ?? entryOf(cls ?? id)) }
     readonly property var apps: {
         const byId = new Map(), byClass = new Map()
         const out = pinnedIds.map(id => {
@@ -51,7 +56,7 @@ Item {
         })
         for (const t of wins) {
             const cls = t.lastIpcObject.class
-            if (!byClass.has(cls)) byClass.set(cls, keyOf(cls))
+            if (!byClass.has(cls)) byClass.set(cls, termPinned && (termKeys.indexOf(keyOf(cls).toLowerCase()) >= 0 || termKeys.indexOf(cls.toLowerCase()) >= 0) ? "terminal" : keyOf(cls))
             const k = byClass.get(cls)
             let a = byId.get(k)
             if (!a) {
@@ -95,7 +100,7 @@ Item {
     }
     property var cycle: ({})
     function activate(a) {
-        if (!a.wins.length) { const e = DesktopEntries.byId(a.id) ?? entryOf(a.id); if (e) e.execute(); return }
+        if (!a.wins.length) { const e = entryFor(a.id); if (e) e.execute(); return }
         const i = ((cycle[a.id] ?? -1) + 1) % a.wins.length
         const c = Object.assign({}, cycle); c[a.id] = i; cycle = c
         const t = a.wins[i], w = '"address:' + t.lastIpcObject.address + '"'
@@ -158,7 +163,7 @@ Item {
                 id: app
                 required property var modelData
                 required property int index
-                readonly property var e: (root.entriesN, DesktopEntries.byId(modelData.id) ?? root.entryOf(modelData.cls ?? modelData.id))
+                readonly property var e: (root.entriesN, root.entryFor(modelData.id, modelData.cls))
                 readonly property bool focused: modelData.wins.some(t => t.activated)
                 readonly property bool sepBefore: !!root.opts.separator && index === root.pinnedIds.length && index > 0
                 readonly property real gapBefore: sepBefore ? 12 : 0

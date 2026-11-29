@@ -7,6 +7,7 @@
 #include <hyprland/src/desktop/state/ViewHitTester.hpp>
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
+#include <hyprland/src/desktop/view/window/WindowEffectsController.hpp>
 #include <hyprland/src/desktop/view/LayerSurface.hpp>
 #include <hyprland/src/helpers/MiscFunctions.hpp>
 #include <hyprland/src/keybinds/Manager.hpp>
@@ -55,10 +56,19 @@ CHyprBar::CHyprBar(PHLWINDOW pWindow) : IHyprWindowDecoration(pWindow) {
     Animation::mgr()->createAnimation(configColor(g_pGlobalState->config.barColor->value()), m_cRealBarColor, Config::animationTree()->getAnimationPropertyConfig("border"),
                                       pWindow, AVARDAMAGE_NONE);
     m_cRealBarColor->setUpdateCallback([&](auto) { damageEntire(); });
+
+    // mine: nasce com a gelatina presa: abrir e centralizar nao balancam (solta so no arrasto do usuario, syncWobble)
+    if (const auto PW = m_pWindow.lock()) {
+        PW->m_ruleApplicator->noWobble().set(true, Desktop::Types::PRIORITY_LAYOUT);
+        m_bWobbleHeld = true;
+    }
 }
 
 CHyprBar::~CHyprBar() {
     std::erase(g_pGlobalState->bars, m_self);
+    if (m_bWobbleHeld)
+        if (const auto PWINDOW = m_pWindow.lock())
+            PWINDOW->m_ruleApplicator->noWobble().unset(Desktop::Types::PRIORITY_LAYOUT);
     if (g_pGlobalState->cursorOwner == this)   // mine: a janela fechou com o cursor de redimensionar
         g_pGlobalState->cursorOwner = nullptr;
 }
@@ -160,6 +170,7 @@ void CHyprBar::onTouchUp(Event::SCallbackInfo& info, ITouch::SUpEvent e) {
 }
 
 void CHyprBar::onMouseMove(Vector2D coords) {
+    syncWobble();   // mine: arrasto pelo Super + mouse tambem solta a gelatina
     // ensure proper redraws of button icons on hover when using hardware cursors
     if (g_pGlobalState->config.iconOnHover->value())
         damageOnButtonHover();
@@ -330,6 +341,7 @@ bool CHyprBar::startTopEdgeResize(Event::SCallbackInfo& info, PHLWINDOW window, 
     Desktop::windowState()->raise(window);
 
     g_layoutManager->beginDragTarget(window->layoutTarget(), MBIND_RESIZE, EDGE);
+    syncWobble();
 
     // The press never reaches Hyprland, so neither does the release: the up
     // handler ends the resize the way it ends a titlebar drag.
@@ -366,6 +378,7 @@ void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
 
 void CHyprBar::handleMovement() {
     g_layoutManager->beginDragTarget(m_pWindow.lock()->layoutTarget(), MBIND_MOVE);
+    syncWobble();
     m_bDraggingThis = true;
     LOG(Log::DEBUG, "[minebars] Dragging initiated on {:x}", (uintptr_t)m_pWindow.lock().get());
     return;
@@ -554,8 +567,41 @@ void CHyprBar::draw(Render::CRenderContext& ctx, PHLMONITOR monitor, const float
     Render::IHyprRenderer::addPassElement(ctx, makeUnique<CBarPassElement>(data));
 }
 
+// mine: anda a transicao de cor dos botoes (restyle com duration); enquanto dura, pede um quadro novo a todas as barras
+static CHyprColor mixColor(const CHyprColor& a, const CHyprColor& b, float t) {
+    return CHyprColor(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t);
+}
+
+static void tickStyle() {
+    auto& G = *g_pGlobalState;
+    if (!G.styling)
+        return;
+    const float MS = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - G.styleStart).count();
+    const float T  = G.styleMs > 0 ? std::clamp(MS / G.styleMs, 0.F, 1.F) : 1.F;
+    const float E  = 0.5F - 0.5F * std::cos(sc<float>(M_PI) * T);   // entra e sai suave
+    for (auto& b : G.buttons) {
+        b.bgcol = mixColor(b.fromBg, b.toBg, E);
+        if (G.styleFg)
+            b.fgcol = mixColor(b.fromFg, b.toFg, E);
+    }
+    for (auto& bar : G.bars) {
+        if (!bar)
+            continue;
+        if (G.styleFg)
+            bar->m_bButtonsDirty = true;   // o icone e uma textura de texto: refeita com a cor nova
+        bar->damageEntire();
+    }
+    if (T >= 1.F) {
+        G.styling = false;
+        G.styleFg = false;
+    }
+}
+
 void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, const float& a) {
     const auto  PWINDOW = m_pWindow.lock();
+    tickStyle();
+    if (!m_bWobbleHeld)
+        syncWobble();   // prende de novo quando a janela assentou
 
     static auto PENABLEBLURGLOBAL = CConfigValue<Config::BOOL>("decoration:blur:enabled");
     const auto  BARCOLOR          = g_pGlobalState->config.barColor->value();
@@ -582,7 +628,9 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
 
     color.a *= a;
     const bool BUTTONSRIGHT = ALIGNBUTTONS != "left";
-    const bool SHOULDBLUR   = ENABLEBLUR && *PENABLEBLURGLOBAL && color.a < 1.F;
+    // mine: deformada, o desfoque e a cor sao desenhados mais abaixo (ramo TRANSFORMED), como textura
+    const bool TRANSFORMED  = PWINDOW->effects().hasActiveTransformers();
+    const bool SHOULDBLUR   = ENABLEBLUR && *PENABLEBLURGLOBAL && color.a < 1.F && !TRANSFORMED;
 
     if (HEIGHT < 1) {
         m_iLastHeight = HEIGHT;
@@ -606,50 +654,108 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
                               DECOBOX.h + ROUNDING * 3 /* to fill the bottom cuz we can't disable rounding there */};
 
     titleBarBox.translate(PWINDOW->presentation().floatingOffset()).scale(pMonitor->m_scale).round();
+    const CBox exactBarBox = CBox{DECOBOX.x - pMonitor->m_position.x, DECOBOX.y - pMonitor->m_position.y, DECOBOX.w, DECOBOX.h}
+                                 .translate(PWINDOW->presentation().floatingOffset())
+                                 .scale(pMonitor->m_scale)
+                                 .round();
 
     if (titleBarBox.w < 1 || titleBarBox.h < 1)
         return;
 
-    g_pHyprOpenGL->scissor(ctx, titleBarBox);
+    // mine: deformada (gelatina, animacao de tamanho), a janela e desenhada num quadro a parte, transladado. Ali o corte
+    // (scissor) e a mascara (stencil) usam coordenadas da tela e nao valem (a sobra de 3x o raio aparecia como um retangulo
+    // escuro), e o desfoque do renderRect zera a translacao (saia no lugar errado: o retangulo no terminal transparente). Entao,
+    // deformada: o desfoque ao vivo do que esta atras da janela (o Hyprland guarda uma copia limpa do fundo; as outras janelas
+    // entram) desenhado como textura, que respeita a translacao, por cima da sombra como no desenho normal, e a cor; os dois
+    // cortados na barra pela area de desenho (cantos de cima arredondados, base reta). Sem a copia, o desfoque do wallpaper
+    if (TRANSFORMED) {
+        CBox tall = exactBarBox;
+        tall.h += std::round(scaledRounding * 3);
+        CBox clipBox = exactBarBox;
+        ctx.m_data.renderModif.applyToBox(clipBox);
+        // mais dois quadradinhos do tamanho do raio logo abaixo das pontas: preenchem os cantos arredondados de cima do conteudo
+        // (a juncao com a barra), como a sobra faz no desenho normal; a parte dentro do arco fica por baixo do conteudo
+        const double R = std::ceil(scaledRounding) + 1;
+        CRegion      clip{clipBox};
+        if (R > 1) {
+            clip.add(CBox{clipBox.x, clipBox.y + clipBox.h, R, R});
+            clip.add(CBox{clipBox.x + clipBox.w - R, clipBox.y + clipBox.h, R, R});
+        }
+        SP<Render::ITexture> bg;
+        if (ENABLEBLUR && *PENABLEBLURGLOBAL && color.a < 1.F) {
+            if (!ctx.m_backdropCaptures.empty() && ctx.m_backdropCaptures.back().framebuffer) {
+                CFramebufferBindingGuard bindings{g_pHyprRenderer->glBackend()};
+                auto                     state = ctx.saveDrawState();
+                // o desfoque trabalha em buffers do tamanho da tela: projecao e translacao da tela, nao as do quadro (com as do
+                // quadro so um pedaco do tamanho da janela era desfocado e o resto da barra pegava lixo)
+                ctx.m_data.renderModif = {};
+                ctx.m_data.fbSize      = pMonitor->m_transformedSize;
+                g_pHyprRenderer->setProjectionType(ctx, Render::RPT_MONITOR);
+                const auto FB = g_pHyprRenderer->blurMainFramebuffer(ctx, a, CRegion{tall});
+                if (FB)
+                    bg = FB->getTexture();
+            }
+            if (!bg)
+                bg = g_pHyprRenderer->getBlurTexture(ctx);
+        }
+        if (bg && bg->m_size.x > 0 && bg->m_size.y > 0) {
+            const auto UV = resolveBlurUV(tall, bg->m_size);
+            g_pHyprOpenGL->renderTexture(ctx, bg, tall,
+                                         CHyprOpenGLImpl::STextureRenderData{
+                                             .damage                      = &clip,
+                                             .a                           = 1.F,
+                                             .round                       = sc<int>(scaledRounding),
+                                             .roundingPower               = m_pWindow->presentation().roundingPower(),
+                                             .allowCustomUV               = true,
+                                             .allowDim                    = false,
+                                             .primarySurfaceUVTopLeft     = UV.pos(),
+                                             .primarySurfaceUVBottomRight = UV.pos() + UV.size(),
+                                         });
+        }
+        g_pHyprOpenGL->renderRect(ctx, tall, color,
+                                  CHyprOpenGLImpl::SRectRenderData{.damage = &clip, .round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower()});
+    } else {
+        g_pHyprOpenGL->scissor(ctx, titleBarBox);
 
-    if (ROUNDING) {
-        // the +1 is a shit garbage temp fix until renderRect supports an alpha matte
-        CBox windowBox = {PWINDOW->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT).x + PWINDOW->presentation().floatingOffset().x - pMonitor->m_position.x + 1,
-                          PWINDOW->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT).y + PWINDOW->presentation().floatingOffset().y - pMonitor->m_position.y + 1,
-                          PWINDOW->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT).x - 2, PWINDOW->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT).y - 2};
+        if (ROUNDING) {
+            // the +1 is a shit garbage temp fix until renderRect supports an alpha matte
+            CBox windowBox = {PWINDOW->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT).x + PWINDOW->presentation().floatingOffset().x - pMonitor->m_position.x + 1,
+                              PWINDOW->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT).y + PWINDOW->presentation().floatingOffset().y - pMonitor->m_position.y + 1,
+                              PWINDOW->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT).x - 2, PWINDOW->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT).y - 2};
 
-        if (windowBox.w < 1 || windowBox.h < 1)
-            return;
+            if (windowBox.w < 1 || windowBox.h < 1)
+                return;
 
-        // the stencil write mask may have been left at 0 by an earlier pass (e.g. blur),
-        // which would make both the clear and the window cutout below silently do nothing
-        glStencilMask(0xFF);
-        glClearStencil(0);
-        glClear(GL_STENCIL_BUFFER_BIT);
+            // the stencil write mask may have been left at 0 by an earlier pass (e.g. blur),
+            // which would make both the clear and the window cutout below silently do nothing
+            glStencilMask(0xFF);
+            glClearStencil(0);
+            glClear(GL_STENCIL_BUFFER_BIT);
 
-        g_pHyprOpenGL->setCapStatus(GL_STENCIL_TEST, true);
+            g_pHyprOpenGL->setCapStatus(GL_STENCIL_TEST, true);
 
-        glStencilFunc(GL_ALWAYS, 1, -1);
-        glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+            glStencilFunc(GL_ALWAYS, 1, -1);
+            glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
 
-        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+            glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
 
-        windowBox.translate(WORKSPACEOFFSET).scale(pMonitor->m_scale).round();
-        g_pHyprOpenGL->renderRect(ctx, windowBox, CHyprColor(0, 0, 0, 0),
-                                  CHyprOpenGLImpl::SRectRenderData{.round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower()});
-        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+            windowBox.translate(WORKSPACEOFFSET).scale(pMonitor->m_scale).round();
+            g_pHyprOpenGL->renderRect(ctx, windowBox, CHyprColor(0, 0, 0, 0),
+                                      CHyprOpenGLImpl::SRectRenderData{.round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower()});
+            glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 
-        glStencilFunc(GL_NOTEQUAL, 1, -1);
-        glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+            glStencilFunc(GL_NOTEQUAL, 1, -1);
+            glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+        }
+
+        if (SHOULDBLUR)
+            g_pHyprOpenGL->renderRect(
+                ctx, titleBarBox, color,
+                CHyprOpenGLImpl::SRectRenderData{.round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower(), .blur = true, .blurA = a});
+        else
+            g_pHyprOpenGL->renderRect(ctx, titleBarBox, color,
+                                      CHyprOpenGLImpl::SRectRenderData{.round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower()});
     }
-
-    if (SHOULDBLUR)
-        g_pHyprOpenGL->renderRect(
-            ctx, titleBarBox, color,
-            CHyprOpenGLImpl::SRectRenderData{.round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower(), .blur = true, .blurA = a});
-    else
-        g_pHyprOpenGL->renderRect(ctx, titleBarBox, color,
-                                  CHyprOpenGLImpl::SRectRenderData{.round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower()});
 
     // render title
     const int  SCALEDTEXTSIZE = std::round(g_pGlobalState->config.barTextSize->value() * pMonitor->m_scale);
@@ -713,7 +819,27 @@ eDecorationType CHyprBar::getDecorationType() {
     return DECORATION_CUSTOM;
 }
 
+// mine: gelatina so quando o usuario arrasta ou redimensiona a janela. A do Hyprland balanca a cada mudanca de posicao (abrir,
+// centralizar, o layout reorganizar); aqui a propriedade no_wobble fica ligada (prioridade mais baixa: uma regra do usuario vence)
+// e solta enquanto esta janela e o alvo do arrasto. Depois de soltar, so prende de novo quando ela terminou de balancar (prender
+// no meio cortaria o balanco)
+void CHyprBar::syncWobble() {
+    const auto PWINDOW = m_pWindow.lock();
+    if (!PWINDOW)
+        return;
+    const auto& DRAG   = g_layoutManager->dragController();
+    const bool  MOVING = DRAG && DRAG->target() && DRAG->target() == PWINDOW->layoutTarget() && (DRAG->mode() == MBIND_MOVE || DRAG->mode() == MBIND_RESIZE);
+    if (MOVING && m_bWobbleHeld) {
+        PWINDOW->m_ruleApplicator->noWobble().unset(Desktop::Types::PRIORITY_LAYOUT);
+        m_bWobbleHeld = false;
+    } else if (!MOVING && !m_bWobbleHeld && !PWINDOW->effects().hasActiveTransformers()) {
+        PWINDOW->m_ruleApplicator->noWobble().set(true, Desktop::Types::PRIORITY_LAYOUT);
+        m_bWobbleHeld = true;
+    }
+}
+
 void CHyprBar::updateWindow(PHLWINDOW pWindow) {
+    syncWobble();
     damageEntire();
 }
 

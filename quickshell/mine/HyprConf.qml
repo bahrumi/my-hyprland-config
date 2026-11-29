@@ -36,6 +36,17 @@ Singleton {
         { key: "decoration:shadow:render_power", group: "shadow", label: "Suavidade da sombra", type: "slider", from: 1, to: 4, when: "decoration:shadow:enabled" },
         { key: "general:resize_on_border", group: "shadow", label: "Redimensionar puxando a borda", type: "switch" },
         // do shell: vira uma regra "float" para todas as janelas (como no GNOME/Fedora: soltas, sem se encaixar)
+        // janelas gelatina (nativo do Hyprland 0.57, decoration:wobble): a janela balanca ao ser arrastada ou redimensionada
+        { key: "decoration:wobble:enabled", group: "wobble", label: "Janelas gelatina", desc: "A janela balança e se deforma ao ser arrastada ou redimensionada, como no Compiz e no Wayfire", type: "switch" },
+        { key: "decoration:wobble:intensity", group: "wobble", label: "Intensidade", desc: "Quanto a janela se deforma", type: "slider", from: 0.05, to: 1, step: 0.05, float: true },
+        { key: "decoration:wobble:stiffness", group: "wobble", label: "Firmeza", desc: "Mais firme volta ao lugar mais rápido", type: "slider", from: 50, to: 600, step: 10, float: true },
+        { key: "decoration:wobble:damping", group: "wobble", label: "Amortecimento", desc: "Mais alto balança menos vezes antes de parar", type: "slider", from: 2, to: 40, step: 1, float: true },
+        // barra das janelas tradicionais (plugin minebars)
+        { key: "mine:bars_style", group: "bars", label: "Estilo dos botões", type: "seg", options: [["glass", "Vidro"], ["theme", "Cores do tema"], ["mac", "macOS"], ["icons", "Só ícones"]] },
+        { key: "mine:bars_mac_colors", group: "bars", label: "Cores dos botões", desc: "No estilo macOS", type: "seg", options: [["classic", "Clássicas"], ["theme", "Do tema"], ["none", "Sem cor"]] },
+        { key: "mine:bars_side", group: "bars", label: "Lado dos botões", type: "seg", options: [["right", "Direita"], ["left", "Esquerda"]] },
+        { key: "mine:bars_hover", group: "bars", label: "Botões só ao passar o mouse", desc: "A barra fica limpa até o mouse chegar nela", type: "switch" },
+        { key: "mine:bars_height", group: "bars", label: "Altura da barra", type: "slider", from: 24, to: 44, suffix: " px" },
         { key: "mine:float_all", group: "layout", label: "Janelas tradicionais", desc: "Soltas como no Windows ou no GNOME, com encaixe nas bordas e botões de minimizar, maximizar e fechar. Desligar volta ao lado a lado", type: "switch" },
         { key: "general:layout", group: "layout", label: "Como as janelas se organizam", type: "seg", options: [["dwindle", "Espiral"], ["master", "Mestre"], ["scrolling", "Rolagem"]] },
         { key: "dwindle:preserve_split", group: "layout", label: "Manter a divisão ao reorganizar", desc: "No layout espiral", type: "switch" },
@@ -87,8 +98,11 @@ Singleton {
     readonly property var applied: { const c = Object.assign({}, cfg); if (!Settings.roundCustom) c["decoration:rounding"] = windowRound; return c }
     property var cur: ({})            // valores lidos do Hyprland
     property var monitors: []
+    // padroes das opcoes proprias (mine:*) que nao vem do Hyprland
+    readonly property var mineDefaults: ({ "mine:bars_mac_colors": "classic", "mine:bars_style": "glass", "mine:bars_side": "right", "mine:bars_hover": false, "mine:bars_height": 32 })
     function value(key) {
         if (key === "decoration:rounding" && !Settings.roundCustom) return windowRound
+        if (cfg[key] === undefined && mineDefaults[key] !== undefined) return mineDefaults[key]
         if (cfg[key] !== undefined) return cfg[key]
         if (key === "mine:single_gaps_out") return value("general:gaps_out")
         return cur[key]
@@ -187,16 +201,45 @@ Singleton {
         const off = "if hl.plugin and hl.plugin.hyprbars then\n    hl.config({ plugin = { hyprbars = { enabled = false } } })\nend\n"
         const g = off + "if hl.plugin and hl.plugin.minebars then\n"
         if (!on) return g + "    hl.config({ plugin = { minebars = { enabled = false } } })\nend"
-        const L = Theme.lightMode
+        // estilos: vidro (neutro claro/escuro), cores do tema (as cores entram ao vivo pelo barsLive, sem recarregar), macOS
+        // (vermelho/amarelo/verde, icone so ao passar o mouse) e so icones (sem circulo). Esquerda segue a ordem do macOS
+        const style = value("mine:bars_style"), left = value("mine:bars_side") === "left", h = Math.round(value("mine:bars_height"))
+        const L = Theme.lightMode, mac = style === "mac", icons = style === "icons", plain = mac && value("mine:bars_mac_colors") === "none"
         const bar = L ? "rgba(f4f4f666)" : "rgba(14141a80)", btn = L ? "rgba(0000001a)" : "rgba(ffffff21)", ink = L ? "rgb(2a2a2e)" : "rgb(ececf0)"
-        const b = (icon, cmd) => '    hl.plugin.minebars.add_button({ bg_color = "' + btn + '", fg_color = "' + ink + '", size = 18, icon = "' + icon + '", action = [[' + cmd + ']] })\n'
-        return g + '    hl.config({ plugin = { minebars = { enabled = true, bar_height = 32, bar_color = "' + bar + '", bar_blur = true, bar_title_enabled = false,'
-            + ' bar_part_of_window = true, bar_precedence_over_border = true, bar_buttons_alignment = "right", bar_padding = 10, bar_button_padding = 8,'
-            + ' bar_text_font = "JetBrainsMono Nerd Font Propo", bar_text_size = 11, on_double_click = [[' + maxCmd + ']] } } })\n'
-            + b("\u{F0156}", "hyprctl dispatch 'hl.dsp.window.close()'")
-            + b("\u{F0293}", maxCmd)
-            + b("\u{F05B0}", "hyprctl dispatch 'hl.dsp.window.move({ workspace = \"special:min\", follow = false })'")
+        const size = mac ? Math.round(h * 0.42) : Math.round(h * 0.56)
+        const b = (icon, cmd, bg, fg) => '    hl.plugin.minebars.add_button({ bg_color = "' + (icons ? "rgba(00000000)" : bg) + '", fg_color = "' + fg + '", size = ' + size
+            + ', icon = "' + icon + '", action = [[' + cmd + ']] })\n'
+        // macOS: cores classicas no arquivo; "Do tema" troca ao vivo (barsLive), "Sem cor" usa o circulo neutro
+        const tint = c => mac && !plain ? c : btn, mink = c => mac && !plain ? c : ink
+        const close = b("\u{F0156}", "hyprctl dispatch 'hl.dsp.window.close()'", tint("rgb(ff5f57)"), mink("rgba(4d000099)"))
+        const max = b("\u{F0293}", maxCmd, tint("rgb(28c840)"), mink("rgba(00330099)"))
+        const min = b("\u{F05B0}", "hyprctl dispatch 'hl.dsp.window.move({ workspace = \"special:min\", follow = false })'", tint("rgb(febc2e)"), mink("rgba(5a3a0099)"))
+        return g + '    hl.config({ plugin = { minebars = { enabled = true, bar_height = ' + h + ', bar_color = "' + bar + '", bar_blur = true, bar_title_enabled = false,'
+            + ' bar_part_of_window = true, bar_precedence_over_border = true, bar_buttons_alignment = "' + (left ? "left" : "right") + '", bar_padding = 10,'
+            + ' bar_button_padding = ' + (mac ? 7 : 8) + ', icon_on_hover = ' + mac + ', buttons_on_hover = ' + !!value("mine:bars_hover") + ','
+            + ' bar_text_font = "JetBrainsMono Nerd Font Propo", bar_text_size = ' + (mac ? 8 : 11) + ', on_double_click = [[' + maxCmd + ']] } } })\n'
+            + close + (left ? min + max : max + min)
             + "end"
+    }
+    // "Cores do tema": botoes e barra na paleta do wallpaper, aplicados ao vivo (hyprctl eval, HyprSync) a cada troca de cores
+    // macOS "Do tema": cada botao num tom da paleta (fechar = erro, maximizar = principal, minimizar = terciario), pela ordem em que
+    // foram adicionados (fechar e o 1; a esquerda vem minimizar e depois maximizar)
+    // dur (ms): a troca anda suave nesse tempo (troca de paleta, junto com a fusao do shell); 0 = na hora (depois de recarregar)
+    function barsLive(dur) {
+        const d = dur > 0 ? ', duration = ' + Math.round(dur) : ""
+        const style = value("mine:bars_style"), macTheme = style === "mac" && value("mine:bars_mac_colors") === "theme"
+        if (!value("mine:float_all") || (style !== "theme" && !macTheme) || !ThemeColors.t || ThemeColors.t.primary === undefined) return ""
+        const hx = (id, a) => "rgba(" + ThemeColors.hexOf(id).replace("#", "") + ("0" + Math.round(a * 255).toString(16)).slice(-2) + ")"
+        const g = 'if hl.plugin and hl.plugin.minebars then\n'
+        if (macTheme) {
+            const left = value("mine:bars_side") === "left"
+            const one = (i, id) => '    hl.plugin.minebars.restyle({ index = ' + i + ', bg_color = "' + hx(id, 1) + '", fg_color = "rgba(00000088)"' + d + ' })\n'
+            return g + one(1, "error") + one(2, left ? "tertiary" : "primary") + one(3, left ? "primary" : "tertiary") + 'end'
+        }
+        return g
+            + '    hl.plugin.minebars.restyle({ bg_color = "' + hx("primaryContainer", 0.9) + '", fg_color = "' + hx("onPrimaryContainer", 1) + '"' + d + ' })\n'
+            + '    hl.config({ plugin = { minebars = { bar_color = "' + hx("surface", 0.55) + '" } } })\n'
+            + 'end'
     }
     // sombra das janelas: a cor padrao do Hyprland (ee1a1a1a) e pesada; uma sombra preta bem translucida da profundidade sem sujar (como em end4/caelestia)
     function shadowLua() { return cfg["decoration:shadow:enabled"] === true ? 'hl.config({ decoration = { shadow = { color = "rgba(00000040)", color_inactive = "rgba(00000024)" } } })' : "" }

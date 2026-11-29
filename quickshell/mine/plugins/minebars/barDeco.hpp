@@ -70,6 +70,7 @@ class CHyprBar : public IHyprWindowDecoration {
     bool                       m_bButtonHovered     = false;
     bool                       m_bBarHovered        = false;
     bool                       m_bCursorSet         = false;   // mine: esta barra pos o cursor de redimensionar
+    bool                       m_bWobbleHeld        = false;   // mine: gelatina presa (no_wobble) fora do arrasto do usuario
     bool                       m_bLastEnabledState  = false;
     bool                       m_bWindowHasFocus    = false;
     std::optional<CHyprColor>  m_bForcedBarColor;
@@ -99,6 +100,7 @@ class CHyprBar : public IHyprWindowDecoration {
     void handleUpEvent(Event::SCallbackInfo& info);
     bool startTopEdgeResize(Event::SCallbackInfo& info, PHLWINDOW window, const Vector2D& coords);
     Layout::eRectCorner resizeEdge(PHLWINDOW window, const Vector2D& coords);
+    void                syncWobble();
     void handleMovement();
     bool doButtonPress(Config::INTEGER barPadding, Config::INTEGER barButtonPadding, Config::INTEGER barHeight, Vector2D COORDS, bool BUTTONSRIGHT);
 

@@ -122,6 +122,7 @@ ShellRoot {
             ThemeFade.run(() => ThemeColors.t = n)
             return "ok " + ThemeFade.layers.filter(l => l.canFade).length + " janelas"
         }
+        function bars(): string { return HyprConf.barsLive(0) + " | carregado=" + HyprSync.barsLoaded + " msg=" + HyprSync.barsMsg }   // cores da barra das janelas tradicionais
         function bench(ms: int): string { benchFA.times = []; benchT.interval = Math.max(200, ms); benchT.restart(); benchFA.running = true; return "ok" }
         function report(): string {
             const t = benchFA.times.map(x => Math.round(x * 1000)), s = t.slice().sort((a, b) => a - b)

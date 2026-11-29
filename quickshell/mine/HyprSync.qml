@@ -75,14 +75,15 @@ Singleton {
         if (Settings.blurManaged)
             t += "hl.config({ decoration = { blur = " + blurTable() + " } })\n"
         t += ruleLine() + "\n"
-        if (themeActive) t += themeLua() + "\n"
+        // cores que seguem o tema (bordas, sombra "do tema") ficam fora do arquivo: o Hyprland recarrega sozinho quando ele muda, e
+        // regravar a cada troca de paleta fazia um recarregamento inteiro por wallpaper (pesado, e zerava os botoes da barra). Vao
+        // so ao vivo (want/sent) e voltam depois de qualquer recarregamento (onRawEvent configreloaded)
         if (Settings.antiFlash) t += 'hl.config({ decoration = { screen_shader = "' + NightLight.shaderFile + '" } })\n'
         const hc = HyprConf.lua()
         if (hc !== "") t += "-- opcoes do Hyprland (pagina Hyprland)\n" + hc + "\n"
         const anim = Motion.hyprLua()
         if (anim !== "") t += "-- animacoes das janelas (pagina Animacoes: o Hyprland segue o shell)\n" + anim + "\n"
         if (cursorLua() !== "") t += "-- cursor (pagina Sistema)\n" + cursorLua() + "\n"
-        if (shadowLua() !== "") t += "-- sombra das janelas (pagina Aparencia)\n" + shadowLua() + "\n"
         return t
     }
     // cursor escolhido na pagina Sistema: variaveis para os apps que abrirem e o setcursor ao entrar (depois dos seus)
@@ -138,9 +139,33 @@ Singleton {
         lastAnim = animSig !== ""
         lastShadow = shadowSig !== ""
         lastHypr = { cfg: Object.assign({}, Settings.hyprCfg || {}), mon: HyprConf.monSig }
-        out.setText(content())
+        writeFile()
         ready = true
+        Qt.callLater(reapplyLive)   // bordas/sombra/botoes ao vivo: o arquivo nao traz mais as cores do tema
         if (floatOn) plugins.running = true
+    }
+
+    // so regrava quando o texto muda: cada gravacao faz o Hyprland recarregar a config inteira
+    property string lastContent: ""
+    function writeFile(): void {
+        const t = content()
+        if (t === lastContent) return
+        lastContent = t
+        out.setText(t)
+    }
+    // qualquer recarregamento (este, o manual, o de outro programa) perde o que foi aplicado ao vivo: bordas e sombra do tema e as
+    // cores dos botoes da barra voltam aqui
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) { if (event.name === "configreloaded") root.reapplyLive() }
+    }
+    function reapplyLive(): void {
+        const parts = []
+        if (themeActive) parts.push(themeLua())
+        if (shadowSig !== "") parts.push(shadowSig)
+        const b = barsLoaded ? HyprConf.barsLive(0) : ""
+        if (b !== "") parts.push(b)
+        if (parts.length) Quickshell.execDetached(["hyprctl", "eval", parts.join("\n")])
     }
 
     // ---- janelas tradicionais (HyprConf "mine:float_all") ----
@@ -151,6 +176,20 @@ Singleton {
     property bool barsLoaded: false   // plugin minebars carregado (a pagina Janelas mostra o andamento ou o problema)
     property string barsMsg: ""
     readonly property bool barsBusy: plugins.running
+    // "Cores do tema" da barra: ao vivo (restyle + bar_color), sem recarregar; reenviado depois de recarregar a config e de
+    // carregar o plugin (os dois voltam as cores do arquivo)
+    readonly property string barsSig: HyprConf.barsLive(0)
+    // troca de paleta: na hora e suave, no tempo da fusao de cores do shell (ThemeFade)
+    onBarsSigChanged: if (ready && barsLoaded) Quickshell.execDetached(["hyprctl", "eval", HyprConf.barsLive(ThemeFade.duration)])
+    Timer {
+        id: barsT
+        interval: 800
+        onTriggered: {
+            if (Wallpaper.busy) { restart(); return }
+            const l = HyprConf.barsLive(0)
+            if (l !== "" && root.barsLoaded) Quickshell.execDetached(["hyprctl", "eval", l])
+        }
+    }
     onFloatOnChanged: if (ready) { floatT.restart(); if (floatOn) plugins.running = true }
     Timer { id: floatT; interval: 600; onTriggered: clients.running = true }   // depois do recarregamento com a regra nova
     Process {
@@ -189,6 +228,7 @@ Singleton {
                 const l = text.trim().split("\n")
                 root.barsMsg = l[l.length - 1] || ""
                 root.barsLoaded = root.barsMsg === "carregado"
+                if (root.barsLoaded) barsT.restart()
             }
         }
     }
@@ -203,7 +243,7 @@ Singleton {
         interval: 250
         onTriggered: {
             if (Wallpaper.busy) { restart(); return }   // espera a transicao do wallpaper (reconfigurar o Hyprland no meio engasga)
-            out.setText(root.content())
+            root.writeFile()
             const themeOff = root.lastTheme && !root.themeActive   // desligou o tema: volta as cores do HyprMod/Hyprland
             root.lastTheme = root.themeActive
             const shadowOff = root.lastShadow && root.shadowSig === ""   // voltou para a cor da sua config: recarrega

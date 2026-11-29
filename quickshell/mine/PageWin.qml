@@ -82,8 +82,8 @@ SetPage {
     property string tab: "look"
     SetSection {
         SetChoice {
-            style: "tiles"; columns: 3; thumbHeight: 52
-            options: [["look", "Aparência", "window"], ["blur", "Desfoque", "blur"], ["behave", "Comportamento", "target"]]
+            style: "tiles"; columns: 4; thumbHeight: 52
+            options: [["look", "Aparência", "window"], ["blur", "Desfoque", "blur"], ["behave", "Comportamento", "target"], ["classic", "Tradicional", "web_asset"]]
             value: page.tab
             onPicked: v => page.tab = v
         }
@@ -166,19 +166,13 @@ SetPage {
         }
     }
 
-    // ---- foco e layout ----
+    // ---- janelas tradicionais: soltas, barra so com botoes (plugin minebars), gelatina ----
     SetSection {
-        property string tabKey: "behave"
-        visible: page.tab === "behave"
-        title: "Foco e arrasto"; icon: "target"
-        SetHypr { keys: ["decoration:dim_inactive", "decoration:dim_strength", "general:resize_on_border", "general:extend_border_grab_area"] }
-    }
-    SetSection {
-        property string tabKey: "behave"
-        visible: page.tab === "behave"
-        title: "Layout"; icon: "view_column"
-        subtitle: "Como as janelas se organizam sozinhas"
-        SetHypr { keys: ["mine:float_all", "general:layout"] }
+        property string tabKey: "classic"
+        visible: page.tab === "classic"
+        title: "Janelas tradicionais"; icon: "web_asset"
+        subtitle: "Soltas como no Windows ou no macOS, com encaixe nas bordas e botões de minimizar, maximizar e fechar"
+        SetHypr { keys: ["mine:float_all"] }
         UiText {
             visible: !!HyprConf.value("mine:float_all") && !HyprSync.barsLoaded && (HyprSync.barsBusy || HyprSync.barsMsg !== "")
             width: parent.width
@@ -194,6 +188,42 @@ SetPage {
             text: HyprSync.barsBusy ? "Preparando os botões das janelas (na primeira vez o plugin é compilado, uns 30 s)…"
                 : "Os botões de minimizar, maximizar e fechar não carregaram: " + (why[HyprSync.barsMsg] ?? HyprSync.barsMsg)
         }
+    }
+    SetSection {
+        property string tabKey: "classic"
+        visible: page.tab === "classic" && !!HyprConf.value("mine:float_all")
+        title: "Barra de botões"; icon: "tune"
+        subtitle: "Maximizar prende a janela no espaço entre a moldura e as barras; de novo, solta no tamanho de antes"
+        SetHypr { keys: ["mine:bars_style"] }
+        SetHypr { visible: HyprConf.value("mine:bars_style") === "mac"; keys: ["mine:bars_mac_colors"] }
+        SetHypr { keys: ["mine:bars_side", "mine:bars_hover", "mine:bars_height"] }
+    }
+    SetSection {
+        property string tabKey: "classic"
+        visible: page.tab === "classic"
+        title: "Gelatina"; icon: "animation"
+        subtitle: "A janela balança ao ser arrastada ou redimensionada"
+        SetHypr { keys: ["decoration:wobble:enabled"] }
+        SetExpander {
+            visible: !!HyprConf.value("decoration:wobble:enabled")
+            icon: "tune"; label: "Ajustes da gelatina"; description: "Intensidade, firmeza e amortecimento do balanço"
+            SetHypr { sub: true; keys: ["decoration:wobble:intensity", "decoration:wobble:stiffness", "decoration:wobble:damping"] }
+        }
+    }
+
+    // ---- foco e layout ----
+    SetSection {
+        property string tabKey: "behave"
+        visible: page.tab === "behave"
+        title: "Foco e arrasto"; icon: "target"
+        SetHypr { keys: ["decoration:dim_inactive", "decoration:dim_strength", "general:resize_on_border", "general:extend_border_grab_area"] }
+    }
+    SetSection {
+        property string tabKey: "behave"
+        visible: page.tab === "behave"
+        title: "Layout"; icon: "view_column"
+        subtitle: "Como as janelas se organizam sozinhas"
+        SetHypr { keys: ["general:layout"] }
         SetExpander {
             icon: "tune"; label: "Avançado"; description: "Ajustes da espiral, do mestre, dos grupos e dos workspaces"
             SetHypr { sub: true; keys: ["dwindle:preserve_split", "dwindle:smart_split", "dwindle:force_split", "dwindle:default_split_ratio"] }
