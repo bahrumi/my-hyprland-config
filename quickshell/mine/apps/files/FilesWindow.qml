@@ -137,16 +137,18 @@ FloatingWindow {
     // minebars respeita) e a faixa das abas, no topo, faz o papel da barra: arrastar move, clique duplo maximiza, os botoes no
     // estilo da Minebar (WinButtons). Minimizar e maximizar pelo pedido do proprio app (xdg), que o plugin trata como os botoes dela
     readonly property bool ownBar: !!(Theme.bars && Theme.bars.on)
+    // O Quickshell pode associar a QWindow depois de completar o delegate no Instantiator.
+    readonly property var nativeWindow: contentItem.Window.window
     function applyFrame(): void {
-        const w = contentItem.Window.window
+        const w = nativeWindow
         if (!w) return
         const f = ownBar ? (w.flags | Qt.FramelessWindowHint) : (w.flags & ~Qt.FramelessWindowHint)
         if (f !== w.flags) w.flags = f
     }
+    onNativeWindowChanged: applyFrame()
     onOwnBarChanged: applyFrame()
     function toggleMax(): void { maximized = !maximized }
     Component.onCompleted: {
-        applyFrame()
         const s = start !== "" ? start.replace(/^file:\/\//, "").replace(/\/+$/, "") || "/" : Places.home
         go(s, false)
         // passaram um arquivo: abre a pasta dele com ele selecionado
@@ -224,7 +226,7 @@ FloatingWindow {
         if (!rows.length && (!path || inTrash)) return
         const targets = rows.length ? rows.slice() : [{ path: path, name: Places.title(path), dir: true }]
         const dialog = propertiesWindow.createObject(win.contentItem, {
-            transientParent: win.contentItem.Window.window, targets: targets, colors: br.colors
+            transientParent: win.nativeWindow, targets: targets, colors: br.colors
         })
         if (dialog) dialog.show()
     }
@@ -493,8 +495,8 @@ FloatingWindow {
     // ---------- abas: no topo, sempre a vista (com uma so, sem o X: fechar a ultima fecha a janela); sem a Minebar, e a barra ----------
     Item {
         id: strip
-        readonly property real lead: win.ownBar && wbtn.atLeft && !Prefs.side ? wbtn.width + 14 : 3       // botoes a esquerda sem a lateral
-        readonly property real trail: win.ownBar && !wbtn.atLeft ? wbtn.width + 18 : 0                    // botoes a direita
+        readonly property real lead: win.ownBar && wbtn.atLeft ? Math.max(3, wbtn.width + 6 - x) : 3
+        readonly property real trail: win.ownBar && !wbtn.atLeft ? Math.max(0, x + width - wbtn.x + 6) : 0
         readonly property real room: width - lead - trail - addTab.width - 14
         readonly property real tabW: Math.max(110, Math.min(240, (room - (win.tabs.length - 1) * 4) / win.tabs.length))
         x: bar.x
@@ -585,8 +587,8 @@ FloatingWindow {
         id: wbtn
         visible: win.ownBar
         barHovered: barHov.hovered
-        x: !atLeft ? strip.x + strip.width - width - 8 : Prefs.side ? 18 : strip.x + 10
-        y: strip.y + tabList.y + (tabList.height - height) / 2
+        x: atLeft ? 0 : parent.width - width
+        anchors.top: parent.top
         onMinimize: win.minimized = true
         onMaximize: win.toggleMax()
         onClose: win.visible = false

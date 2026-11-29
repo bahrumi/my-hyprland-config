@@ -2,6 +2,7 @@
 // exportado em Theme.bars): o Arquivos desenha a propria barra, com as abas, e fica sem a Minebar. Mesmas cores, tamanhos e
 // ordem de HyprConf.barsLua/barsLive; sem foco, os circulos ficam cinza; "so ao passar o mouse" e os icones do macOS tambem.
 import QtQuick
+import QtQuick.Shapes
 
 Row {
     id: wb
@@ -21,7 +22,9 @@ Row {
     readonly property color ink: Theme.light ? "#2a2a2e" : "#ececf0"
     readonly property color neutral: Theme.light ? Qt.rgba(0, 0, 0, 0.10) : Qt.rgba(1, 1, 1, 0.13)
     readonly property color idle: Theme.light ? Qt.rgba(0, 0, 0, 0.15) : Qt.rgba(1, 1, 1, 0.18)
-    spacing: mac ? 7 : 8
+    readonly property int gap: mac ? 7 : 8
+    readonly property real edgeInset: (h - size) / 2
+    height: h
     opacity: !cfg.hover || barHovered || hov.hovered ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: Theme.dur(140); easing.type: Easing.OutCubic } }
     HoverHandler { id: hov }
@@ -49,24 +52,45 @@ Row {
 
     Repeater {
         model: wb.atLeft ? ["close", "min", "max"] : ["min", "max", "close"]
-        delegate: Rectangle {
+        delegate: Item {
             id: btn
             required property string modelData
-            width: wb.size; height: wb.size; radius: width / 2
-            anchors.verticalCenter: parent.verticalCenter
-            color: wb.bg(modelData)
-            Behavior on color { ColorAnimation { duration: Theme.dur(120) } }
-            // por cima ao passar o mouse: um veu claro no escuro, escuro no claro
-            Rectangle { anchors.fill: parent; radius: parent.radius; visible: ma.containsMouse; color: Theme.light ? Qt.rgba(0, 0, 0, 0.08) : Qt.rgba(1, 1, 1, 0.12) }
-            Glyph {
-                anchors.centerIn: parent
-                name: btn.modelData === "close" ? "close" : btn.modelData === "max" ? "winMax" : "winMin"
-                size: wb.mac ? 8 : Math.round(wb.size * 0.62)
-                color: wb.fg(btn.modelData)
-                visible: !wb.mac || hov.hovered
+            required property int index
+            readonly property real leftPad: index === 0 && wb.atLeft ? wb.edgeInset : wb.gap / 2
+            readonly property real rightPad: index === 2 && !wb.atLeft ? wb.edgeInset : wb.gap / 2
+            width: leftPad + wb.size + rightPad
+            height: wb.h
+
+            // A celula recebe o clique ate a borda da janela. So o disco encolhe ao pressionar.
+            Rectangle {
+                id: disk
+                x: btn.leftPad; y: wb.edgeInset
+                width: wb.size; height: width; radius: width / 2
+                color: wb.bg(btn.modelData)
+                Behavior on color { ColorAnimation { duration: Theme.dur(120) } }
+                scale: ma.pressed ? 0.9 : 1
+                Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                Rectangle { anchors.fill: parent; radius: parent.radius; visible: ma.containsMouse; color: Theme.light ? Qt.rgba(0, 0, 0, 0.08) : Qt.rgba(1, 1, 1, 0.12) }
+
+                // Os tres sinais compartilham o centro (5, 5), inclusive quando o disco tem diametro impar.
+                Shape {
+                    x: (disk.width - width) / 2
+                    y: (disk.height - height) / 2
+                    width: 10; height: 10
+                    scale: (wb.mac ? 8 : Math.round(wb.size * 0.62)) / 10
+                    visible: !wb.mac || hov.hovered
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        strokeColor: wb.fg(btn.modelData); strokeWidth: 1.6; fillColor: "transparent"
+                        capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
+                        PathSvg {
+                            path: btn.modelData === "min" ? "M1.5 5 H8.5"
+                                : btn.modelData === "close" ? "M2 2 L8 8 M8 2 L2 8"
+                                : "M4 1.5 H1.5 V4 M6 1.5 H8.5 V4 M8.5 6 V8.5 H6 M4 8.5 H1.5 V6"
+                        }
+                    }
+                }
             }
-            scale: ma.pressed ? 0.9 : 1
-            Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
             MouseArea {
                 id: ma
                 anchors.fill: parent
