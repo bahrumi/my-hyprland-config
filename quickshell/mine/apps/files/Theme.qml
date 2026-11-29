@@ -45,6 +45,9 @@ Singleton {
     readonly property color danger: v("danger", "#f7768e")
     readonly property color container: v("primaryContainer", Qt.tint(bg, Qt.rgba(accent.r, accent.g, accent.b, 0.34)))
     readonly property color containerInk: v("primaryContainerInk", text)
+    readonly property color tertiary: v("tertiary", accent)
+    // barra de botoes do shell (a Minebar): o Arquivos desenha a propria com as abas quando ela vale (on); estilo, lado, altura
+    readonly property var bars: v("bars", null)
     readonly property bool light: v("mode", "dark") === "light"
     readonly property string sysFont: Qt.fontFamilies().indexOf("Adwaita Sans") >= 0 ? "Adwaita Sans" : Qt.application.font.family
     readonly property string font: v("font", sysFont)
@@ -68,8 +71,9 @@ Singleton {
 
     // ---- previa "vidro fosco": superficies claras e translucidas sobre o desfoque do Hyprland, borda de luz em volta toda ----
     function wash(c: color, k: real, a: real): color { return Qt.rgba(c.r + (1 - c.r) * k, c.g + (1 - c.g) * k, c.b + (1 - c.b) * k, a) }
-    readonly property color winTop: wash(Qt.tint(bg, Qt.rgba(accent.r, accent.g, accent.b, 0.14)), light ? 0.42 : 0.05, light ? 0.56 : 0.58)
-    readonly property color winBot: wash(bg, light ? 0.32 : 0.0, light ? 0.66 : 0.66)
+    // claro mais opaco que o escuro: com o mesmo tanto de fundo passando, o branco virava um cinza sujo nos wallpapers de meio-tom
+    readonly property color winTop: wash(Qt.tint(bg, Qt.rgba(accent.r, accent.g, accent.b, 0.14)), light ? 0.42 : 0.05, light ? 0.72 : 0.58)
+    readonly property color winBot: wash(bg, light ? 0.32 : 0.0, light ? 0.80 : 0.66)
     readonly property color paneTop: Qt.rgba(1, 1, 1, light ? 0.28 : 0.075)
     readonly property color paneBot: Qt.rgba(1, 1, 1, light ? 0.18 : 0.035)
     readonly property color pillTop: Qt.rgba(1, 1, 1, light ? 0.55 : 0.20)

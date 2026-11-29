@@ -85,19 +85,24 @@ Singleton {
     function hex(c): string { return "#" + [c.r, c.g, c.b].map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join("") }
     function sgr(c): string { return "38;2;" + [c.r, c.g, c.b].map(v => Math.round(v * 255)).join(";") }
     function json(): string {
-        const mods = [{ type: "break" }]
+        // sem linha vazia no topo (a margem do terminal ja separa); com a imagem, o texto desce uma linha em relacao a ela. Uma
+        // linha vazia no fim separa as informacoes do primeiro prompt
+        const mods = image !== "" ? [{ type: "break" }] : []
         for (const k of active()) {
             const c = item(k)
             if (k === "userhost") mods.push({ type: "title" })
             else if (k === "colors") mods.push({ type: "break" }, { type: "colors", symbol: "circle" })
             else mods.push({ type: c.mod, key: c.label })
         }
+        if (mods.length || image !== "") mods.push({ type: "break" })
         return JSON.stringify({ logo: null, display: { separator: "  ", key: { width: 14 }, color: { keys: sgr(Theme.accent), title: sgr(Theme.accent) } }, modules: mods }, null, 4) + "\n"
     }
     function q(s: string): string { return "'" + String(s).replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'" }
     function fish(): string {
         const cfg = '$HOME/.config/quickshell-mine/fastfetch.jsonc', img = image
         let t = "# Gerado pelo Quickshell (pagina Terminal). Apague este arquivo para voltar a sua mensagem de boas-vindas.\nfunction fish_greeting\n"
+        // nada ligado: a funcao vazia (o fastfetch sem modulos so imprimia uma linha em branco)
+        if (!active().length && img === "") return t + "end\n"
         t += "    command -v fastfetch &> /dev/null; or return\n"
         if (img !== "") {
             t += "    set -l img " + q(img) + "\n    if test -f \"$img\"\n"

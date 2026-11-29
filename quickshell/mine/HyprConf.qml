@@ -216,7 +216,7 @@ Singleton {
         // (vermelho/amarelo/verde, icone so ao passar o mouse) e so icones (sem circulo). Esquerda segue a ordem do macOS
         const style = value("mine:bars_style"), left = value("mine:bars_side") === "left", h = Math.round(value("mine:bars_height"))
         const L = Theme.lightMode, mac = style === "mac", icons = style === "icons", plain = mac && value("mine:bars_mac_colors") === "none"
-        const bar = L ? "rgba(f4f4f666)" : "rgba(14141a80)", btn = L ? "rgba(0000001a)" : "rgba(ffffff21)", ink = L ? "rgb(2a2a2e)" : "rgb(ececf0)"
+        const bar = L ? "rgba(f6f7f9b3)" : "rgba(14141a80)", btn = L ? "rgba(0000001a)" : "rgba(ffffff21)", ink = L ? "rgb(2a2a2e)" : "rgb(ececf0)"
         const size = mac ? Math.round(h * 0.42) : Math.round(h * 0.56)
         const b = (icon, cmd, bg, fg) => '    hl.plugin.minebars.add_button({ bg_color = "' + (icons ? "rgba(00000000)" : bg) + '", fg_color = "' + fg + '", size = ' + size
             + ', icon = "' + icon + '", action = [[' + cmd + ']] })\n'

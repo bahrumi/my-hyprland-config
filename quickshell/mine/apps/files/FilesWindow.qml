@@ -133,7 +133,20 @@ FloatingWindow {
         nextAside = -1
         enterTab(at)
     }
+    // sem a Minebar (Theme.bars.on): a janela avisa que desenha a propria moldura (sem pedido de decoracao ao sistema; o plugin
+    // minebars respeita) e a faixa das abas, no topo, faz o papel da barra: arrastar move, clique duplo maximiza, os botoes no
+    // estilo da Minebar (WinButtons). Minimizar e maximizar pelo pedido do proprio app (xdg), que o plugin trata como os botoes dela
+    readonly property bool ownBar: !!(Theme.bars && Theme.bars.on)
+    function applyFrame(): void {
+        const w = contentItem.Window.window
+        if (!w) return
+        const f = ownBar ? (w.flags | Qt.FramelessWindowHint) : (w.flags & ~Qt.FramelessWindowHint)
+        if (f !== w.flags) w.flags = f
+    }
+    onOwnBarChanged: applyFrame()
+    function toggleMax(): void { maximized = !maximized }
     Component.onCompleted: {
+        applyFrame()
         const s = start !== "" ? start.replace(/^file:\/\//, "").replace(/\/+$/, "") || "/" : Places.home
         go(s, false)
         // passaram um arquivo: abre a pasta dele com ele selecionado
@@ -373,8 +386,22 @@ FloatingWindow {
     }
     Frost { x: sheet.x; y: sheet.y; width: sheet.width; height: sheet.height; radius: sheet.radius; shadow: 18 }
 
+    // barra da janela (so sem a Minebar): o vazio da faixa das abas e o topo da lateral arrastam; clique duplo maximiza. O
+    // arrasto so comeca depois de 4 px (comecar no clique tirava o segundo clique do clique duplo)
+    MouseArea {
+        id: dragBar
+        width: parent.width; height: strip.height
+        enabled: win.ownBar
+        property point p0
+        property bool moving: false
+        onPressed: m => { p0 = Qt.point(m.x, m.y); moving = false }
+        onPositionChanged: m => { if (pressed && !moving && Math.hypot(m.x - p0.x, m.y - p0.y) > 4) { moving = true; win.startSystemMove() } }
+        onDoubleClicked: win.toggleMax()
+        HoverHandler { id: barHov }
+    }
     Sidebar {
         id: side
+        topPad: win.ownBar && wbtn.atLeft && Prefs.side ? strip.height - 6 : 0
         visible: Prefs.side
         width: visible ? 224 : 0
         height: parent.height
@@ -387,6 +414,7 @@ FloatingWindow {
     // ---------- barra de ferramentas ----------
     Item {
         id: bar
+        y: strip.height
         x: side.width + (Prefs.side ? 0 : 8)
         width: parent.width - x - 8
         height: 54
@@ -462,18 +490,21 @@ FloatingWindow {
             IconBtn { id: moreBtn; chip: true; icon: "dots"; tip: "Menu"; onClicked: win.mainMenu() }
         }
     }
-    // ---------- abas: a faixa fica sempre a vista (com uma so, sem o X: fechar a ultima fecha a janela) ----------
+    // ---------- abas: no topo, sempre a vista (com uma so, sem o X: fechar a ultima fecha a janela); sem a Minebar, e a barra ----------
     Item {
         id: strip
-        readonly property real tabW: Math.max(110, Math.min(240, (width - addTab.width - 14 - (win.tabs.length - 1) * 4) / win.tabs.length))
+        readonly property real lead: win.ownBar && wbtn.atLeft && !Prefs.side ? wbtn.width + 14 : 3       // botoes a esquerda sem a lateral
+        readonly property real trail: win.ownBar && !wbtn.atLeft ? wbtn.width + 18 : 0                    // botoes a direita
+        readonly property real room: width - lead - trail - addTab.width - 14
+        readonly property real tabW: Math.max(110, Math.min(240, (room - (win.tabs.length - 1) * 4) / win.tabs.length))
         x: bar.x
-        y: bar.height
         width: bar.width
-        height: 40
+        height: 46
         ListView {
             id: tabList
-            x: 3
-            width: Math.min(contentWidth, strip.width - addTab.width - 10)
+            x: strip.lead
+            y: 8
+            width: Math.min(contentWidth, strip.room + 4)
             height: 34
             orientation: ListView.Horizontal
             spacing: 4
@@ -544,10 +575,21 @@ FloatingWindow {
         IconBtn {
             id: addTab
             x: tabList.x + tabList.width + 4
+            y: tabList.y
             width: 34; height: 34; radius: 11; icon: "plus"; size: 17; tone: Theme.muted
             tip: "Nova aba (Ctrl+T)"
             onClicked: win.newTab(win.path, true)
         }
+    }
+    WinButtons {
+        id: wbtn
+        visible: win.ownBar
+        barHovered: barHov.hovered
+        x: !atLeft ? strip.x + strip.width - width - 8 : Prefs.side ? 18 : strip.x + 10
+        y: strip.y + tabList.y + (tabList.height - height) / 2
+        onMinimize: win.minimized = true
+        onMaximize: win.toggleMax()
+        onClose: win.visible = false
     }
     // a barra de progresso so aparece se a operacao passa de 500 ms (Dolphin)
     property bool jobsLate: false
@@ -565,7 +607,7 @@ FloatingWindow {
     Rectangle {
         id: sheet
         x: bar.x - (Prefs.side ? 0 : 2)
-        y: strip.y + strip.height
+        y: bar.y + bar.height
         width: parent.width - x - win.gut
         height: parent.height - y - win.gut
         radius: Theme.frostR - 2

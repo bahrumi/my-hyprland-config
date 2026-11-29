@@ -14,14 +14,17 @@ Singleton {
 
     readonly property string file: Quickshell.env("HOME") + "/.config/hypr/quickshell-blur.lua"
 
+    // modo claro: o fundo desfocado escurecido e achatado (os valores pensados para o escuro) passava pelo vidro branco como um
+    // cinza sujo. No claro, por cima dos valores escolhidos: mais claro, menos achatado e um pouco mais saturado (pastel)
     function blurTable(): string {
+        const L = Theme.lightMode
         return "{ enabled = " + Settings.blurEnabled
             + ", size = " + Settings.blurSize
             + ", passes = " + Settings.blurPasses
             + ", noise = " + (Settings.blurNoise / 1000).toFixed(3)
-            + ", contrast = " + (Settings.blurContrast / 100).toFixed(2)
-            + ", brightness = " + (Settings.blurBrightness / 100).toFixed(2)
-            + ", vibrancy = " + (Settings.blurVibrancy / 100).toFixed(2) + " }"
+            + ", contrast = " + Math.min(2, Settings.blurContrast / 100 + (L ? 0.08 : 0)).toFixed(2)
+            + ", brightness = " + Math.min(2, Settings.blurBrightness / 100 + (L ? 0.12 : 0)).toFixed(2)
+            + ", vibrancy = " + Math.min(1, Settings.blurVibrancy / 100 + (L ? 0.15 : 0)).toFixed(2) + " }"
     }
     // blur da moldura e das janelas de vidro do shell (configuracoes, launcher, senha do polkit, editor de foto); o launcher tambem sem animacao propria do Hyprland
     function ruleLine(): string {
@@ -105,8 +108,10 @@ Singleton {
     // sombra/brilho das janelas: cor (preta, do tema ou escolhida) com transparencia, so na janela em foco, deslocamento
     function shadowLua(): string {
         const m = Settings.winShadowMode
-        // modo tradicional sem sombra personalizada: a janela com foco com mais sombra que as outras (ela fica "na frente")
-        if (m === "" && floatOn) return 'hl.config({ decoration = { shadow = { color = "rgba(00000059)", color_inactive = "rgba(0000001f)" } } })'
+        // modo tradicional sem sombra personalizada: a janela com foco com um pouco mais de sombra que as outras (ela fica "na
+        // frente"), sem pesar; no claro, mais leve (sombra escura sobre vidro branco pesa mais)
+        if (m === "" && floatOn) return Theme.lightMode ? 'hl.config({ decoration = { shadow = { color = "rgba(0000002e)", color_inactive = "rgba(00000014)" } } })'
+            : 'hl.config({ decoration = { shadow = { color = "rgba(00000040)", color_inactive = "rgba(0000001a)" } } })'
         if (m === "") return ""
         const hex = (m === "theme" ? ThemeColors.hexOf(Settings.winShadowRole) : m === "custom" ? Settings.winShadowColor : "#000000").replace("#", "").slice(-6)
         const a = ("0" + Math.round(Math.max(0, Math.min(100, Settings.winShadowAlpha)) * 2.55).toString(16)).slice(-2)

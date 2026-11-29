@@ -5,6 +5,7 @@ import QtQuick
 Item {
     id: sb
     property string current
+    property int topPad: 0       // espaco no topo para os botoes da janela (do lado esquerdo, como no Finder)
     signal go(string path)
     signal aside(string path)    // clique do meio: aba nova
     signal menuAt(var entry, real x, real y)
@@ -23,7 +24,7 @@ Item {
 
     Flickable {
         anchors.fill: parent
-        anchors.topMargin: 8
+        anchors.topMargin: 8 + sb.topPad
         contentHeight: col.height + 16
         boundsBehavior: Flickable.StopAtBounds
         clip: true

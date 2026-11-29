@@ -172,7 +172,12 @@ Singleton {
             primaryContainerInk: s(Theme.primaryContainerInk), surfaceLow: s(Theme.surfaceLow), surfaceHighest: s(Theme.surfaceHighest),
             rimLight: s(Theme.rimLight), glass: Settings.glass, glassOpacity: Settings.glassOpacityEff, glassContent: Settings.glassContentEff,
             glassRim: Settings.glassRim, roundness: Settings.roundness, font: Theme.font, mono: Theme.mono, animSpeed: Motion.speed,
-            terminal: Terminal.term, iconStyle: Settings.filesIconStyle
+            terminal: Terminal.term, iconStyle: Settings.filesIconStyle,
+            // a Minebar vale (modo tradicional, com a deteccao dos que desenham os proprios botoes): o Arquivos desenha a propria
+            // barra com as abas, no mesmo estilo
+            bars: { on: !!HyprConf.value("mine:float_all") && !!HyprConf.value("mine:bars_detect"), style: HyprConf.value("mine:bars_style") || "glass",
+                    macColors: HyprConf.value("mine:bars_mac_colors") || "classic", side: HyprConf.value("mine:bars_side") || "right",
+                    hover: !!HyprConf.value("mine:bars_hover"), height: Math.round(HyprConf.value("mine:bars_height") || 32) }
         })
     }
     onAppThemeChanged: appThemeT.restart()

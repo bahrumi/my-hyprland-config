@@ -102,6 +102,13 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-11-29, Claude — modo claro, sombra do foco, espaço do terminal e barra própria do Arquivos
+
+- **Modo claro:** o vidro branco virava um cinza rosado sujo (amostras do usuário: (223,203,198), (193,173,168)): o desfoque escurecido e achatado (brightness 0.97, contrast 0.85, pensados para o escuro) passava pelo branco. `HyprSync.blurTable` soma no claro +0.12 de brilho, +0.08 de contraste e +0.15 de vibrância aos valores do usuário (os salvos não mudam). Minebar clara `rgba(f6f7f9b3)` (era 66: mais transparente que as janelas, parecia outro material). Vidro do Arquivos no claro 0.72/0.80 (era 0.56/0.66). Aplicado ao vivo (hyprctl eval) durante a chamada; o resto entra no reinício.
+- **Sombra do foco** (modo tradicional, sem sombra personalizada): escuro 40/1a (era 59/1f), claro 2e/14.
+- **Terminal:** duas linhas vazias acima do primeiro prompt, além da margem de 19 px: o `add_newline` do starship (põe antes de todo prompt) e o fastfetch sem módulos (só imprimia uma linha). Agora `add_newline = false` e, com "gap", o fish imprime a linha depois de cada comando (`fish_postexec`, menos clear/reset); boas-vindas vazia quando nada está ligado; sem a quebra no topo (com imagem fica) e uma no fim.
+- **Arquivos com barra própria:** com a Minebar valendo (`float_all` e `bars_detect`, exportados em `theme-now.json` → `bars`), a janela fica sem moldura (`FramelessWindowHint`: o Qt deixa de pedir decoração e o plugin não põe a barra) e a faixa das abas sobe para o topo e faz o papel da barra: vazio arrasta (`startSystemMove` depois de 4 px), clique duplo maximiza, `WinButtons.qml` copia os estilos da Minebar (vidro, tema, macOS clássico/tema/sem cor, só ícones; lado; só ao passar o mouse; cinza sem foco). À esquerda com a lateral, os botões ficam no topo dela (Finder). Minimizar/maximizar pelos pedidos xdg do app (`minimized`/`maximized`), que o plugin trata como a Minebar. Testado numa janela de teste (tema com `bars`): sem Minebar, maximizar prende e solta, minimizar vai ao special:min. Sem mouse: arrastar e clique duplo. Sondas `filesdev winmin/winmax/frame`.
+
 ### 2026-11-29, Claude — atalhos dos aplicativos (portal GlobalShortcuts)
 
 - O Discord (e o Claude) registram atalhos globais pelo portal; no Hyprland o app só dá o nome (`hyprctl globalshortcuts`) e a tecla precisa vir da configuração, com o despachante `global`. Sem isso o Discord avisa "Sua área de trabalho ainda não permitiu este atalho" e não há onde escolher a tecla.

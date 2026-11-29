@@ -75,6 +75,9 @@ ShellRoot {
         function tabreopen(): void { root.w().reopenTab() }
         function tabcycle(d: int): void { root.w().cycle(d) }
         function scroll(y: real): void { root.w().parts.br.view.contentY = y }
+        function winmin(): void { root.w().minimized = true }
+        function winmax(): void { root.w().toggleMax() }
+        function frame(): string { const w = root.w().contentItem.Window.window; return JSON.stringify({ own: root.w().ownBar, frameless: !!(w && (w.flags & Qt.FramelessWindowHint)) }) }
         function tabs(): string { const x = root.w(); return JSON.stringify({ cur: x.cur, tabs: x.tabs.map((t, i) => i === x.cur ? x.path : t.path), y: Math.round(x.parts.br.view.contentY), sel: x.sel.map(r => r.name), q: x.parts.search.text, hist: x.hist.length, closed: x.closed.length }) }
         function state(): string { const x = root.w(); return JSON.stringify({ path: x.path, count: x.parts.br.count, sel: x.sel.map(r => r.name), mode: x.parts.br.mode, jobs: Helper.jobs.count, undo: Helper.undoLabel, free: x.free }) }
     }

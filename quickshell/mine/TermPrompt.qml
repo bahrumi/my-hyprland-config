@@ -85,7 +85,7 @@ Singleton {
         const sty = c => "bold " + c
         const mods = []
         let t = "# Gerado pelo Quickshell (pagina Terminal). Nao edite a mao.\n"
-        t += "add_newline = " + (get("gap") ? "true" : "false") + "\n"
+        t += "add_newline = false\n"   // a linha em branco ("gap") vem do fish, depois de cada comando (veja fishConf)
         const mm = { user: ["$username"], host: ["$hostname"], dir: ["$directory"], git: ["$git_branch", "$git_status"], dur: ["$cmd_duration"], time: ["$time"], env: ["$python", "$nodejs", "$rust"] }
         for (const k of active()) for (const m of mm[k]) mods.push(m)
         if (get("two")) mods.push("$line_break")
@@ -117,7 +117,14 @@ Singleton {
     }
 
     // grava (ligado) e valida com o proprio starship; desligado, so tira o conf.d. Um processo por mudanca, com 400 ms de espera.
-    readonly property string sig: Terminal.starship ? on + "/" + (on ? toml() : "") : ""
+    // linha em branco entre um comando e o proximo prompt: impressa pelo fish depois de cada comando. O add_newline do starship
+    // poe uma antes de todo prompt, inclusive o primeiro: o terminal abria com uma linha vazia em cima (alem da margem)
+    function fishConf(): string {
+        let t = "set -gx STARSHIP_CONFIG $HOME/.config/quickshell-mine/starship.toml\n"
+        if (get("gap")) t += "function __mine_gap --on-event fish_postexec\n    string match -qr '^\\s*(clear|reset)\\b' -- $argv[1]; or echo\nend\n"
+        return t
+    }
+    readonly property string sig: Terminal.starship ? on + "/" + (on ? toml() + fishConf() : "") : ""
     onSigChanged: if (sig !== "") applyT.restart()
     Timer { id: applyT; interval: 400; onTriggered: root.apply() }
     Process {
@@ -132,8 +139,8 @@ Singleton {
         } else {
             busy = true
             applyP.command = ["sh", "-c", 'mkdir -p "$1" "$HOME/.config/fish/conf.d"; cd "$HOME"; printf "%s" "$2" > "$1/starship.toml"; ' +
-                'printf "%s\\n" "set -gx STARSHIP_CONFIG \\$HOME/.config/quickshell-mine/starship.toml" > "$3"; ' +
-                'STARSHIP_CONFIG="$1/starship.toml" starship prompt 2>&1 >/dev/null', "sh", d, toml(), conf]
+                'printf "%s" "$4" > "$3"; ' +
+                'STARSHIP_CONFIG="$1/starship.toml" starship prompt 2>&1 >/dev/null', "sh", d, toml(), conf, fishConf()]
         }
         applyP.running = false; applyP.running = true
     }
