@@ -96,6 +96,35 @@ Item {
             x: 18; y: 8
             width: parent.width - 36
             spacing: 14
+            Txt {
+                width: parent.width
+                text: pp.one ? pp.one.name : (pp.rows.length + " itens selecionados")
+                font.pixelSize: 15; font.weight: Font.DemiBold
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WrapAnywhere
+            }
+            Txt {
+                width: parent.width; topPadding: -10
+                // executavel/script: o rotulo proprio (a descricao do gio vem em ingles para binarios)
+                readonly property string k: pp.one && !pp.one.dir ? Mime.kind(pp.one.name, pp.one.path) : ""
+                text: pp.one && pp.one.dir ? "Pasta" : k === "exec" || k === "script" ? Mime.label(pp.one.name, false, pp.one.path) : pp.info ? pp.info.desc : (pp.one ? Mime.label(pp.one.name, pp.one.dir, pp.one.path) : "")
+                color: Theme.muted; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
+            }
+            // atalho do caso comum: chmod +x / -x (so onde ja pode ler)
+            Btn {
+                anchors.horizontalCenter: parent.horizontalCenter
+                activeFocusOnTab: true
+                border.width: activeFocus ? 1 : 0
+                border.color: Theme.accent
+                Keys.onReturnPressed: clicked()
+                Keys.onSpacePressed: clicked()
+                visible: !!pp.info && pp.info.mine && !!pp.one && !pp.one.dir
+                readonly property bool runs: !!pp.info && (pp.info.bits & 0o111) !== 0
+                text: runs ? "Não permitir executar" : "Permitir executar como programa"
+                icon: runs ? "close" : "play"
+                onClicked: pp.setBits(runs ? pp.info.bits & ~0o111 : pp.info.bits | ((pp.info.bits & 0o444) >> 2))
+            }
+            Txt { width: parent.width; visible: pp.err !== ""; text: pp.err; color: Theme.danger; wrapMode: Text.Wrap }
             // previa: miniatura na largura do painel, trecho do texto com realce, ou o icone
             Item {
                 width: parent.width
@@ -140,21 +169,6 @@ Item {
                     tint: pp.one && pp.one.dir ? (pp.colors[pp.one.path] ?? "") : ""
                 }
             }
-            Txt {
-                width: parent.width
-                text: pp.one ? pp.one.name : (pp.rows.length + " itens selecionados")
-                font.pixelSize: 15; font.weight: Font.DemiBold
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.WrapAnywhere
-            }
-            Txt {
-                width: parent.width; topPadding: -10
-                // executavel/script: o rotulo proprio (a descricao do gio vem em ingles para binarios)
-                readonly property string k: pp.one && !pp.one.dir ? Mime.kind(pp.one.name, pp.one.path) : ""
-                text: pp.one && pp.one.dir ? "Pasta" : k === "exec" || k === "script" ? Mime.label(pp.one.name, false, pp.one.path) : pp.info ? pp.info.desc : (pp.one ? Mime.label(pp.one.name, pp.one.dir, pp.one.path) : "")
-                color: Theme.muted; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
-            }
-            Txt { width: parent.width; visible: pp.err !== ""; text: pp.err; color: Theme.danger; wrapMode: Text.Wrap }
             Rectangle { width: parent.width; height: 1; color: Theme.line }
             Kv { k: "Tamanho"; v: pp.du ? U.size(pp.du.bytes) : (pp.one && !pp.one.dir && pp.info ? U.size(pp.info.size) : (pp.duId ? "calculando…" : "")) }
             Kv { k: "Conteúdo"; v: pp.du && (pp.du.files + pp.du.dirs) > 0 ? (pp.du.files + (pp.du.files === 1 ? " arquivo" : " arquivos") + (pp.du.dirs ? ", " + pp.du.dirs + (pp.du.dirs === 1 ? " pasta" : " pastas") : "")) : "" }
@@ -202,14 +216,6 @@ Item {
                     width: parent.width
                     text: pp.info ? pp.info.mode + "  ·  " + pp.info.octal + (pp.info.mine ? "" : "  ·  só o dono pode mudar") : ""
                     color: Theme.muted; font.family: Theme.mono; font.pixelSize: 11; wrapMode: Text.Wrap
-                }
-                // atalho do caso comum: chmod +x / -x (so onde ja pode ler)
-                Btn {
-                    visible: !!pp.info && pp.info.mine && !!pp.one && !pp.one.dir
-                    readonly property bool runs: !!pp.info && (pp.info.bits & 0o111) !== 0
-                    text: runs ? "Não permitir executar" : "Permitir executar como programa"
-                    icon: runs ? "close" : "play"
-                    onClicked: pp.setBits(runs ? pp.info.bits & ~0o111 : pp.info.bits | ((pp.info.bits & 0o444) >> 2))
                 }
             }
             Kv { k: "Dono"; v: pp.info ? pp.info.owner + " · " + pp.info.group : "" }

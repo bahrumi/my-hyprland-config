@@ -221,7 +221,12 @@ Singleton {
     }
 
     // ---------- abrir ----------
-    function open(path: string): void { Quickshell.execDetached(["gio", "open", path]) }
+    function open(path: string): void {
+        req("openNative", { path: path }, r => {
+            if (r.error) root.note(root.base(path) + " · " + r.error, false, true)
+            else if (!r.launched) Quickshell.execDetached(["gio", "open", path])
+        })
+    }
     function openWith(path: string, desktopFile: string): void { Quickshell.execDetached(["gio", "launch", desktopFile, path]) }
     // o terminal padrao do shell (Terminal.term, exportado no theme-now.json), aberto ja na pasta (diretorio de trabalho)
     function terminal(dir: string): void { Quickshell.execDetached({ command: [Theme.v("terminal", "kitty")], workingDirectory: dir }) }

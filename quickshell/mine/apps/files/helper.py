@@ -416,6 +416,38 @@ def app_dict(a):
     return {"id": a.get_id() or "", "name": a.get_display_name() or a.get_name(), "icon": icon_one(a.get_icon()), "file": f or ""}
 
 
+def h_open_native(m, cancel):
+    f = gf(get(m, "path", str))
+    path = f.get_path()
+    if not path:
+        return {"launched": False}
+
+    fi = f.query_info("standard::type,standard::content-type", 0, cancel)
+    native_types = ("application/x-executable", "application/x-pie-executable",
+                    "application/vnd.appimage", "application/x-iso9660-appimage")
+    if fi.get_file_type() != Gio.FileType.REGULAR or fi.get_content_type() not in native_types:
+        return {"launched": False}
+
+    # O nome e o bit +x tambem podem pertencer a documentos. Confira o ELF e seu ponto de entrada.
+    with open(path, "rb") as binary:
+        head = binary.read(32)
+    if len(head) < 32 or head[:4] != b"\x7fELF" or head[4] not in (1, 2) or head[5] not in (1, 2):
+        return {"launched": False}
+    endian = "little" if head[5] == 1 else "big"
+    elf_type = int.from_bytes(head[16:18], endian)  # ET_EXEC ou ET_DYN (PIE)
+    entry_size = 4 if head[4] == 1 else 8
+    if elf_type not in (2, 3) or not any(head[24:24 + entry_size]):
+        return {"launched": False}
+
+    if not os.access(path, os.X_OK):
+        raise UserErr("Sem permissão para executar. Confira a opção de execução em Propriedades.")
+    # O stdout do ajudante e reservado ao protocolo JSON com o Arquivos.
+    launcher = Gio.SubprocessLauncher.new(Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE)
+    launcher.set_cwd(os.path.dirname(path))
+    launcher.spawnv([path])
+    return {"launched": True}
+
+
 def h_apps(m, cancel):
     p = get(m, "path", str)
     ct = q_info(p, "standard::content-type").get_content_type() or "application/octet-stream"
@@ -1299,6 +1331,7 @@ def idh(fn):
 
 
 HANDLERS = {
+    "openNative": idh(h_open_native),
     "thumb": h_thumb, "unthumb": h_unthumb,
     "info": idh(h_info), "apps": idh(h_apps), "du": idh(h_du), "fs": idh(h_fs), "read": idh(h_read), "trashlist": idh(h_trashlist), "colors": idh(h_colors), "execs": idh(h_execs), "chmod": idh(h_chmod), "setcolor": idh(h_setcolor),
     "search": h_search, "cancel": h_cancel, "resolve": h_resolve,
