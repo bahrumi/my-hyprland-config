@@ -46,8 +46,8 @@ Singleton {
         { key: "mine:bars_style", group: "bars", label: "Estilo dos botões", type: "seg", options: [["glass", "Vidro"], ["theme", "Cores do tema"], ["mac", "macOS"], ["icons", "Só ícones"]] },
         { key: "mine:bars_mac_colors", group: "bars", label: "Cores dos botões", desc: "No estilo macOS", type: "seg", options: [["classic", "Clássicas"], ["theme", "Do tema"], ["none", "Sem cor"]] },
         { key: "mine:bars_side", group: "bars", label: "Lado dos botões", type: "seg", options: [["right", "Direita"], ["left", "Esquerda"]] },
-        { key: "mine:bars_detect", group: "bars", label: "Sem barra nos apps com botões próprios", desc: "Discord, VS Code, apps do GNOME e outros que desenham minimizar, maximizar e fechar ficam só com os deles", type: "switch" },
-        { key: "mine:bars_app_headers", group: "bars", label: "Usar a barra do aplicativo", desc: "Para os que não dá para detectar (apps X11, como o Codex): classes de janela separadas por vírgula. Os diálogos continuam com a barra do shell.", type: "text" },
+        { key: "mine:bars_detect", group: "bars", label: "Sem barra nos apps com botões próprios", desc: "Discord, VS Code, apps do GNOME, janelas sem moldura (como o jogo embutido do Godot) e outros que desenham os próprios botões ficam só com os deles", type: "switch" },
+        { key: "mine:bars_app_headers", group: "bars", label: "Usar a barra do aplicativo", desc: "Para os raros que o shell não detecta: classes de janela separadas por vírgula. Os diálogos continuam com a barra do shell.", type: "text" },
         { key: "mine:bars_hover", group: "bars", label: "Botões só ao passar o mouse", desc: "A barra fica limpa até o mouse chegar nela", type: "switch" },
         { key: "mine:bars_height", group: "bars", label: "Altura da barra", type: "slider", from: 24, to: 44, suffix: " px" },
         { key: "mine:float_all", group: "layout", label: "Janelas tradicionais", desc: "Soltas como no Windows ou no GNOME, com encaixe nas bordas e botões de minimizar, maximizar e fechar. Desligar volta ao lado a lado", type: "switch" },
@@ -230,7 +230,9 @@ Singleton {
             + ' bar_part_of_window = true, bar_precedence_over_border = true, bar_buttons_alignment = "' + (left ? "left" : "right") + '", bar_padding = 10,'
             + ' bar_button_padding = ' + (mac ? 7 : 8) + ', icon_on_hover = ' + mac + ', buttons_on_hover = ' + !!value("mine:bars_hover") + ','
             + ' bar_text_font = "JetBrainsMono Nerd Font Propo", bar_text_size = ' + (mac ? 8 : 11) + ', on_double_click = [[' + maxCmd + ']],'
-            + ' genie = ' + !!value("mine:genie") + ', detect_csd = ' + !!value("mine:bars_detect") + ' } } })\n'
+            + ' genie = ' + !!value("mine:genie") + ', detect_csd = ' + !!value("mine:bars_detect")
+            // janela sem foco: botoes em cinza (como no macOS), o foco fica visivel sem contorno colorido. Nao no "so icones" (sem circulo)
+            + (icons ? '' : ', inactive_button_color = "' + (L ? "rgba(00000026)" : "rgba(ffffff2e)") + '"') + ' } } })\n'
             + close + (left ? min + max : max + min)
             + "end"
     }

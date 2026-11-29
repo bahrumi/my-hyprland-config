@@ -112,6 +112,12 @@ CHyprBar::~CHyprBar() {
             sup.maximize = false;
             PWINDOW->fullscreenPolicy().setRequestSuppression(sup);
         }
+    if (m_bEmbedHeld)
+        if (const auto PWINDOW = m_pWindow.lock()) {
+            PWINDOW->m_ruleApplicator->borderSize().unset(Desktop::Types::PRIORITY_LAYOUT);
+            PWINDOW->m_ruleApplicator->noShadow().unset(Desktop::Types::PRIORITY_LAYOUT);
+            PWINDOW->m_ruleApplicator->noAnim().unset(Desktop::Types::PRIORITY_LAYOUT);
+        }
     if (g_pGlobalState->cursorOwner == this)   // mine: a janela fechou com o cursor da barra
         releaseCursor();
 }
@@ -185,6 +191,10 @@ bool CHyprBar::inputIsValid() {
 }
 
 void CHyprBar::onMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEvent e) {
+    if (e.state == WL_POINTER_BUTTON_STATE_PRESSED && inEmbeddedRing()) {
+        info.cancelled = true;
+        return;
+    }
     if (e.state != WL_POINTER_BUTTON_STATE_PRESSED) {
         if (!m_bTouchEv && (m_bCancelledDown || m_bDraggingThis || m_bDragPending))
             handleUpEvent(info);
@@ -215,6 +225,13 @@ void CHyprBar::onTouchUp(Event::SCallbackInfo& info, ITouch::SUpEvent e) {
 
 void CHyprBar::onMouseMove(Vector2D coords) {
     syncWobble();   // mine: arrasto pelo Super + mouse tambem solta a gelatina
+    // mine: na faixa de redimensionar da janela embutida, a seta (o Hyprland mostraria o de redimensionar)
+    if (m_embeddedIn.lock()) {
+        if (inEmbeddedRing())
+            ownCursor("left_ptr");
+        else if (m_bCursorSet && g_pGlobalState->cursorOwner == this)
+            releaseCursor();
+    }
     if (m_hidden || !g_pGlobalState->config.enabled->value())
         return;
     const auto box = assignedBoxGlobal();
@@ -590,7 +607,7 @@ void CHyprBar::draw(Render::CRenderContext& ctx, PHLMONITOR monitor, const float
 
     // mine: o app pode trocar de modo com a janela aberta (o Brave ao ligar a barra do sistema): confere a cada quadro (barato) e
     // reposiciona fora do desenho, no laco de eventos
-    if (const auto W = m_pWindow.lock(); W && Csd::drawsOwn(W) != m_bCsd && !m_bCsdPending) {
+    if (const auto W = m_pWindow.lock(); W && !m_bCsdPending && Csd::cheap(W).value_or(m_bCsd) != m_bCsd) {
         m_bCsdPending = true;
         g_pEventLoopManager->doLater([self = m_self] {
             if (const auto BAR = self.lock()) {
@@ -881,7 +898,10 @@ void CHyprBar::syncWobble() {
         return;
     const auto& DRAG   = g_layoutManager->dragController();
     const bool  MOVING = DRAG && DRAG->target() && DRAG->target() == PWINDOW->layoutTarget() && (DRAG->mode() == MBIND_MOVE || DRAG->mode() == MBIND_RESIZE);
-    if (MOVING && m_bWobbleHeld) {
+    // mine: janela embutida (o jogo no painel do Godot) e o pai dela ficam sem gelatina: a filha e outra janela, movida pelo app
+    // atras do pai e com atraso; o pai entortaria e ela seguiria reta
+    const bool EMBED = m_embeddedIn.lock() || std::ranges::any_of(g_pGlobalState->bars, [&](const auto& b) { const auto B = b.lock(); return B && B->m_embeddedIn.lock() == PWINDOW; });
+    if (MOVING && m_bWobbleHeld && !EMBED) {
         PWINDOW->m_ruleApplicator->noWobble().unset(Desktop::Types::PRIORITY_LAYOUT);
         m_bWobbleHeld = false;
     } else if (!MOVING && !m_bWobbleHeld && !PWINDOW->effects().hasActiveTransformers()) {
@@ -1013,6 +1033,7 @@ void CHyprBar::updateRules() {
     m_bCsd = Csd::drawsOwn(PWINDOW);
     if (m_bCsd && g_pGlobalState->config.detectCsd->value())
         m_hidden = true;
+    syncEmbedded(PWINDOW);
     if (PWINDOW->m_ruleApplicator->m_otherProps.props.contains(g_pGlobalState->barColorRuleIdx))
         m_bForcedBarColor = CHyprColor(Config::ParserUtils::parseColor(PWINDOW->m_ruleApplicator->m_otherProps.props.at(g_pGlobalState->barColorRuleIdx)->effect).value_or(0));
     if (PWINDOW->m_ruleApplicator->m_otherProps.props.contains(g_pGlobalState->titleColorRuleIdx))
@@ -1026,6 +1047,47 @@ void CHyprBar::updateRules() {
     if (prevForcedTitleColor != m_bForcedTitleColor)
         m_bTitleColorChanged = true;
     syncMaximize();   // as regras podem ter refeito o bloqueio de eventos da janela
+}
+
+// mine: janela embutida (X11 transitoria e sem moldura, como o jogo dentro do painel do Godot): parte do pai, entao sem borda, sombra,
+// animacao de abrir e gelatina, e sem redimensionar pela beirada
+void CHyprBar::syncEmbedded(PHLWINDOW window) {
+    const auto PARENT = Csd::embeddedParent(window);
+    m_embeddedIn      = PARENT;
+    const bool WANT   = !!PARENT;
+    if (WANT == m_bEmbedHeld)
+        return;
+    auto& rules = window->m_ruleApplicator;
+    if (WANT) {
+        rules->borderSize().set(0, Desktop::Types::PRIORITY_LAYOUT);
+        rules->noShadow().set(true, Desktop::Types::PRIORITY_LAYOUT);
+        rules->noAnim().set(true, Desktop::Types::PRIORITY_LAYOUT);
+    } else {
+        rules->borderSize().unset(Desktop::Types::PRIORITY_LAYOUT);
+        rules->noShadow().unset(Desktop::Types::PRIORITY_LAYOUT);
+        rules->noAnim().unset(Desktop::Types::PRIORITY_LAYOUT);
+    }
+    m_bEmbedHeld = WANT;
+    g_pDecorationPositioner->forceRecalcFor(window);
+    window->presentation().updateDecorations();
+    g_pHyprRenderer->damageWindow(window);
+}
+
+// a faixa em volta da janela embutida onde o Hyprland comecaria a redimensionar (borda + area extra de agarrar)
+bool CHyprBar::inEmbeddedRing() {
+    const auto PWINDOW = m_pWindow.lock();
+    if (!PWINDOW || !m_embeddedIn.lock() || !validMapped(PWINDOW))
+        return false;
+    static const auto EXTENDGRAB = CConfigValue<Config::INTEGER>("general:extend_border_grab_area");
+    const auto        POS        = PWINDOW->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+    const auto        SIZE       = PWINDOW->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+    const CBox        BOX        = {POS.x, POS.y, SIZE.x, SIZE.y};
+    const auto        MOUSE      = g_pInputManager->getMouseCoordsInternal();
+    if (!BOX.copy().expand(*EXTENDGRAB + PWINDOW->presentation().borderSize()).containsPoint(MOUSE) || BOX.containsPoint(MOUSE))
+        return false;
+    // so se o Hyprland pegaria esta janela ali (um menu do app aberto por cima da faixa recebe o clique normalmente)
+    Desktop::CViewHitTester hitTester{*Desktop::viewState()};
+    return hitTester.windowAt(MOUSE, Desktop::View::RESERVED_EXTENTS | Desktop::View::INPUT_EXTENTS | Desktop::View::ALLOW_FLOATING) == PWINDOW;
 }
 
 bool CHyprBar::buttonUnder(Vector2D coords) {

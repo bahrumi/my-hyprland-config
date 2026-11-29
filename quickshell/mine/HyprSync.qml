@@ -65,6 +65,14 @@ Singleton {
         if (pct >= 100) return rgb(id)
         return "rgba(" + ThemeColors.hexOf(id).replace("#", "") + ("0" + Math.round(Math.max(0, pct) * 2.55).toString(16)).slice(-2) + ")"
     }
+    // bordas ao vivo: no modo de janelas tradicionais, um fio neutro igual em todas (o foco aparece pela sombra e pelos botoes em cinza,
+    // como no Windows 11 e no macOS; o contorno colorido pesava junto da barra e da sombra). Fora dele, as cores do tema
+    readonly property bool borderLive: themeActive || floatOn
+    function borderLua(): string {
+        if (!floatOn) return themeLua()
+        const c = Theme.lightMode ? "rgba(0000001f)" : "rgba(ffffff1a)"
+        return 'hl.config({ general = { col = { active_border = "' + c + '", inactive_border = "' + c + '" } } })'
+    }
     function themeLua(): string {
         const a = rgba(Settings.themeBorderA, Settings.themeBorderAlpha)
         const act = Settings.themeBorderB !== "" ? '{ colors = { "' + a + '", "' + rgba(Settings.themeBorderB, Settings.themeBorderAlpha) + '" }, angle = ' + Settings.themeBorderAngle + ' }' : '"' + a + '"'
@@ -97,6 +105,8 @@ Singleton {
     // sombra/brilho das janelas: cor (preta, do tema ou escolhida) com transparencia, so na janela em foco, deslocamento
     function shadowLua(): string {
         const m = Settings.winShadowMode
+        // modo tradicional sem sombra personalizada: a janela com foco com mais sombra que as outras (ela fica "na frente")
+        if (m === "" && floatOn) return 'hl.config({ decoration = { shadow = { color = "rgba(00000059)", color_inactive = "rgba(0000001f)" } } })'
         if (m === "") return ""
         const hex = (m === "theme" ? ThemeColors.hexOf(Settings.winShadowRole) : m === "custom" ? Settings.winShadowColor : "#000000").replace("#", "").slice(-6)
         const a = ("0" + Math.round(Math.max(0, Math.min(100, Settings.winShadowAlpha)) * 2.55).toString(16)).slice(-2)
@@ -123,7 +133,7 @@ Singleton {
     property bool lastAnim: false
     onAnimSigChanged: if (ready) timer.restart()
 
-    readonly property string themeSig: themeActive + "/" + (themeActive ? themeLua() : "")
+    readonly property string themeSig: borderLive + "/" + (borderLive ? borderLua() : "")
     // opcoes do Hyprland: mudar aplica ao vivo; tirar um override (restaurar) recarrega a config
     readonly property string hyprSig: JSON.stringify(HyprConf.applied) + HyprConf.monSig + JSON.stringify(Settings.hyprAutostart || [])
     property var lastHypr: ({ cfg: {}, mon: "" })
@@ -142,7 +152,7 @@ Singleton {
     }
     function start(): void {
         lastRule = ruleSig
-        lastTheme = themeActive
+        lastTheme = borderLive
         lastAnim = animSig !== ""
         lastShadow = shadowSig !== ""
         lastHypr = { cfg: Object.assign({}, Settings.hyprCfg || {}), mon: HyprConf.monSig }
@@ -200,7 +210,7 @@ Singleton {
     Timer { id: topT; interval: 60; onTriggered: Hyprland.refreshToplevels() }
     function reapplyLive(): void {
         const parts = []
-        if (themeActive) parts.push(themeLua())
+        if (borderLive) parts.push(borderLua())
         if (shadowSig !== "") parts.push(shadowSig)
         const b = barsLoaded ? HyprConf.barsLive(0) : ""
         if (b !== "") parts.push(b)
@@ -295,8 +305,8 @@ Singleton {
         onTriggered: {
             if (Wallpaper.busy) { restart(); return }   // espera a transicao do wallpaper (reconfigurar o Hyprland no meio engasga)
             root.writeFile()
-            const themeOff = root.lastTheme && !root.themeActive   // desligou o tema: volta as cores do HyprMod/Hyprland
-            root.lastTheme = root.themeActive
+            const themeOff = root.lastTheme && !root.borderLive   // desligou o tema (e o modo tradicional): volta as cores do HyprMod/Hyprland
+            root.lastTheme = root.borderLive
             const shadowOff = root.lastShadow && root.shadowSig === ""   // voltou para a cor da sua config: recarrega
             root.lastShadow = root.shadowSig !== ""
             const animOff = root.lastAnim && root.animSig === ""
@@ -313,7 +323,7 @@ Singleton {
                 // so o que mudou desde o ultimo envio: na troca de tema so as cores mudam, e reaplicar blur, animacoes, ajustes e
                 // monitores a cada vez fazia o Hyprland reconfigurar tudo (um quadro lento logo depois da troca de cores)
                 const want = {
-                    theme: root.themeActive ? root.themeLua() : "",
+                    theme: root.borderLive ? root.borderLua() : "",
                     blur: Settings.blurManaged ? "hl.config({ decoration = { blur = " + root.blurTable() + " } })" : "",
                     anim: root.animSig, shadow: root.shadowSig, cfg: HyprConf.configLua(), mon: HyprConf.monitorLua()
                 }

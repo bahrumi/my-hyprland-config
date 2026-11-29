@@ -71,6 +71,8 @@ class CHyprBar : public IHyprWindowDecoration {
     bool                       m_bMaxHeld           = false;   // mine: maximizar nativo bloqueado por nos (syncMaximize)
     bool                       m_bCsd               = false;   // mine: a janela desenha os proprios botoes (csd.cpp)
     bool                       m_bCsdPending        = false;
+    PHLWINDOWREF               m_embeddedIn;                   // mine: a janela-mae, quando esta e embutida (o jogo no painel do Godot)
+    bool                       m_bEmbedHeld         = false;
     std::chrono::steady_clock::time_point m_lastMaxRequest;
     bool                       m_bLastEnabledState  = false;
     bool                       m_bWindowHasFocus    = false;
@@ -92,6 +94,8 @@ class CHyprBar : public IHyprWindowDecoration {
     void ownCursor(const char* name);
     void releaseCursor();
     bool buttonUnder(Vector2D coords);
+    void syncEmbedded(PHLWINDOW window);
+    bool inEmbeddedRing();
     void damageOnButtonHover(Vector2D coords, double width);
 
     bool inputIsValid();

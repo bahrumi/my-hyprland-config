@@ -24,7 +24,7 @@ O que mudou em relação ao hyprbars:
 
 ## Barras próprias dos aplicativos
 
-Janelas que desenham os próprios botões ficam sem a Minebar (`detect_csd`, padrão ligado): o plugin lê o pedido do app ao compositor no xdg-decoration ou, sem ele, no protocolo de decoração do KDE (`csd.cpp`). Pedir "client side" ou não conhecer nenhum dos dois (GTK4/libadwaita) conta como desenhar os próprios. Apps X11 (XWayland) não dá para detectar; para eles vale a lista abaixo.
+Janelas que desenham os próprios botões ficam sem a Minebar (`detect_csd`, padrão ligado): o plugin lê o pedido do app ao compositor no xdg-decoration ou, sem ele, no protocolo de decoração do KDE (`csd.cpp`). Pedir "client side" ou não conhecer nenhum dos dois (GTK4/libadwaita) conta como desenhar os próprios. Nos apps X11 (XWayland), vale a dica `_MOTIF_WM_HINTS` sem decorações, lida direto do servidor X ao criar a barra (janelas sem moldura, como a do jogo embutido no editor do Godot, e apps Electron sem moldura). A lista abaixo fica para os raros que não avisam nada.
 
 Em **Configurações → Janelas → Tradicional → Barra de botões**, o campo **Usar a barra do aplicativo** recebe classes do Hyprland separadas por vírgula. Cada classe é comparada por inteiro. O padrão inclui `Chatgpt` (Codex), `com.anthropic.Claude` e `org.gnome.FileRoller`. Uma janela modal ou vinculada à janela de origem conserva a Minebar. Apagar uma classe devolve a barra ao aplicativo. Para consultar as classes abertas, use `hyprctl clients`.
 

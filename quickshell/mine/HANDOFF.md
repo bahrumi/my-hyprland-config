@@ -101,6 +101,16 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-11-29, Claude — X11 sem moldura (jogo do Godot) sem a Minebar
+
+- Janela embutida (X11 transitória e sem moldura, `Csd::embeddedParent`): sem borda, sombra, animação de abrir e gelatina (regras com PRIORITY_LAYOUT, desfeitas no destrutor); o clique na faixa de redimensionar dela é cancelado e o cursor fica na seta, só quando o `windowAt` do Hyprland pegaria ela ali (menu por cima passa). O pai que carrega uma filha embutida também fica sem gelatina no arrasto (a filha é movida pelo app, com atraso). Não visto com o jogo rodando.
+- Godot com o painel Jogo flutuante: o painel (janela do editor, "Godot_Editor", com decoração) e o jogo (processo próprio, `_MOTIF_WM_HINTS` 0x2/0/0 = sem decoração, tipo UTILITY, WM_TRANSIENT_FOR o painel) que o Godot põe sobre a área do painel. A Minebar no jogo sobrava. `csd.cpp` agora lê `_MOTIF_WM_HINTS` pelo `getConnection()` do XWM (privado, pelo truque de acesso; cabeçalhos do xcb antes dele): flag 2 com decorações 0, ou override-redirect = sem barra. Só no `updateRules` (ida e volta ao servidor X); o `draw()` confere a cada quadro só o Wayland (`Csd::cheap`). Sonda usada: xcb_query_tree (mães = raiz, nada reparentado). Sem ver o play com o mouse.
+
+### 2026-11-29, Claude — foco sem contorno colorido no modo tradicional
+
+- Modo tradicional: borda neutra igual em todas as janelas (`HyprSync.borderLua`, branco 10% no escuro, preto 12% no claro), sombra mais forte na janela com foco (35% contra 12%, só sem sombra personalizada) e botões da Minebar em cinza nas janelas sem foco (`inactive_button_color`, não no estilo "só ícones"). Fora do modo, as cores do tema voltam; desligando o modo com o tema de bordas desligado, recarrega e voltam as da config. `borderLive` substitui `themeActive` no envio ao vivo e no `lastTheme`.
+- Aplicado ao vivo (hyprctl eval) durante uma chamada; o shell não foi reiniciado. Até reiniciar, uma troca de paleta reaplica as bordas do tema pelo código antigo.
+
 ### 2026-11-29, Claude — foco pelo clique e cursor na barra
 
 - Modo tradicional com foco pelo clique (`input:follow_mouse = 2` no floatLua, só se o usuário não escolheu outro em Mouse). Rótulos da opção corrigidos ("Só o clique" era o 3, em que o clique não muda o foco).
