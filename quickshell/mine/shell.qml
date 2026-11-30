@@ -130,6 +130,13 @@ ShellRoot {
             return Hyprland.toplevels.values.map(t => (t.address ?? "?") + " cls=" + (t.lastIpcObject ? t.lastIpcObject.class : "-") + " app=" + (t.wayland ? t.wayland.appId : "-")
                 + " ws=" + (t.workspace ? t.workspace.name : "-")).join("\n")
         }
+        // previa das janelas de um app como a do dock (lado esquerdo, perto do topo); "fechar" fecha
+        function winpop(cls: string): string {
+            if (cls === "fechar") { BarState.pop = null; return "ok" }
+            const ws = Hyprland.toplevels.values.filter(t => ((t.lastIpcObject && t.lastIpcObject.class) || (t.wayland && t.wayland.appId) || "") === cls)
+            BarState.popEnter({ kind: "windows", bar: 0, side: "left", wins: ws, title: cls, rect: { x: 8, y: 130, w: 34, h: 34 } })
+            return "" + ws.length
+        }
         function bench(ms: int): string { benchFA.times = []; benchT.interval = Math.max(200, ms); benchT.restart(); benchFA.running = true; return "ok" }
         function report(): string {
             const t = benchFA.times.map(x => Math.round(x * 1000)), s = t.slice().sort((a, b) => a - b)

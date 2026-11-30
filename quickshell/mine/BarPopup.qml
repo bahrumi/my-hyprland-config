@@ -11,6 +11,7 @@ import Quickshell.Services.Pipewire
 import Quickshell.Hyprland
 import Quickshell.Bluetooth
 import Quickshell.Services.SystemTray
+import Quickshell.Widgets
 import QtQuick
 
 Scope {
@@ -33,6 +34,16 @@ Scope {
     readonly property var trayItems: SystemTray.items.values.filter(m => trayIds.indexOf(m.id) >= 0)
     readonly property int trayN: trayItems.length
     function menuH(items) { let h = 16; for (const it of (items || [])) h += it.sep ? 9 : it.header ? 26 : it.wsrow ? 44 : 32; return h }
+    // miniaturas das janelas: traz a janela (da special:min, minimizada, volta para o workspace atual, como no dock), foca e poe
+    // na frente; fechar pelo endereco (o lastIpcObject as vezes vem sem ele)
+    function raiseWin(wc) {
+        const w = '"address:' + wc.addr + '"'
+        const here = Hyprland.focusedMonitor && Hyprland.focusedMonitor.activeWorkspace ? Hyprland.focusedMonitor.activeWorkspace.id : 0
+        const back = wc.minimized && here ? "hl.dispatch(hl.dsp.window.move({ workspace = " + here + ", follow = false, window = " + w + " }))\n" : ""
+        Quickshell.execDetached(["hyprctl", "eval", back + "hl.dispatch(hl.dsp.focus({ window = " + w + " }))\nhl.dispatch(hl.dsp.window.alter_zorder({ mode = 'top', window = " + w + " }))"])
+        BarState.pop = null
+    }
+    function closeWin(wc) { Quickshell.execDetached(["hyprctl", "eval", 'hl.dispatch(hl.dsp.window.close({ window = "address:' + wc.addr + '" }))']); BarState.pop = null }
     property real dynH: 120   // altura do conteudo dos cartoes de menu da bandeja e de estilo (eles informam)
     readonly property int todoPending: Settings.list(Settings.homeTodo).filter(i => !i.done).length
 
@@ -74,7 +85,7 @@ Scope {
                                           calendar: Qt.size(320, 358 + (root.todoPending > 0 ? 30 + 18 * Math.min(3, root.todoPending) : 0)), weather: Qt.size(380, 270), net: Qt.size(300, 252), ai: Qt.size(310, 108 + (ClaudeUsage.available ? 100 + 20 * Math.min(4, ClaudeUsage.sessions.length) : 40)), profile: Qt.size(300, 150),
                                           tray: Qt.size(32 + 36 * Math.max(1, Math.min(5, trayN)), 34 + 36 * Math.max(1, Math.ceil(trayN / 5))), appmenu: Qt.size(250, root.menuH(p ? p.items : [])), traymenu: Qt.size(260, root.dynH + 32), wsicons: Qt.size(Math.max(1, Math.min(8, p && p.wins ? p.wins.length : 1)) * 38 + 24, 66), modstyle: Qt.size(320, root.dynH + 32), system: Qt.size(360, 250), media: Qt.size(400, 210),
                                           volume: Qt.size(320, 170), privacy: Qt.size(300, 120), updates: Qt.size(300, 178), battery: Qt.size(252, 150), bt: Qt.size(280, 60 + 22 * (Bluetooth.defaultAdapter ? Bluetooth.defaultAdapter.devices.values.filter(d => d.connected).length : 0)),
-                                          windows: Qt.size(Math.min(width - 40, Math.max(1, p && p.wins ? p.wins.length : 1) * 232 + 22), 196) })[kind] ?? Qt.size(300, 150)
+                                          windows: Qt.size(Math.min(width - 40, Math.max(1, p && p.wins ? p.wins.length : 1) * 254 + 18), 214) })[kind] ?? Qt.size(300, 150)
             readonly property real gap: kind === "tip" ? 8 : 12
             readonly property real cx: Math.max(12, Math.min(width - sz.width - 12, r.x + r.w / 2 - sz.width / 2))
             readonly property real cy: Math.max(12, Math.min(height - sz.height - 12, r.y + r.h / 2 - sz.height / 2))
@@ -588,39 +599,88 @@ Scope {
             }
         }
     }
-    // miniaturas das janelas de um app do dock (ao vivo); clique foca, X fecha
+    // miniaturas das janelas de um app do dock: a captura na proporcao da janela, com cantos de janela, numa moldura de vidro; sem
+    // imagem (o app nao desenhou, minimizada sem quadro) o icone do app no lugar, nunca um buraco transparente. Minimizada: uma
+    // captura so e o selo. Passar o mouse acende a moldura, aproxima a captura e mostra o X; clique traz a janela
     Component {
         id: winsC
         Row {
-            spacing: 12
+            spacing: 14
             Repeater {
                 model: root.shown && root.shown.wins ? root.shown.wins : []
-                delegate: Column {
+                delegate: Item {
                     id: wc
                     required property var modelData
-                    spacing: 6
                     readonly property var o: modelData.lastIpcObject || {}
-                    Row {
-                        spacing: 6
-                        width: 220
-                        UiText { width: 190; elide: Text.ElideRight; text: wc.modelData.title || root.shown.title; color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold }
+                    readonly property string addr: "0x" + modelData.address
+                    readonly property string ws: String(modelData.workspace ? modelData.workspace.name : (o.workspace ? o.workspace.name : ""))
+                    readonly property bool minimized: ws.startsWith("special:min")
+                    readonly property string cls: o.class || (modelData.wayland ? modelData.wayland.appId : "")
+                    width: 240; height: 182
+                    HoverHandler { id: wh; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: root.raiseWin(wc) }
+                    Rectangle {
+                        id: frame
+                        width: parent.width; height: 150; radius: 14
+                        color: wh.hovered ? Theme.tint(0.12) : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.05)
+                        border.width: 1
+                        border.color: wh.hovered ? Theme.tint(0.5) : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08)
+                        Behavior on color { ColorAnimation { duration: 140 } }
+                        Behavior on border.color { ColorAnimation { duration: 140 } }
+                        // sem imagem, ou minimizada: o icone por baixo da captura (o Brave minimizado entrega um quadro transparente, com
+                        // hasContent; a captura opaca cobre o icone)
+                        Image {
+                            anchors.centerIn: parent
+                            visible: !shot.hasContent || wc.minimized
+                            width: 56; height: 56
+                            source: Icons.app(wc.cls); sourceSize: Qt.size(112, 112)
+                        }
+                        ClippingRectangle {
+                            anchors.centerIn: parent
+                            visible: shot.hasContent
+                            width: shot.width; height: shot.height
+                            radius: 8
+                            color: wc.minimized ? "transparent" : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 1)   // janela translucida (terminal) sobre um fundo, como na tela
+                            scale: wh.hovered ? 1.03 : 1
+                            Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                            ScreencopyView {
+                                id: shot
+                                constraintSize: Qt.size(frame.width - 16, frame.height - 16)
+                                captureSource: wc.modelData.wayland ?? null
+                                live: !wc.minimized
+                            }
+                        }
                         Rectangle {
-                            width: 24; height: 24; radius: 12; color: xm.containsMouse ? Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, 0.25) : "transparent"
-                            UiIcon { anchors.centerIn: parent; name: "close"; size: 12; color: xm.containsMouse ? Theme.danger : Theme.muted }
-                            MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: { Quickshell.execDetached(["hyprctl", "eval", 'hl.dispatch(hl.dsp.window.close({ window = "address:' + wc.o.address + '" }))']); BarState.pop = null } }
+                            visible: wc.minimized
+                            anchors { left: parent.left; bottom: parent.bottom; margins: 8 }
+                            height: 22; width: ml.implicitWidth + 16; radius: 11
+                            color: Qt.rgba(0, 0, 0, 0.5)
+                            UiText { id: ml; anchors.centerIn: parent; text: "Minimizada"; color: "white"; font.pixelSize: 11; font.weight: Font.Medium }
+                        }
+                        Rectangle {
+                            anchors { right: parent.right; top: parent.top; margins: 7 }
+                            width: 26; height: 26; radius: 13
+                            opacity: wh.hovered ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: 140 } }
+                            color: xm.containsMouse ? Theme.danger : Qt.rgba(0, 0, 0, 0.5)
+                            Behavior on color { ColorAnimation { duration: 120 } }
+                            UiIcon { anchors.centerIn: parent; name: "close"; size: 13; color: "white" }
+                            MouseArea { id: xm; anchors.fill: parent; enabled: wh.hovered; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.closeWin(wc) }
                         }
                     }
-                    Rectangle {
-                        width: 220; height: 140; radius: 12; color: Theme.card; clip: true
-                        border.width: tm.containsMouse ? 2 : 1; border.color: tm.containsMouse ? Theme.accent : Theme.border
-                        ScreencopyView {
-                            anchors.fill: parent; anchors.margins: 2
-                            captureSource: wc.modelData.wayland ?? null
-                            live: true
+                    Row {
+                        y: frame.height + 10
+                        width: parent.width
+                        spacing: 7
+                        Image { anchors.verticalCenter: parent.verticalCenter; width: 16; height: 16; source: Icons.app(wc.cls); sourceSize: Qt.size(32, 32) }
+                        UiText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - 23
+                            elide: Text.ElideRight
+                            text: wc.modelData.title || root.shown.title
+                            color: wh.hovered ? Theme.text : Theme.muted
+                            font.pixelSize: 12; font.weight: Font.DemiBold
                         }
-                        MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: { Quickshell.execDetached(["hyprctl", "eval", 'hl.dispatch(hl.dsp.focus({ window = "address:' + wc.o.address + '" }))\nhl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = "address:' + wc.o.address + '" }))']); BarState.pop = null } }
                     }
                 }
             }

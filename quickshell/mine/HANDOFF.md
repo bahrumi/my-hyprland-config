@@ -104,6 +104,12 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-11-29, Claude — prévia das janelas do dock refeita
+
+- O que o usuário viu como "bugado": a captura do Brave minimizado chega com `hasContent` mas transparente, e o cartão translúcido mostrava a janela de trás (o Claude) como se fosse a prévia; a do WhatsApp (917×1014) ficava esticada numa faixa no quadro fixo de 220×140. Não era a lâmpada (as capturas de janela são `standalone`, que ela já ignora). O cursor na foto era a mão normal.
+- `BarPopup.qml` winsC: moldura de vidro 240×150 (fundo e borda acendem na cor de destaque ao passar o mouse), a captura em `ClippingRectangle` (raio 8) na proporção da janela (`constraintSize`), com fundo sólido nas visíveis (terminal translúcido) e o ícone do app por baixo nas minimizadas ou sem imagem; minimizada: uma captura só (`live: false`) e o selo "Minimizada"; X sobre a captura só ao passar o mouse; ícone e título embaixo. Clique traz a janela como o dock (da special:min volta ao workspace atual, foca, põe na frente) pelo endereço `"0x" + address` (o `lastIpcObject.address` às vezes vinha vazio). Sonda `diag winpop <classe>` / `diag winpop fechar`.
+- Visto por grim: Brave (uma minimizada sem imagem com o ícone, outra com captura) e um terminal de teste ao vivo. Sem mouse: hover e clique.
+
 ### 2026-11-29, Claude — ícones da Minebar iguais aos do Arquivos e medição geral de desempenho
 
 - **Ícones:** o Codex (sem créditos) deixou pela metade os traços vetoriais da Minebar no mesmo desenho do `WinButtons.qml` (`windowGlyph.hpp`, textura cairo em cache por tamanho, `buttonBoxAt`). Terminado e compilado; acrescentado o véu do botão sob o mouse como no Arquivos (preto 0,08 na barra clara, branco 0,12 na escura, pela luminância da cor da barra), com o índice do botão (`m_iHoverButton`) acompanhado a cada movimento em todos os estilos.
