@@ -241,10 +241,11 @@ Singleton {
     Timer {
         id: barsT
         interval: 800
+        // o plugin recarrega a config ao carregar (HyprlandAPI::reloadConfig) sem o evento configreloaded: alem dos botoes, as
+        // bordas e a sombra ao vivo voltavam as da config (contorno roxo no foco)
         onTriggered: {
             if (Wallpaper.busy) { restart(); return }
-            const l = HyprConf.barsLive(0)
-            if (l !== "" && root.barsLoaded) Quickshell.execDetached(["hyprctl", "eval", l])
+            root.reapplyLive()
         }
     }
     onFloatOnChanged: if (ready) { floatT.restart(); if (floatOn) plugins.running = true }

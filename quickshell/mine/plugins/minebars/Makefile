@@ -7,16 +7,16 @@ endif
 
 CXXFLAGS ?= -O2
 CXXFLAGS += -shared -fPIC -std=c++2b -Wno-c++11-narrowing
-INCLUDES = `pkg-config --cflags pixman-1 libdrm hyprland libinput libudev wayland-server xkbcommon`
-LIBS =
+INCLUDES = `pkg-config --cflags cairo pixman-1 libdrm hyprland libinput libudev wayland-server xkbcommon`
+LIBS = `pkg-config --libs cairo`
 
 SRC = main.cpp barDeco.cpp BarPassElement.cpp lookDeco.cpp genie.cpp csd.cpp
 TARGET = minebars.so
 
 all: $(TARGET)
 
-$(TARGET): $(SRC)
-	$(CXX) $(CXXFLAGS) $(LDFLAGS) $(EXTRA_FLAGS) $(INCLUDES) $^ $> -o $@ $(LIBS)
+$(TARGET): $(SRC) $(wildcard *.hpp)
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) $(EXTRA_FLAGS) $(INCLUDES) $(SRC) -o $@ $(LIBS)
 
 clean:
 	rm ./$(TARGET)
