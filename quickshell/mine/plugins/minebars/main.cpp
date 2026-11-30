@@ -124,6 +124,7 @@ int newLuaButton(lua_State* L) {
             return Config::Lua::Bindings::Internal::configError(L, "add_button: icon must be a string");
 
         button.icon = lua_tostring(L, -1);
+        button.glyph = WindowGlyph::fromIcon(button.icon);
     }
 
     {

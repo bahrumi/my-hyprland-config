@@ -11,6 +11,8 @@
 #include <hyprland/src/config/values/types/FontWeightValue.hpp>
 
 #include <optional>
+#include <map>
+#include "windowGlyph.hpp"
 
 inline HANDLE PHANDLE = nullptr;
 
@@ -22,6 +24,8 @@ struct SHyprButton {
     float                size    = 10;
     std::string          icon    = "";
     CHyprColor           fromBg, toBg, fromFg, toFg;   // mine: transicao de cor do restyle
+    WindowGlyph::Kind    glyph = WindowGlyph::Kind::Text;
+    std::map<std::pair<int, int>, SP<Render::ITexture>> glyphTextures;
     SP<Render::ITexture> iconTex;
     float                iconScale = 0;
     CHyprColor           iconColor;

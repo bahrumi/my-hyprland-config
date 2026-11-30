@@ -16,7 +16,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 glint;     // cintilos: x comprimento, y espacamento, z forca, w deslocamento (px)
     float glintT;   // espessura dos cintilos (1 = a do fio de luz)
     vec2 lamp;      // a luz, em px a partir do canto de cima a esquerda do cartao
-    vec4 fillTop;   // rgba sem pre-multiplicar
+    vec4 fillTop;   // rgba ja pre-multiplicado (o Qt passa as cores do ShaderEffect assim)
     vec4 fillBot;
     vec4 rimHi;     // borda no alto a esquerda
     vec4 rimLo;     // borda embaixo a direita
@@ -58,14 +58,15 @@ void main() {
     if (d > 0.5) { fragColor = outside * qt_Opacity; return; }
     vec2 uv = (p + h) / (2.0 * h);
     vec4 f = mix(fillTop, fillBot, uv.y);
-    f = vec4(f.rgb * f.a, f.a);
+    // sem multiplicar de novo: a cor ja chega pre-multiplicada (multiplicar outra vez fazia o branco virar cinza, um veu
+    // escuro no modo claro; o Frost entrega a cor do escuro ja escurecida, para o visual dele nao mudar)
     float g = sheen * 0.09 * (1.0 - smoothstep(0.0, min(2.0 * h.y, 110.0), p.y + h.y));
     g += hot * 0.06 * (1.0 - smoothstep(0.0, 6.0, -d));
     f = vec4(g) + f * (1.0 - g);
     float band = cov - clamp(0.5 - (d + 1.0 + (glintT - 0.8) * hot), 0.0, 1.0);   // no cintilo o fio engrossa para dentro
     vec4 r = mix(rimHi, rimLo, smoothstep(0.0, 0.9, clamp(uv.x * 0.35 + uv.y * 0.65, 0.0, 1.0)));
-    r = mix(r, vec4(1.0, 1.0, 1.0, 0.6), hot);
-    r = vec4(r.rgb * r.a, r.a) * band;
+    r = mix(r, vec4(0.6), hot);
+    r *= band;
     vec4 o = r + f * cov * (1.0 - r.a);
     o += outside * (1.0 - o.a);
     fragColor = o * qt_Opacity;

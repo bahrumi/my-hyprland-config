@@ -26,6 +26,9 @@ Item {
     property color lower: Theme.paneBot
     property color rimHi: Theme.rimHi
     property color rimLo: Theme.rimLo
+    // o Qt entrega as cores ao shader pre-multiplicadas e o shader multiplicava de novo (o branco virava cinza: um veu escuro
+    // no modo claro). No claro a cor vai como e; no escuro, escurecida do mesmo jeito: o visual escuro foi ajustado assim e fica igual
+    function dk(c: color): color { return Theme.light ? c : Qt.rgba(c.r * c.a, c.g * c.a, c.b * c.a, c.a) }
     ShaderEffect {
         x: -pn.shadow
         y: -pn.shadow
@@ -38,10 +41,10 @@ Item {
         readonly property real shadowA: pn.shadow > 0 ? 0.15 : 0
         readonly property real spark: pn.spark
         readonly property vector2d lamp: pn.lamp
-        readonly property color fillTop: pn.upper
-        readonly property color fillBot: pn.lower
-        readonly property color rimHi: pn.rimHi
-        readonly property color rimLo: pn.rimLo
+        readonly property color fillTop: pn.dk(pn.upper)
+        readonly property color fillBot: pn.dk(pn.lower)
+        readonly property color rimHi: pn.dk(pn.rimHi)
+        readonly property color rimLo: pn.dk(pn.rimLo)
         fragmentShader: Qt.resolvedUrl("shaders/pane.frag.qsb")
     }
 }

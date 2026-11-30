@@ -192,6 +192,8 @@ Scope {
         Connections { target: root; function onSearchFor(q) { search.text = q; root.buildIndex() } }
         Connections { target: root; function onFindFor(q) { body.pendingFind = q; search.text = q; root.buildIndex(); body.tryFind() } }
         property string pendingFind: ""
+        // a janela flutuante e reaproveitada: ao reabrir, sem a busca e no topo da pagina (como uma janela nova)
+        Connections { target: root; function onOpenChanged() { if (root.open && root.windowed) { search.text = ""; pageFlick.contentY = 0 } } }
         function takePending() { if (root.pendingOpen) { const r = root.pendingOpen; root.pendingOpen = null; Qt.callLater(() => body.open(r)) } }
         Component.onCompleted: { takePending(); takeReveal() }
         Connections { target: root; function onPendingOpenChanged() { body.takePending() } }
@@ -217,6 +219,7 @@ Scope {
             property string card: ""
             property string label: ""
             onTriggered: {
+                if (pageLoader.status !== Loader.Ready) { interval = 60; restart(); return }   // pagina ainda sendo criada (assincrona)
                 const page = pageLoader.item
                 let sec = null, row = null
                 const kids = o => (o.item ? [o.item] : []).concat(Array.from(o.children ?? []))
@@ -358,8 +361,12 @@ Scope {
                         }
                     }
                     MouseArea { id: prM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { body.peek = false; Settings.settingsPage = "account" } }
-                    Component.onCompleted: SysInfo.use()
-                    Component.onDestruction: SysInfo.release()
+                    // so com a janela aberta: a flutuante fica viva escondida (veja keepWin) e nao deve medir nada parada
+                    property bool usingSys: false
+                    function syncSys() { if (root.open && !usingSys) { usingSys = true; SysInfo.use() } else if (!root.open && usingSys) { usingSys = false; SysInfo.release() } }
+                    Connections { target: root; function onOpenChanged() { prM.parent.syncSys() } }
+                    Component.onCompleted: syncSys()
+                    Component.onDestruction: if (usingSys) SysInfo.release()
                 }
             }
             // lista das paginas: rola quando nao cabe (ao passar o mouse por cima, a roda rola)
@@ -643,9 +650,12 @@ Scope {
                     y: content.kit ? 28 : 0
                     width: content.colW
                     sourceComponent: root.comps[root.curId] ?? startC
+                    active: root.open || !root.windowed   // a janela flutuante fica viva escondida; a pagina nao (nada dela roda parado)
+                    // criada aos poucos entre os quadros: a pagina Tema e cores sozinha travava ~110 ms (abrir e trocar de pagina)
+                    asynchronous: true
                     visible: root.query === ""
-                    onSourceComponentChanged: { jumps.cards = []; pageFlick.contentY = 0; pageIn.restart(); jumpT.pass = 0; jumpT.interval = 60; jumpT.restart() }
-                    onLoaded: jumpT.restart()
+                    onSourceComponentChanged: { jumps.cards = []; pageFlick.contentY = 0; jumpT.pass = 0; jumpT.interval = 60; jumpT.restart() }
+                    onLoaded: { pageIn.restart(); jumpT.restart() }   // a entrada so quando a pagina existe (ela e criada aos poucos)
                     // troca de pagina: entra subindo um pouco e aparecendo (curto: e navegacao frequente)
                     property real shift: 0
                     transform: Translate { y: pageLoader.shift }
@@ -817,8 +827,11 @@ Scope {
     }
 
     // ---- janela normal do Hyprland (padrao): os paineis do shell abrem por cima dela; nada desvia nem some ----
+    // janela flutuante: criada na primeira abertura e so escondida ao fechar (recriar a janela e o corpo travava a interface
+    // ~120 ms a cada abertura; viva custa ~15 MB). A pagina descarrega ao fechar e a busca e a rolagem voltam ao comeco
+    property bool keepWin: false
     LazyLoader {
-        active: root.open && root.windowed
+        active: root.windowed && (root.open || root.keepWin)
 
         FloatingWindow {
             id: fw
@@ -827,6 +840,8 @@ Scope {
             implicitHeight: 800
             minimumSize: Qt.size(820, 560)
             color: "transparent"
+            Component.onCompleted: root.keepWin = true
+            Connections { target: root; function onOpenChanged() { fw.visible = root.open } }
             onClosed: Settings.settingsOpen = false
             Loader { anchors.fill: parent; sourceComponent: bodyC; focus: true }
             FadeLayer { target: fw.contentItem }   // troca de tema sem tranco (ThemeFade)

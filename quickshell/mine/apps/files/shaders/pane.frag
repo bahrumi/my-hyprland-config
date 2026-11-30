@@ -14,7 +14,7 @@ layout(std140, binding = 0) uniform buf {
     float shadowA;  // forca da sombra
     float spark;    // forca dos cintilos (0..1)
     vec2 lamp;      // a luz, em px a partir do canto de cima a esquerda do cartao
-    vec4 fillTop;   // rgba sem pre-multiplicar
+    vec4 fillTop;   // rgba ja pre-multiplicado (o Qt passa as cores do ShaderEffect assim)
     vec4 fillBot;
     vec4 rimHi;     // borda no alto a esquerda
     vec4 rimLo;     // borda embaixo a direita
@@ -43,7 +43,7 @@ void main() {
     float d = sdBox(p, h, rad);
     float cov = clamp(0.5 - d, 0.0, 1.0);
     // cintilos espalhados pela borda (so perto dela: no miolo nao servem)
-    float hot = d > -8.0 ? spark * 0.8 * glints(p, h, lamp - h) : 0.0;
+    float hot = 0.0;   // previa do brilho da Apple: sem cintilos (o brilho fica nas curvas, abaixo)
     // sombra: mais estreita que o cartao e puxada para baixo (nas laterais quase nao aparece)
     float sh = 0.0;
     if (shadowA > 0.0 && pad > 0.5) {
@@ -56,14 +56,26 @@ void main() {
     if (d > 0.5) { fragColor = outside * qt_Opacity; return; }
     vec2 uv = (p + h) / (2.0 * h);
     vec4 f = mix(fillTop, fillBot, uv.y);
-    f = vec4(f.rgb * f.a, f.a);
+    // sem multiplicar de novo: a cor ja chega pre-multiplicada (multiplicar outra vez fazia o branco virar cinza, um veu
+    // escuro no modo claro; o Frost entrega a cor do escuro ja escurecida, para o visual dele nao mudar)
     float g = sheen * 0.09 * (1.0 - smoothstep(0.0, min(2.0 * h.y, 110.0), p.y + h.y));
     g += hot * 0.06 * (1.0 - smoothstep(0.0, 6.0, -d));
     f = vec4(g) + f * (1.0 - g);
-    float band = cov - clamp(0.5 - (d + 1.0 + 0.2 * hot), 0.0, 1.0);
-    vec4 r = mix(rimHi, rimLo, smoothstep(0.0, 0.9, clamp(uv.x * 0.35 + uv.y * 0.65, 0.0, 1.0)));
-    r = mix(r, vec4(1.0, 1.0, 1.0, 0.6), hot);
-    r = vec4(r.rgb * r.a, r.a) * band;
+    // borda como a do vidro da Apple: fio fino que acende nas curvas dos cantos (pico no meio de cada arco, cauda longa nas
+    // retas); mais forte em cima a esquerda, depois em cima a direita, embaixo a direita e embaixo a esquerda (num botao
+    // redondo isso da os dois brilhos opostos, como luz numa conta de vidro)
+    float rr = min(rad, min(h.x, h.y));
+    vec2 u = abs(p) - (h - rr);
+    float w = pow(smoothstep(-max(3.5 * rr, 70.0), 0.7 * rr, min(u.x, u.y)), 1.5);   // cauda longa pelas retas (pedido)
+    // peso de cada canto misturado suave pela borda (trocar de uma vez no meio cortava seco a cauda que passa dali)
+    float sx = smoothstep(-0.6 * h.x, 0.6 * h.x, p.x), sy = smoothstep(-0.6 * h.y, 0.6 * h.y, p.y);
+    float spec = w * mix(mix(1.0, 0.75, sx), mix(0.3, 0.55, sx), sy);
+    float veil = spec * 0.04 * (1.0 - smoothstep(0.0, 4.0, -d));   // um pouco de luz para dentro, so junto do brilho
+    f = vec4(veil) + f * (1.0 - veil);
+    float band = cov - clamp(0.5 - (d + 1.0 + 0.2 * spec), 0.0, 1.0);
+    vec4 r = mix(rimLo, rimHi, 0.25 + 0.6 * spec);
+    r = mix(r, vec4(0.6), spec * 0.45);
+    r *= band;
     vec4 o = r + f * cov * (1.0 - r.a);
     o += outside * (1.0 - o.a);
     fragColor = o * qt_Opacity;

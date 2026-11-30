@@ -236,9 +236,8 @@ void CHyprBar::onMouseMove(Vector2D coords) {
         return;
     const auto box = assignedBoxGlobal();
     const auto relative = g_pInputManager->getMouseCoordsInternal() - box.pos();
-    // ensure proper redraws of button icons on hover when using hardware cursors
-    if (g_pGlobalState->config.iconOnHover->value())
-        damageOnButtonHover(relative, box.w);
+    // ensure proper redraws of button icons on hover when using hardware cursors (mine: e o veu do botao sob o mouse, em todo estilo)
+    damageOnButtonHover(relative, box.w);
 
     // buttons_on_hover: the buttons only exist while the cursor is over the bar,
     // so the whole bar has to be redrawn as the cursor crosses its edge.
@@ -512,6 +511,38 @@ size_t CHyprBar::getVisibleButtonCount(Config::INTEGER barButtonPadding, Config:
     return count;
 }
 
+// O icone ocupa a mesma caixa do disco, inclusive o arredondamento em escala fracionaria.
+static CBox buttonBoxAt(const CBox& bar, bool right, int offset, double size) {
+    CBox box = {bar.x + (right ? bar.w - offset - size : offset), bar.y + (bar.h - size) / 2, size, size};
+    box.round();
+    return box;
+}
+
+static SP<Render::ITexture> glyphTexture(SHyprButton& button, const CHyprColor& color, float scale, bool mac) {
+    const int pixels = std::max(1, static_cast<int>(std::round(button.size * scale)));
+    const int mark = mac ? 8 : static_cast<int>(std::round(button.size * 0.62));
+    if (button.size <= 0 || mark <= 0)
+        return nullptr;
+
+    if (button.iconColor != color) {
+        button.glyphTextures.clear();
+        button.iconColor = color;
+    }
+    // Uma textura por tamanho fisico e estilo. Janelas em telas com DPIs distintos compartilham o cache.
+    auto& texture = button.glyphTextures[{pixels, mark}];
+    if (!texture || !texture->m_texID) {
+        auto* surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, pixels, pixels);
+        auto* cr = cairo_create(surface);
+        cairo_set_source_rgba(cr, color.r, color.g, color.b, color.a);
+        WindowGlyph::stroke(cr, button.glyph, pixels, mark * static_cast<double>(pixels) / button.size);
+        cairo_destroy(cr);
+        if (cairo_surface_status(surface) == CAIRO_STATUS_SUCCESS)
+            texture = g_pHyprRenderer->createTexture(surface);
+        cairo_surface_destroy(surface);
+    }
+    return texture;
+}
+
 void CHyprBar::renderBarButtons(Render::CRenderContext& ctx, CBox* barBox, const float scale, const float a) {
     if (g_pGlobalState->config.buttonsOnHover->value() && !m_bBarHovered)
         return;
@@ -537,11 +568,16 @@ void CHyprBar::renderBarButtons(Render::CRenderContext& ctx, CBox* barBox, const
 
         color.a *= a;
 
-        CBox buttonBox = {barBox->x + (BUTTONSRIGHT ? barBox->w - offset - scaledButtonSize : offset), barBox->y + (barBox->h - scaledButtonSize) / 2.0, scaledButtonSize,
-                          scaledButtonSize};
-        buttonBox.round();
-
+        const auto buttonBox = buttonBoxAt(*barBox, BUTTONSRIGHT, offset, scaledButtonSize);
         g_pHyprOpenGL->renderRect(ctx, buttonBox, color, {.round = sc<int>(std::round(scaledButtonSize / 2.0)), .roundingPower = 2.F});
+        // mine: veu no botao sob o mouse, como no Arquivos (WinButtons.qml): escuro sobre a barra clara, claro sobre a escura
+        if (sc<int>(i) == m_iHoverButton) {
+            const auto BC    = m_cRealBarColor->value();
+            const bool LIGHT = 0.299 * BC.r + 0.587 * BC.g + 0.114 * BC.b > 0.5;
+            CHyprColor veil  = LIGHT ? CHyprColor(0, 0, 0, 0.08) : CHyprColor(1, 1, 1, 0.12);
+            veil.a *= a;
+            g_pHyprOpenGL->renderRect(ctx, buttonBox, veil, {.round = sc<int>(std::round(scaledButtonSize / 2.0)), .roundingPower = 2.F});
+        }
 
         offset += scaledButtonsPad + scaledButtonSize;
     }
@@ -578,6 +614,12 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
             continue;
 
         const auto fgcol = button.userfg ? button.fgcol : (button.bgcol.r + button.bgcol.g + button.bgcol.b < 1) ? CHyprColor(0xFFFFFFFF) : CHyprColor(0xFF000000);
+        if (button.glyph != WindowGlyph::Kind::Text) {
+            const auto texture = glyphTexture(button, fgcol, scale, ICONONHOVER);
+            if (texture && texture->m_texID)
+                g_pHyprOpenGL->renderTexture(ctx, texture, buttonBoxAt(*barBox, BUTTONSRIGHT, buttonOffset, scaledButtonSize), {.a = a});
+            continue;
+        }
         if (!button.iconTex || button.iconTex->m_texID == 0 || button.iconColor != fgcol || button.iconFont != font || std::abs(button.iconScale - scale) > 1e-6) {
             button.iconTex = g_pHyprRenderer->renderText(button.icon, fgcol, std::round(button.size * 0.62 * scale), false, font, scaledButtonSize);
             button.iconScale = scale;
@@ -942,6 +984,7 @@ void CHyprBar::clearHover() {
     if (g_pGlobalState->cursorOwner == this)
         releaseCursor();
     m_bCursorSet = m_bButtonHovered = m_bBarHovered = false;
+    m_iHoverButton = -1;
 }
 
 // mine: o cursor da barra (redimensionar, mao aberta para arrastar, mao fechada no arrasto, mao de clique nos botoes). Um nome so
@@ -1131,9 +1174,11 @@ void CHyprBar::damageOnButtonHover(Vector2D coords, double width) {
     const auto height = g_pGlobalState->config.barHeight->value();
     const bool right = g_pGlobalState->config.barButtonsAlignment->value() != "left";
     const auto count = getVisibleButtonCount(gap, padding, {width, static_cast<double>(height)}, 1.F);
-    const bool hovered = buttonAt(coords, width, height, padding, gap, right, count) != nullptr;
-    if (hovered != m_bButtonHovered) {
-        m_bButtonHovered = hovered;
+    const auto* button = buttonAt(coords, width, height, padding, gap, right, count);
+    const int   index  = button ? sc<int>(button - g_pGlobalState->buttons.data()) : -1;
+    if (index != m_iHoverButton) {
+        m_iHoverButton   = index;
+        m_bButtonHovered = button != nullptr;
         damageEntire();
     }
 }

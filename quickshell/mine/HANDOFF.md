@@ -4,7 +4,7 @@ Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao t
 
 ## Estado atual (2026-11-29)
 
-O Arquivos aplica a barra própria a cada nova janela e posiciona os controles no canto configurado. Propriedades usa a decoração do sistema. A opção de execução fica abaixo do nome e do tipo do arquivo, e programas Linux abrem pelo duplo clique.
+O Arquivos aplica a barra própria a cada nova janela e posiciona os controles no canto configurado. Propriedades usa a decoração do sistema e as abas Geral e Permissões. Geral mostra o aplicativo padrão e o controle de execução. O duplo clique segue a associação do sistema e inicia programas Linux diretamente quando o tipo não tem um aplicativo padrão.
 
 O modo de janelas tradicionais continua ativo. O Brave usa a Minebar e o Codex, o Claude Desktop e o Compactador usam os cabeçalhos próprios nas janelas principais. A lista fica em Janelas → Tradicional. A barra Minebar agora repinta os ícones ao entrar ou sair do grupo de botões. A troca de paleta é compartilhada entre as barras da mesma passada de desenho. O carregador mantém a versão funcional enquanto prepara a próxima. O ensaio desta rodada e as pendências estão no registro.
 
@@ -103,6 +103,23 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 ---
 
 ## Registro (mais recente primeiro)
+
+### 2026-11-29, Claude — ícones da Minebar iguais aos do Arquivos e medição geral de desempenho
+
+- **Ícones:** o Codex (sem créditos) deixou pela metade os traços vetoriais da Minebar no mesmo desenho do `WinButtons.qml` (`windowGlyph.hpp`, textura cairo em cache por tamanho, `buttonBoxAt`). Terminado e compilado; acrescentado o véu do botão sob o mouse como no Arquivos (preto 0,08 na barra clara, branco 0,12 na escura, pela luminância da cor da barra), com o índice do botão (`m_iHoverButton`) acompanhado a cada movimento em todos os estilos.
+- **Desempenho:** ver "Medição geral em 29/11/2026" no DESEMPENHO.md. Configurações: janela flutuante reaproveitada (escondida), página assíncrona e descarregada ao fechar, `SysInfo` só aberta; busca e rolagem zeradas ao reabrir. Medido depois do reinício (mesma sonda, abrir e fechar): Visão geral 112–121 → 17–60 ms, Atalhos 105 → 71 ms, Tema e cores 110–121 → 46–52 ms, Animações 112 → 31 ms; o que sobra é o quadro de mostrar a janela de novo e um pedaço da criação da página. Escondida: 0,0 % de CPU, filhos só dbus-monitor e cava; a busca com "ir até o cartão" funciona. Memória logo após reinício + smoke ~930 MB RSS (o processo antigo também marcou 902 MB e desceu a 771 MB com o tempo). **Falta:** conferir com o mouse os ícones e o véu da Minebar.
+
+### 2026-11-29, Claude — vidro cinza no modo claro (pré-multiplicação dupla no shader)
+
+- O Qt entrega as cores do ShaderEffect já pré-multiplicadas e `shaders/pane.frag` (shell e cópia do Arquivos) multiplicava de novo: o branco a 55% virava cinza a 55%. Conta e medição batem: pílula (189,165,189) sobre fundo (246,200,247); branco 0,55 duas vezes dá (188,167,188). No claro era um véu cinza em pílulas, seções, cartões e na borda de luz; no escuro mal aparecia.
+- Shader sem a segunda multiplicação (o literal do brilho virou `vec4(0.6)`, já pré-multiplicado), `.qsb` recompilados (`qsb --glsl "100 es,120,150" --hlsl 50 --msl 12`). Para o escuro não mudar (foi ajustado com o defeito), `Frost.dk()` entrega no escuro a cor escurecida do mesmo jeito (só os pontos de brilho mudam um pouco). Backup dos shaders antigos no scratchpad da sessão.
+- Medido numa janela de teste do Arquivos no claro: aba ativa (233,220,250) e grupo (226,218,240) sobre fundo (195,183,212), mais claros que o fundo como deveriam. O shell (UiSeg, UiField, SetSection, HomeCard, Launcher, HomeTile) só muda no reinício.
+
+### 2026-11-29, Codex — Propriedades e aplicativo padrão · `4469f1e`
+
+A identidade do arquivo ocupa o cabeçalho. Geral mantém abertura, permissão de execução, dados e prévia na mesma superfície. Permissões reúne a matriz por dono, grupo e outros. O seletor compartilhado com Abrir com consulta o catálogo apenas enquanto aberto e distingue abrir uma vez de definir o padrão para o tipo MIME. O ajudante confirma o tipo antes da gravação e propaga o resultado às janelas. O duplo clique de um binário segue o aplicativo associado quando existe. [GIO](https://docs.gtk.org/gio/method.AppInfo.set_as_default_for_type.html)
+
+Ensaios com dois editores e arquivos em um HOME temporário cobriram busca, cancelar, gravação sem abrir, abertura do segundo arquivo, escolha avulsa, Sempre usar, chmod, pasta, seleção múltipla e janela mínima. O teste nativo confirmou a abertura com +x e o aviso sem +x. A prévia de texto tinha um ciclo de dimensionamento durante a revisão. A altura agora deriva do texto com largura independente. Renderizações em claro, escuro e uma instância Wayland. Smoke final em 31 s. Sondas e imagens em `~/.cache/quickshell-mine/parity/ensaios/2026-11-29/arquivos-aplicativos/`.
 
 ### 2026-11-29, Codex — executar o Godot pelo Arquivos · `05643c0`
 

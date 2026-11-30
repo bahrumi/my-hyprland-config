@@ -64,6 +64,7 @@ class CHyprBar : public IHyprWindowDecoration {
     bool                       m_hidden             = false;
     bool                       m_bTitleColorChanged = false;
     bool                       m_bButtonHovered     = false;
+    int                        m_iHoverButton       = -1;   // mine: botao sob o mouse (o veu do hover, como no Arquivos)
     bool                       m_bBarHovered        = false;
     bool                       m_bCursorSet         = false;   // mine: esta barra pos o cursor de redimensionar
     std::string                m_cursorName;                   // o cursor que ela pos

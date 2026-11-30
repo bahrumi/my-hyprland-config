@@ -28,6 +28,9 @@ Item {
     onHeightChanged: Qt.callLater(aim)
     onVisibleChanged: if (visible) Qt.callLater(aim)
     Component.onCompleted: Qt.callLater(aim)
+    // o Qt entrega as cores ao shader pre-multiplicadas e o shader multiplicava de novo (o branco virava cinza: um veu escuro
+    // no modo claro). No claro a cor vai como e; no escuro, escurecida do mesmo jeito: o visual escuro foi ajustado assim e fica igual
+    function dk(c: color): color { return Theme.lightMode ? c : Qt.rgba(c.r * c.a, c.g * c.a, c.b * c.a, c.a) }
     ShaderEffect {
         x: -pn.shadow
         y: -pn.shadow
@@ -42,10 +45,10 @@ Item {
         readonly property vector2d lamp: pn.lamp
         readonly property vector4d glint: Theme.glint
         readonly property real glintT: Theme.glintT
-        readonly property color fillTop: pn.upper
-        readonly property color fillBot: pn.lower
-        readonly property color rimHi: pn.rimHi
-        readonly property color rimLo: pn.rimLo
+        readonly property color fillTop: pn.dk(pn.upper)
+        readonly property color fillBot: pn.dk(pn.lower)
+        readonly property color rimHi: pn.dk(pn.rimHi)
+        readonly property color rimLo: pn.dk(pn.rimLo)
         fragmentShader: Qt.resolvedUrl("shaders/pane.frag.qsb")
     }
 }
