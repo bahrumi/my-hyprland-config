@@ -814,54 +814,29 @@ FloatingWindow {
         ]
     }
 
-    // "abrir com": os apps que se registram para o tipo (Gio), o padrao primeiro
     Modal {
         id: chooser
         property var row: null
-        property var apps: []
-        property bool loading: false
+        readonly property var picker: appList.item
+        title: "Abrir com"
+        cardWidth: 440
         function show(r: var): void {
-            row = r; apps = []; loading = true
-            title = "Abrir “" + r.name + "” com"
-            subtitle = ""
+            if (!r) return
+            row = r
             open()
-            Helper.req("apps", { path: r.path }, res => {
-                chooser.loading = false
-                if (res.error) { chooser.subtitle = res.error; return }
-                const list = (res.default ? [Object.assign({ isDefault: true }, res.default)] : []).concat(res.apps || [])
-                chooser.apps = list
-                chooser.subtitle = list.length ? "" : "Nenhum aplicativo registrado para " + res.type
-            })
+            appList.item?.forceActiveFocus()
         }
-        cardWidth: 420
-        onDismissed: close()
-        ListView {
-            width: parent.width
-            height: Math.min(contentHeight, 360)
-            clip: true
-            model: chooser.apps
-            boundsBehavior: Flickable.StopAtBounds
-            delegate: Rectangle {
-                id: ad
-                required property var modelData
-                width: ListView.view.width
-                height: 44
-                radius: Theme.radius
-                color: am.containsMouse ? Theme.fillHi : "transparent"
-                Image {
-                    x: 10; anchors.verticalCenter: parent.verticalCenter
-                    width: 28; height: 28
-                    sourceSize: Qt.size(28, 28)
-                    source: (ad.modelData.icon || "").startsWith("/") ? "file://" + ad.modelData.icon : Mime.first([ad.modelData.icon || "", "application-x-executable"])
-                    asynchronous: true
-                }
-                Txt { x: 50; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - 80; text: ad.modelData.name; elide: Text.ElideRight }
-                Txt { visible: ad.modelData.isDefault === true; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } text: "Padrão"; color: Theme.muted; font.pixelSize: 12 }
-                MouseArea { id: am; anchors.fill: parent; hoverEnabled: true; onClicked: { chooser.close(); Helper.openWith(chooser.row.path, ad.modelData.file) } }
+        onDismissed: if (!picker?.writeId) close()
+        Loader {
+            id: appList
+            width: parent.width; height: Math.min(390, Math.max(150, chooser.height - 110))
+            active: chooser.visible && !!chooser.row
+            sourceComponent: AppPicker {
+                path: chooser.row.path
+                onDismissed: chooser.close()
+                onFinished: chooser.close()
             }
         }
-        Txt { visible: chooser.loading; text: "Procurando aplicativos…"; color: Theme.muted }
-        buttons: [Btn { text: "Cancelar"; kind: "ghost"; onClicked: chooser.close() }]
     }
 
     // conflito: um de cada vez, com "aplicar aos proximos"; substituir manda o que ja existe para a lixeira

@@ -11,7 +11,8 @@ sys.path.insert(0, os.path.normpath(os.path.join(os.path.dirname(os.path.abspath
 import thumbs
 import gi
 gi.require_version("Gio", "2.0")
-from gi.repository import Gio, GLib
+gi.require_version("GioUnix", "2.0")
+from gi.repository import Gio, GioUnix, GLib
 
 try:
     locale.setlocale(locale.LC_ALL, "")   # descricoes e erros do Gio no idioma do usuario
@@ -21,6 +22,8 @@ IOE = Gio.IOErrorEnum
 NOFOLLOW = Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS
 CPFLAGS = Gio.FileCopyFlags.NOFOLLOW_SYMLINKS | Gio.FileCopyFlags.ALL_METADATA
 THUMB_DIR = os.path.expanduser("~/.cache/quickshell-mine/thumbs/files")
+NATIVE_TYPES = {"application/x-executable", "application/x-pie-executable",
+                "application/vnd.appimage", "application/x-iso9660-appimage"}
 TRASH = "trash:///"
 
 # ---------- saida ----------
@@ -403,7 +406,9 @@ def h_info(m, cancel):
             group = grp.getgrgid(gid).gr_name
         except KeyError:
             group = str(gid)
-    return {"type": ct, "desc": Gio.content_type_get_description(ct), "icons": icon_names(icon), "size": int(fi.get_size()),
+    default_app = Gio.AppInfo.get_default_for_type(ct, False) if m.get("includeDefault") and fi.get_file_type() == Gio.FileType.REGULAR else None
+    return {"nativeType": ct in NATIVE_TYPES, "defaultApp": app_dict(default_app) if default_app else None, "regular": fi.get_file_type() == Gio.FileType.REGULAR,
+            "type": ct, "desc": Gio.content_type_get_description(ct), "icons": icon_names(icon), "size": int(fi.get_size()),
             "mtime": u64(fi, "time::modified"), "atime": u64(fi, "time::access"), "btime": u64(fi, "time::created"),
             "mode": stat.filemode(mode)[1:] if mode else "", "octal": "%o" % (mode & 0o7777) if mode else "",
             "owner": owner, "group": group, "target": target, "isDir": fi.get_file_type() == Gio.FileType.DIRECTORY,
@@ -423,9 +428,7 @@ def h_open_native(m, cancel):
         return {"launched": False}
 
     fi = f.query_info("standard::type,standard::content-type", 0, cancel)
-    native_types = ("application/x-executable", "application/x-pie-executable",
-                    "application/vnd.appimage", "application/x-iso9660-appimage")
-    if fi.get_file_type() != Gio.FileType.REGULAR or fi.get_content_type() not in native_types:
+    if fi.get_file_type() != Gio.FileType.REGULAR or fi.get_content_type() not in NATIVE_TYPES:
         return {"launched": False}
 
     # O nome e o bit +x tambem podem pertencer a documentos. Confira o ELF e seu ponto de entrada.
@@ -439,6 +442,8 @@ def h_open_native(m, cancel):
     if elf_type not in (2, 3) or not any(head[24:24 + entry_size]):
         return {"launched": False}
 
+    if Gio.AppInfo.get_default_for_type(fi.get_content_type(), False):
+        return {"launched": False}
     if not os.access(path, os.X_OK):
         raise UserErr("Sem permissão para executar. Confira a opção de execução em Propriedades.")
     # O stdout do ajudante e reservado ao protocolo JSON com o Arquivos.
@@ -462,7 +467,31 @@ def h_apps(m, cancel):
                 continue
             seen.add(aid)
             apps.append(app_dict(a))
-    return {"type": ct, "default": dflt, "apps": apps}
+    others = []
+    for a in Gio.AppInfo.get_all():
+        aid = a.get_id()
+        if aid and aid not in seen and a.should_show() and (a.supports_files() or a.supports_uris()):
+            seen.add(aid)
+            others.append(app_dict(a))
+    others.sort(key=lambda app: locale.strxfrm(app["name"]))
+    return {"type": ct, "default": dflt, "apps": apps + others}
+
+
+def h_set_default(m, cancel):
+    path, expected, app_id = (get(m, k, str) for k in ("path", "type", "app"))
+    fi = gf(path).query_info("standard::type,standard::content-type", 0, cancel)
+    ct = fi.get_content_type() or "application/octet-stream"
+    if fi.get_file_type() != Gio.FileType.REGULAR or ct != expected:
+        raise UserErr("O tipo do arquivo mudou. Abra o seletor novamente.")
+    try:
+        app = GioUnix.DesktopAppInfo.new(app_id)
+    except TypeError:  # PyGObject traduz o retorno nulo deste construtor
+        app = None
+    if not app:
+        raise UserErr("O aplicativo não está mais instalado.")
+    if not app.set_as_default_for_type(ct):
+        raise UserErr("Não foi possível salvar o aplicativo padrão.")
+    return {"app": app_dict(app)}
 
 
 def h_du(m, cancel):
@@ -1331,7 +1360,7 @@ def idh(fn):
 
 
 HANDLERS = {
-    "openNative": idh(h_open_native),
+    "openNative": idh(h_open_native), "setDefault": idh(h_set_default),
     "thumb": h_thumb, "unthumb": h_unthumb,
     "info": idh(h_info), "apps": idh(h_apps), "du": idh(h_du), "fs": idh(h_fs), "read": idh(h_read), "trashlist": idh(h_trashlist), "colors": idh(h_colors), "execs": idh(h_execs), "chmod": idh(h_chmod), "setcolor": idh(h_setcolor),
     "search": h_search, "cancel": h_cancel, "resolve": h_resolve,
