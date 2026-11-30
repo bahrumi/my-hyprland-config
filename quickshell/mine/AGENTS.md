@@ -27,6 +27,27 @@ O usuário alterna entre agentes neste projeto. Para todos ficarem a par, **siga
 - **Objetivo:** deixar o Arch/Hyprland amigável como um sistema operacional: bonito, leve, sem bloat, seguro e privado, com identidade própria. A assinatura é a moldura "líquida" de onde saem barras e painéis.
 - **Guias:** o guia de design é `DESIGN.md`, nesta pasta. As regras completas para agentes estão em `~/.cache/quickshell-mine/parity/RULES.md`.
 
+## Mapa do código
+
+Cada pasta é um módulo QML: quem usa um tipo de outra pasta importa `qs.<pasta>` (ex.: `import qs.config`, `import qs.desktop.widgets`); tipos da mesma pasta dispensam import. Arquivos lidos pelo caminho (scripts, assets, `settings.json`) usam `Quickshell.shellPath("scripts/x.py")`; URLs de shader e fonte usam `Qt.resolvedUrl("../shaders/x.frag.qsb")`, relativo à pasta do arquivo.
+
+| Pasta | O que tem |
+|---|---|
+| `shell.qml` | raiz: cria janelas, painéis e os alvos de IPC de diagnóstico |
+| `config/` | configurações (`Settings`), tema e cores, visuais salvos, animações (`Motion`), formas, sincronia com o Hyprland (`HyprConf`, `HyprSync`), glifos (`Ico`) |
+| `services/` | estado do sistema sem interface: áudio, bateria, brilho, rede, mídia, energia, apps, captura, clima, IA... |
+| `ui/` | componentes reutilizáveis: `Ui*`, vidro (`Frost`, `GlassRim`), imagens, `OptionsForm`, seletores de cor/forma/tamanho |
+| `frame/` | a moldura líquida (`FrameSdf`, `Geometry`) e as telas extras (`ScreenChrome`) |
+| `bar/` | barras, módulos da barra e o cartão que abre deles (`BarPopup`) |
+| `home/`, `left/` | painel Home (central de controle) e painel esquerdo (IA e tradutor) |
+| `panels/` | launcher, notificações, OSD, overview, Alt+Tab, menu de energia, tela de bloqueio, polkit, teclado virtual, overlay de jogo, apps |
+| `tools/` | seletor de arquivos e imagens, editor de foto, seleção de área, gravação, tradutor da tela |
+| `desktop/`, `desktop/widgets/` | camada da área de trabalho e os widgets (`Dw*`, `Calm*`) |
+| `wallpaper/` | wallpaper, transições, seletor, Wallhaven, colagem, paleta |
+| `settings/`, `settings/pages/` | janela de configurações, linhas e controles `Set*`, e as páginas `Page*` |
+| `terminal/` | terminal embutido e prompt/fetch do fish |
+| `apps/files/` | o Arquivos, app separado (`qs -p apps/files/shell.qml`) |
+
 ## Regras do usuário (não negociáveis)
 
 - **Idioma:** responda e escreva textos visíveis em português do Brasil. Comentários de código ficam em português sem acentos, com a mesma densidade do código ao redor.
@@ -70,8 +91,9 @@ O usuário alterna entre agentes neste projeto. Para todos ficarem a par, **siga
 
 - **Comparar o shell em uso com o espelho:**
   ```
-  cd ~/.config/quickshell; for f in mine/*.qml mine/shaders/*.frag; do r=${f#mine/}; cmp -s "$f" ~/dev/claude-workspace/my-hyprland-config/quickshell/mine/$r || echo "DIFF $r"; done
+  cd ~/.config/quickshell/mine; find . -path ./backups -prune -o \( -name '*.qml' -o -name '*.js' -o -name '*.frag' -o -name '*.vert' \) -print | while read -r f; do cmp -s "$f" ~/dev/claude-workspace/my-hyprland-config/quickshell/mine/"$f" || echo "DIFF $f"; done
   ```
+  O `tar` abaixo não apaga no espelho o que foi movido ou removido: confira `git status` e remova lá o que sumiu daqui.
 - **Sincronizar do shell em uso para o espelho:**
   ```
   cd ~/.config/quickshell; tar --exclude='settings*.json' --exclude='*.bak*' --exclude='*.v[0-9]' --exclude='launcher.qml' --exclude='backups' -cf - mine | (cd ~/dev/claude-workspace/my-hyprland-config/quickshell && tar -xf -)

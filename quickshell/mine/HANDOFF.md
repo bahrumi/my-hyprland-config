@@ -2,7 +2,9 @@
 
 Leia o "Estado atual" e as últimas entradas do registro antes de começar. Ao terminar, escreva uma entrada no topo do registro (modelo no fim do arquivo). O protocolo completo está em `AGENTS.md`.
 
-## Estado atual (2026-11-29)
+## Estado atual (2026-11-30)
+
+O código está organizado em pastas (módulos `qs.*`); o mapa fica em `AGENTS.md`. Nenhum QML fica solto na raiz além de `shell.qml`.
 
 O Arquivos aplica a barra própria a cada nova janela e posiciona os controles no canto configurado. Propriedades usa a decoração do sistema e as abas Geral e Permissões. Geral mostra o aplicativo padrão e o controle de execução. O duplo clique segue a associação do sistema e inicia programas Linux diretamente quando o tipo não tem um aplicativo padrão.
 
@@ -77,6 +79,9 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Próximos passos (combinados ou propostos)
 
+- [ ] **Ideias do LunariaOS (o usuário escolhe):** chips de categoria no launcher; pílula com ícone e nome do app embaixo das janelas no Overview; cartão de mídia tingido pela capa na ilha; hora por extenso como estilo da tela de bloqueio; uma curva de saída única no sistema (`cubic-bezier(0.22, 1, 0.36, 1)`).
+- [ ] **Leitura por pasta:** quebrar `Settings.qml`/`SettingsWindow.qml` e as linhas longas das páginas, procurando bugs e repetição (custo alto de uso: combinar com o usuário).
+
 - [ ] **Widgets:** o usuário testa com o mouse o arrasto com fantasma, soltar sobre outro widget e o arrasto em grupo. Avaliar se os outros widgets (usuário, tarefas, notas, timer, texto, imagem) também ficam com uma composição só, e se os layouts prontos antigos devem ser refeitos para a grade.
 
 - [ ] **Arquivos — o usuário testa com mouse e teclado:** arrastar para outro app e soltar de fora, retângulo de seleção, Shift/Ctrl, setas, digitar para saltar, F2, Del, Ctrl+Z, espaço. Montar/ejetar um pendrive de verdade.
@@ -103,6 +108,15 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 ---
 
 ## Registro (mais recente primeiro)
+
+### 2026-11-30, Claude — código em pastas, código morto, borda roxa no foco e pesquisa do LunariaOS
+
+- **Pastas:** os 233 QML soltos na raiz viraram módulos `qs.*` (mapa em `AGENTS.md`, "Mapa do código"). Feito por script (`reorg.py` no rascunho da sessão): move, acrescenta `import qs.<pasta>` só onde o arquivo usa tipos de outra pasta, troca `Qt.resolvedUrl("scripts/x").toString().replace("file://", "")` por `Quickshell.shellPath("scripts/x")` e reescreve os `Qt.resolvedUrl`/`import "x.js"` relativos à pasta nova. `dwparts.js` foi para `desktop/widgets/`, `oskLayouts.js` para `panels/`. Conferido antes de aplicar: todo tipo instanciado existe no Qt/Quickshell ou num módulo importado, e os 65 caminhos relativos existem. Reinício limpo e smoke.
+- **Código morto removido:** `ArcRing.qml` + `shaders/arc.*`; `Settings.animCurve/setAnim/addDock`, `Theme.roleList`, `ThemeColors.wallColor`, `Looks.setGroups`, `DeskState.removePreset`, `DeskWidgets.handFonts`, `LeftAi.focusInput`, `IslandModule.pillH`, `Notifications` `swipe`, `NightLight.tempText`, `Collage.useCurrentAsBase` (nenhuma referência em QML, JS, scripts, configs do Hyprland nem shaders). Funções de IPC e propriedades que são uniforms de shader ficam, mesmo parecendo sem uso.
+- **Duplicatas:** `appLabel/appIcon/volIcon` (Home e página Som) viraram `services/Audio.qml`; `devIcon` (HomeBt e página Rede) virou `Ico.device()`.
+- **Borda roxa no foco (bug):** o plugin minebars chama `HyprlandAPI::reloadConfig()` ao carregar, sem o evento `configreloaded`. O `barsT` reaplicava só os botões; borda e sombra ao vivo voltavam às da config (`variables.lua`, primary a e6 = roxo). Agora `barsT` chama `reapplyLive()` (bordas, sombra e botões). Conferido após o reinício: `1affffff`.
+- **LunariaOS:** não tem código público (distro Debian prevista para 2027; o site diz que as prévias são simuladas). Estudado o design pelos vídeos e pelo CSS do site; ideias no `LEARNINGS.md` e em "Próximos passos".
+- **Ficou para depois:** quebrar os arquivos maiores (`config/Settings.qml` ~1.200 linhas, `settings/SettingsWindow.qml` ~940) e as 907 linhas com mais de 200 caracteres (75 em `PageBars`). Exige ler arquivo por arquivo; o usuário decide se faz.
 
 ### 2026-11-29, Claude — prévia das janelas do dock refeita
 

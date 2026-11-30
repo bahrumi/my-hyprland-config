@@ -13,6 +13,19 @@ import Quickshell.Services.SystemTray
 import QtQuick
 import QtQuick.Shapes
 import QtQuick.Effects
+import qs.bar
+import qs.config
+import qs.desktop
+import qs.frame
+import qs.home
+import qs.left
+import qs.panels
+import qs.services
+import qs.settings
+import qs.terminal
+import qs.tools
+import qs.ui
+import qs.wallpaper
 
 ShellRoot {
     id: shell
