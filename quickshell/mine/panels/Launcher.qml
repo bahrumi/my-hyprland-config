@@ -338,10 +338,7 @@ Scope {
     property var settingsRef: null
     function settingItems(q) {
         if (!settingsRef) return []
-        if (!settingsRef.index.length) return []   // o indice e montado ao abrir o launcher (onAliveChanged)
-        const w = norm(q).trim().split(/\s+/).filter(x => x)
-        if (!w.length) return []
-        return settingsRef.index.filter(e => w.every(x => norm(e.label + " " + e.card + " " + e.desc + " " + e.pageLabel).includes(x))).slice(0, 4)
+        return settingsRef.searchEntries(q, 4)
             .map(e => ({ name: e.label || e.card, desc: "Configurações › " + e.pageLabel + (e.label ? " › " + e.card : ""), glyph: "cog", act: () => root.settingsRef.show(e) }))
     }
     function results(query) {
@@ -365,7 +362,13 @@ Scope {
             dflt.settings && t.length >= 3 ? settingItems(t) : [],
             dflt.web ? [webItem(t)] : [])
     }
-    onAliveChanged: if (alive) { userScan.running = false; userScan.running = true; if (dflt.settings && settingsRef && !settingsRef.index.length) settingsRef.buildIndex() }
+    onAliveChanged: if (alive) { userScan.running = false; userScan.running = true }
+    Timer {
+        interval: 120
+        running: root.open && !root.mode && root.dflt.settings && root.query.trim().length >= 3
+            && !!root.settingsRef && !root.settingsRef.indexing && !root.settingsRef.index.length
+        onTriggered: root.settingsRef.buildIndex()
+    }
     function run(it) { if (!it) return; Settings.launcherOpen = false; it.act() }
     function launch(e, asTerminal) {
         if (!e) return

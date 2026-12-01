@@ -11,8 +11,8 @@ SetPage {
     id: page
     title: "Aplicativos"
     subtitle: "Gerenciador de apps, o que abre ao iniciar e aplicativos padrão"
-    Component.onCompleted: { Apps.use(); Apps.loadStartup(); Webapps.refresh() }
-    Component.onDestruction: Apps.release()
+    Component.onCompleted: if (!page.indexOnly) { Apps.use(); Apps.loadStartup(); Webapps.refresh() }
+    Component.onDestruction: if (!page.indexOnly) Apps.release()
 
     // ---- resumo ----
     SetSection {

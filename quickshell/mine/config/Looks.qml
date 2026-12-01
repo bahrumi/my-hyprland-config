@@ -22,7 +22,7 @@ Singleton {
           keys: ["desktopWidgets", "desktopOn", "desktopCardStyle", "desktopCard", "desktopShadow", "desktopTone",
                  "desktopBlur", "desktopShadowCards", "desktopShadowMode", "desktopShadowOffset", "desktopShadowSize", "desktopShadowStrength"] },
         { id: "wallpaper", label: "Wallpaper", icon: "wallpaper", def: true,
-          keys: ["wallpaper", "wpTransition", "wpDuration", "wpTransMs", "wpEasing", "wpWipeAngle", "wpParallax",
+          keys: ["wallpaper", "wpTransition", "wpTransMs", "wpWipeAngle", "wpParallax",
                  "wpMode", "wpBgRole", "wpDim", "wpDimWhen", "wpBlur", "wpBlurSide", "wpBlurSplit", "wpBlurWhen", "wpWsParallax", "wpWsVertical",
                  "wpCenterShape", "wpCenterSides", "wpCenterSize", "wpCenterSpin", "wpCenterLocked",
                  "wpCollage", "wpCollageTree", "wpCollageLayout", "wpCollageGap", "wpCollageMargin", "wpCollageRadius", "wpCollageEntrance"] },

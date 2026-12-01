@@ -19,8 +19,8 @@ SetPage {
     property string qsVer: "…"
     property string gpuName: ""
     readonly property var inf: SysInfo.info
-    Component.onCompleted: { SysInfo.use(); probe.running = true }
-    Component.onDestruction: SysInfo.release()
+    Component.onCompleted: if (!page.indexOnly) { SysInfo.use(); probe.running = true }
+    Component.onDestruction: if (!page.indexOnly) SysInfo.release()
 
     Process {
         id: probe

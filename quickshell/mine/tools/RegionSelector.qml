@@ -1,11 +1,12 @@
 // Seletor de area do shell (Capture.qml): a tela congelada, escurecida fora da selecao. Arrastar escolhe uma area
-// (retangulo ou circulo); clicar numa janela escolhe a janela inteira (ela acende ao passar o mouse); linhas-guia
-// acompanham o cursor. Embaixo: a acao (Copiar, Texto, Traduzir, Anotar, Buscar, Gravar), a forma e "Tela inteira".
+// (retangulo ou circulo); clicar numa janela escolhe a janela inteira (ela acende ao passar o mouse); opcionais: linhas-guia
+// no cursor e o contorno de todas as janelas. Embaixo: a acao (Copiar, Texto, Traduzir, Anotar, Buscar, Gravar), a forma e "Tela inteira".
 // Teclas: 1-6 trocam a acao, C alterna circulo, Enter/Espaco = tela inteira, Esc cancela.
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import QtQuick
+import QtQuick.Shapes
 import qs.config
 import qs.services
 import qs.ui
@@ -23,7 +24,18 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
             WlrLayershell.namespace: "mine-region"
 
-            readonly property var mon: Hyprland.focusedMonitor
+            screen: Quickshell.screens.find(s => s.name === Capture.monitor) ?? null
+            readonly property var mon: Hyprland.monitors.values.find(m => m.name === Capture.monitor) ?? null
+            Connections {
+                target: Quickshell
+                function onScreensChanged() { if (!Quickshell.screens.some(s => s.name === Capture.monitor)) Capture.close() }
+            }
+            function submit(x, y, w, h) {
+                const left = Math.max(0, x), top = Math.max(0, y)
+                const right = Math.min(width, x + w), bottom = Math.min(height, y + h)
+                if (right > left && bottom > top)
+                    Capture.run(left, top, right - left, bottom - top, width, height)
+            }
             property point a: Qt.point(-1, -1)
             property point b: Qt.point(-1, -1)
             property bool dragging: false
@@ -32,21 +44,25 @@ Scope {
             property real my: -1
             readonly property rect sel: dragging || (a.x >= 0 && b.x >= 0) ? Qt.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y)) : Qt.rect(0, 0, 0, 0)
             readonly property bool hasSel: sel.width > 6 && sel.height > 6
-            // janela sob o cursor (do workspace atual)
-            readonly property var winRect: {
-                if (dragging || mx < 0 || !mon) return null
-                const ws = mon.activeWorkspace ? mon.activeWorkspace.id : -1
-                let best = null
-                for (const t of Hyprland.toplevels.values) {
-                    const o = t.lastIpcObject
-                    if (!o || !o.at || !o.workspace || o.workspace.id !== ws) continue
-                    const x = o.at[0] - mon.x, y = o.at[1] - mon.y
-                    if (mx >= x && mx <= x + o.size[0] && my >= y && my <= y + o.size[1]) {
-                        const r = Qt.rect(x, y, o.size[0], o.size[1])
-                        if (!best || (o.floating && !best.f)) best = { r: r, f: !!o.floating }
-                    }
+            // A geometria em coordenadas locais serve tanto para o realce quanto para a selecao.
+            readonly property var windows: {
+                if (!mon?.activeWorkspace) return []
+                const list = []
+                for (const top of Hyprland.toplevels.values) {
+                    const o = top.lastIpcObject
+                    if (!o?.at || !o.size || o.hidden || o.workspace?.id !== mon.activeWorkspace.id) continue
+                    list.push({ rect: Qt.rect(o.at[0] - mon.x, o.at[1] - mon.y, o.size[0], o.size[1]),
+                        floating: !!o.floating, order: o.focusHistoryID >= 0 ? o.focusHistoryID : Infinity })
                 }
-                return best ? best.r : null
+                return list.sort((a, b) => Number(b.floating) - Number(a.floating) || a.order - b.order)
+            }
+            readonly property var winRect: {
+                if (dragging || mx < 0) return null
+                for (const item of windows) {
+                    const r = item.rect
+                    if (mx >= r.x && my >= r.y && mx < r.x + r.width && my < r.y + r.height) return r
+                }
+                return null
             }
             readonly property rect shown: hasSel ? sel : (winRect ?? Qt.rect(0, 0, 0, 0))
             readonly property bool any: shown.width > 0
@@ -66,13 +82,37 @@ Scope {
             Rectangle { visible: win.any; x: 0; y: win.shown.y + win.shown.height; width: parent.width; height: parent.height - y; color: win.dimC }
             Rectangle { visible: win.any; x: 0; y: win.shown.y; width: win.shown.x; height: win.shown.height; color: win.dimC }
             Rectangle { visible: win.any; x: win.shown.x + win.shown.width; y: win.shown.y; width: parent.width - x; height: win.shown.height; color: win.dimC }
+            // contorno fino de cada janela do workspace (Configuracoes > Ferramentas > Avancado)
+            Repeater {
+                model: Settings.regionOutlines ? win.windows : []
+                delegate: Rectangle {
+                    required property var modelData
+                    x: modelData.rect.x; y: modelData.rect.y
+                    width: modelData.rect.width; height: modelData.rect.height
+                    radius: 6; color: "transparent"
+                    border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.4 * win.k)
+                }
+            }
             // contorno (retangulo ou circulo)
             Rectangle {
                 visible: win.any
                 x: win.shown.x; y: win.shown.y; width: win.shown.width; height: win.shown.height
                 color: "transparent"
-                radius: Capture.shape === "circle" && win.hasSel ? Math.min(width, height) / 2 : 6
-                border.width: 2; border.color: Theme.accent
+                readonly property bool elliptical: Capture.shape === "circle" && Capture.action !== "record"
+                radius: 6
+                border.width: elliptical ? 0 : 2; border.color: Theme.accent
+                Shape {
+                    id: ellipse
+                    anchors.fill: parent; visible: parent.elliptical
+                    ShapePath {
+                        strokeWidth: 2; strokeColor: Theme.accent; fillColor: "transparent"
+                        PathAngleArc {
+                            centerX: ellipse.width / 2; centerY: ellipse.height / 2
+                            radiusX: Math.max(0, centerX - 1); radiusY: Math.max(0, centerY - 1)
+                            startAngle: 0; sweepAngle: 360
+                        }
+                    }
+                }
                 Rectangle {
                     visible: win.hasSel
                     anchors { left: parent.left; bottom: parent.top; bottomMargin: 6 }
@@ -80,9 +120,10 @@ Scope {
                     UiText { id: szT; anchors.centerIn: parent; text: Math.round(win.sel.width) + " × " + Math.round(win.sel.height); color: Theme.accentText; font.pixelSize: 11; font.features: { "tnum": 1 }; font.weight: Font.Bold }
                 }
             }
-            // linhas-guia
-            Rectangle { visible: !win.dragging && win.mx >= 0; x: win.mx; y: 0; width: 1; height: parent.height; color: Qt.rgba(1, 1, 1, 0.35) }
-            Rectangle { visible: !win.dragging && win.mx >= 0; x: 0; y: win.my; width: parent.width; height: 1; color: Qt.rgba(1, 1, 1, 0.35) }
+            // linhas-guia (Configuracoes > Ferramentas > Avancado)
+            readonly property bool guides: Settings.regionAimLines && !dragging && mx >= 0
+            Rectangle { visible: win.guides; x: win.mx; y: 0; width: 1; height: parent.height; color: Qt.rgba(1, 1, 1, 0.35) }
+            Rectangle { visible: win.guides; x: 0; y: win.my; width: parent.width; height: 1; color: Qt.rgba(1, 1, 1, 0.35) }
 
             MouseArea {
                 anchors.fill: parent
@@ -100,8 +141,8 @@ Scope {
                     win.dragging = false
                     win.b = Qt.point(m.x, m.y)
                     if (win.rmb) { win.rmb = false; if (win.hasSel || win.winRect) Capture.action = "annotate"; else { Capture.close(); return } }
-                    if (win.hasSel) Capture.run(win.sel.x, win.sel.y, win.sel.width, win.sel.height)
-                    else if (win.winRect) { const r = win.winRect; Capture.run(r.x, r.y, r.width, r.height) }
+                    if (win.hasSel) win.submit(win.sel.x, win.sel.y, win.sel.width, win.sel.height)
+                    else if (win.winRect) { const r = win.winRect; win.submit(r.x, r.y, r.width, r.height) }
                     else { win.a = Qt.point(-1, -1); win.b = win.a }
                 }
             }
@@ -142,6 +183,7 @@ Scope {
                     }
                     Rectangle { width: 1; height: 26; color: Theme.border; anchors.verticalCenter: parent.verticalCenter }
                     Rectangle {
+                        visible: Capture.action !== "record"
                         height: 38; width: 38; radius: 19
                         color: Capture.shape === "circle" ? Theme.tint(0.2) : (cm.containsMouse ? Theme.cardHi : "transparent")
                         UiIcon { anchors.centerIn: parent; name: Capture.shape === "circle" ? "target" : "frame"; size: 16; color: Theme.text }
@@ -153,7 +195,7 @@ Scope {
                         Row { id: fr; anchors.centerIn: parent; spacing: 6
                             UiIcon { name: "fullscreen"; size: 15; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
                             UiText { text: "Tela inteira"; color: Theme.text; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter } }
-                        MouseArea { id: fm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Capture.run(0, 0, win.width, win.height) }
+                        MouseArea { id: fm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.submit(0, 0, win.width, win.height) }
                     }
                 }
             }
@@ -171,8 +213,8 @@ Scope {
                 Keys.onPressed: e => {
                     const n = e.key - Qt.Key_1
                     if (n >= 0 && n < Capture.actions.length) { Capture.action = Capture.actions[n].id; e.accepted = true }
-                    else if (e.key === Qt.Key_C) { Capture.shape = Capture.shape === "circle" ? "rect" : "circle"; e.accepted = true }
-                    else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { Capture.run(0, 0, win.width, win.height); e.accepted = true }
+                    else if (e.key === Qt.Key_C && Capture.action !== "record") { Capture.shape = Capture.shape === "circle" ? "rect" : "circle"; e.accepted = true }
+                    else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { win.submit(0, 0, win.width, win.height); e.accepted = true }
                 }
             }
         }

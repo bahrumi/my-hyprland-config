@@ -13,7 +13,7 @@ SetPage {
     id: page
     title: "Janelas"
     subtitle: "Espaços, bordas, sombras, desfoque e comportamento do Hyprland"
-    Component.onCompleted: HyprConf.refresh()
+    Component.onCompleted: if (!page.indexOnly) HyprConf.refresh()
 
     readonly property int gIn: HyprConf.value("general:gaps_in") ?? 5
     readonly property int gOut: HyprConf.value("general:gaps_out") ?? 10

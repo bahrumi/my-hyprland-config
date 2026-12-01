@@ -15,6 +15,8 @@ Column {
     id: page
     readonly property bool kitPage: true      // a janela esconde o cabecalho antigo para estas paginas
     readonly property int maxWidth: SetK.maxWidth
+    // O catálogo cria uma cópia só para ler os rótulos. Serviços pertencem à página aberta.
+    readonly property bool indexOnly: parent instanceof SettingsIndex
     property string title
     property string subtitle
     property alias preview: prevBox.data

@@ -16,7 +16,7 @@ SetPage {
     function say(s) { toast = s; toastT.restart() }
     property var pick: Looks.defaultGroups()
     Connections { target: Looks; function onDone(msg) { page.say(msg.indexOf("Falhou:") === 0 ? "Não deu para concluir. Tente de novo ou veja o arquivo." : msg) } }
-    Component.onCompleted: Looks.scan()
+    Component.onCompleted: if (!page.indexOnly) Looks.scan()
 
     // previa: o visual de agora (desenhado, parado)
     preview: SetPreview {

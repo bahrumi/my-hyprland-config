@@ -481,11 +481,14 @@ SetPage {
         visible: page.tab === "frame"
         title: "Moldura"; icon: "frame"
         SetChoice {
-            icon: "layers"; label: "Composição"; description: "Integrado: tudo nasce da moldura. Independente: peças soltas"
-            style: "tiles"; columns: 3; thumbHeight: 96
-            options: [["integrated", "Integrado", "frame"], ["independent", "Independente", "cards"], ["mixed", Settings.composition === "mixed" ? "Misto (em uso)" : "Misto", "tune"]]
+            icon: "layers"; label: "Composição"
+            description: Settings.composition === "mixed"
+                ? "Composição mista. Edite cada elemento em Parte a parte."
+                : "Escolha como as barras e os painéis se ligam à moldura."
+            style: "tiles"; columns: 2; thumbHeight: 96
+            options: [["integrated", "Integrado", "frame"], ["independent", "Independente", "cards"]]
             value: Settings.composition
-            onPicked: v => { if (v !== "mixed") Settings.applyComposition(v) }
+            onPicked: v => Settings.applyComposition(v)
             thumb: Item {
                 id: ct
                 property var opt
@@ -494,9 +497,8 @@ SetPage {
                 CompPreview {
                     anchors.centerIn: parent
                     width: Math.min(parent.width - 8, (parent.height - 4) * 1.6)
-                    dock: ct.opt && ct.opt[0] === "integrated" ? ({ bars: true, launcher: true, notifications: true, osd: true })
-                        : ct.opt && ct.opt[0] === "independent" ? ({ bars: false, launcher: false, notifications: false, osd: false })
-                        : (Settings.composition === "mixed" ? null : ({ bars: true, launcher: false, notifications: true, osd: false }))
+                    readonly property bool joined: ct.opt?.[0] === "integrated"
+                    dock: ({ bars: joined, launcher: joined, notifications: joined, osd: joined })
                 }
             }
         }

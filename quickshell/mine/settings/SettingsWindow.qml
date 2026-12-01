@@ -22,6 +22,7 @@ Scope {
     // painel acoplado aberto agora (retangulo dele na moldura): a janela tenta desviar dele em vez de sumir
     readonly property var busy: Settings.wpPickerOpen ? geo.picker : (Settings.launcherOpen ? geo.launcher : (Settings.homeOpen ? geo.home : null))
     signal scrollTo(int y)
+    signal navigated
 
     IpcHandler {
         target: "settings"
@@ -29,11 +30,11 @@ Scope {
         function open(): void { Settings.settingsOpen = true }
         function close(): void { Settings.settingsOpen = false }
         function isopen(): bool { return root.open }
-        function go(p: string): void { Settings.settingsPage = p; Settings.settingsOpen = true }   // abre numa pagina (ids novos ou antigos: theme, wall, look, hypr...)
+        function go(p: string): void { root.pendingSearch = null; Settings.settingsPage = p; Settings.settingsOpen = true; root.navigated() }   // abre numa pagina (ids novos ou antigos: theme, wall, look, hypr...)
         function scroll(y: int): void { root.scrollTo(y) }   // rola a pagina aberta (para testes)
         function compose(mode: string): void { Settings.applyComposition(mode) }   // integrated | independent
-        function search(q: string): void { Settings.settingsOpen = true; root.searchFor(q) }   // abre ja buscando
-        function find(q: string): void { Settings.settingsOpen = true; root.findFor(q) }       // abre direto no melhor resultado
+        function search(q: string): void { root.requestSearch(q, false) }   // abre ja buscando
+        function find(q: string): void { root.requestSearch(q, true) }       // abre direto no melhor resultado
         function pages(): string { return root.allPages.map(p => p.id).join(" ") }                  // ids das paginas (teste rapido)
     }
     // abrir as configuracoes (pelo atalho ou pelo botao do Inicio) fecha os paineis que estiverem abertos
@@ -83,7 +84,7 @@ Scope {
     readonly property string curId: (aliases[Settings.settingsPage] ?? [Settings.settingsPage])[0]
     function normalize() {
         const a = aliases[Settings.settingsPage]
-        if (!a) return
+        if (!a) { if (!allPages.some(p => p.id === Settings.settingsPage)) Settings.settingsPage = "start"; return }
         if (a[2]) Settings.settingsSub = a[2]
         if (a[1]) Settings.settingsReveal = a[1]
         Settings.settingsPage = a[0]
@@ -93,28 +94,18 @@ Scope {
     function pageInfo(id) { const a = aliases[id]; const k = a ? a[0] : id; return allPages.find(p => p.id === k) ?? null }
 
     // ---- busca: indice montado a partir das proprias paginas (secoes/cartoes, linhas, interruptores e controles) ----
-    // cada pagina e criada uma vez escondida (assincrono), percorrida e destruida; assim o indice nunca fica desatualizado
-    property var index: []
-    property bool indexing: false
+    // cada pagina e criada uma vez escondida (assincrono), percorrida e destruida; a janela e o launcher compartilham o resultado
+    readonly property alias index: catalog.entries
+    readonly property alias indexing: catalog.building
     property string query: ""
-    function norm(t) { return String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase() }
-    readonly property var results: {
-        const q = norm(query).trim()
-        if (q === "") return []
-        const words = q.split(/\s+/)
-        const out = []
-        for (const e of index) {
-            const hay = norm(e.label + " " + e.card + " " + e.desc + " " + e.pageLabel)
-            if (!words.every(w => hay.includes(w))) continue
-            const l = norm(e.label || e.card)
-            const sc = (l.startsWith(q) ? 100 : l.includes(q) ? 60 : 20) + (e.label === "" ? 5 : 0)
-            out.push(Object.assign({ score: sc }, e))
-        }
-        out.sort((a, b) => b.score - a.score)
-        return out.slice(0, 40)
+    property var pendingSearch: null
+    readonly property var results: catalog.matches(query, 40)
+    function buildIndex() { catalog.build() }
+    function searchEntries(q, limit) { return catalog.matches(q, limit) }
+    function requestSearch(q, first) {
+        Settings.settingsOpen = true
+        pendingSearch = { query: q, first }
     }
-    signal searchFor(string q)
-    signal findFor(string q)
     readonly property var cur: pageInfo(curId) ?? groups[0].pages[0]
 
     // ---- paginas e indice de busca (fora da janela: o launcher tambem procura opcoes com ela fechada) ----
@@ -124,7 +115,7 @@ Scope {
     readonly property var indexSources: allPages.reduce((a, pg) => a.concat(pg.id === "panels"
         ? [{ pg: pg, comp: homeC, sub: "home" }, { pg: pg, comp: launcherC, sub: "launcher" }, { pg: pg, comp: notifC, sub: "notifications" }, { pg: pg, comp: moreC, sub: "more" }]
         : [{ pg: pg, comp: comps[pg.id], sub: "" }]), [])
-    Item { id: indexHost; visible: false; width: 760; height: 10 }
+    SettingsIndex { id: catalog; sources: root.indexSources }
     Component { id: startC; PageStart {} }
     Component { id: themeC; PageTheme {} }
     Component { id: wallC; PageWall {} }
@@ -149,36 +140,6 @@ Scope {
     Component { id: netC; PageNet {} }
     Component { id: displayC; PageDisplay {} }
     Component { id: timeC; PageTime {} }
-    function walk(o, card, out, src) {
-        if (!o) return
-        let c = card
-        const base = { page: src.pg.id, sub: src.sub, pageLabel: src.pg.label }
-        if (typeof o.title === "string" && o.title !== "" && o.subtitle !== undefined) { c = o.title; out.push(Object.assign({ card: o.title, label: "", desc: o.subtitle ?? "" }, base)) }
-        else if (typeof o.label === "string" && o.label.length > 1 && (o.checked !== undefined || o.from !== undefined || o.setRow === true) && c !== "")
-            out.push(Object.assign({ card: c, label: o.label, desc: o.description ?? "" }, base))
-        if (o.item) walk(o.item, c, out, src)
-        for (const ch of o.children ?? []) walk(ch, c, out, src)
-    }
-    function buildIndex() {
-        if (root.index.length || root.indexing) return
-        root.indexing = true
-        const srcs = root.indexSources.slice()
-        const out = []
-        const next = () => {
-            const src = srcs.shift()
-            if (!src) {   // sem repetidos (o mesmo controle pode existir em grupos escondidos da pagina)
-                const seen = {}
-                root.index = out.filter(e => { const k = e.page + "|" + e.sub + "|" + e.card + "|" + e.label; if (seen[k]) return false; seen[k] = true; return true })
-                root.indexing = false
-                return
-            }
-            const inc = src.comp.incubateObject(indexHost, { width: 760 }, Qt.Asynchronous)
-            const done = () => { if (inc.object) { root.walk(inc.object, "", out, src); inc.object.destroy() } Qt.callLater(next) }
-            if (inc.status !== Component.Loading) done()
-            else inc.onStatusChanged = st => { if (st !== Component.Loading) done() }
-        }
-        next()
-    }
     // abrir um resultado de fora (launcher): abre a janela e vai ate o cartao
     property var pendingOpen: null
     function show(r) { pendingOpen = r; Settings.settingsOpen = true }
@@ -195,15 +156,31 @@ Scope {
         clip: true
         focus: true
         // ---- busca e abrir um resultado (iguais nas duas formas de janela) ----
-        Connections { target: root; function onSearchFor(q) { search.text = q; root.buildIndex() } }
-        Connections { target: root; function onFindFor(q) { body.pendingFind = q; search.text = q; root.buildIndex(); body.tryFind() } }
+        function clearSearch() { pendingFind = ""; search.text = ""; root.query = "" }
+        Connections { target: root; function onNavigated() { body.clearSearch() } }
+        function takeSearch() {
+            const request = root.pendingSearch
+            if (!request || !root.open) return
+            root.pendingSearch = null
+            body.focusSearch()
+            search.text = request.query
+            pendingFind = request.first ? request.query : ""
+            root.buildIndex()
+            tryFind()
+        }
+        Connections { target: root; function onPendingSearchChanged() { body.takeSearch() } }
         property string pendingFind: ""
         // a janela flutuante e reaproveitada: ao reabrir, sem a busca e no topo da pagina (como uma janela nova)
         Connections { target: root; function onOpenChanged() { if (root.open && root.windowed) { search.text = ""; pageFlick.contentY = 0 } } }
         function takePending() { if (root.pendingOpen) { const r = root.pendingOpen; root.pendingOpen = null; Qt.callLater(() => body.open(r)) } }
-        Component.onCompleted: { takePending(); takeReveal() }
+        Component.onCompleted: { takePending(); takeReveal(); takeSearch() }
         Connections { target: root; function onPendingOpenChanged() { body.takePending() } }
-        function tryFind() { if (pendingFind === "" || root.indexing || !root.index.length) return; const r = root.results; pendingFind = ""; if (r.length) open(r[0]) }
+        function tryFind() {
+            if (!pendingFind || root.indexing) return
+            const matches = root.searchEntries(pendingFind, 1)
+            pendingFind = ""
+            if (matches.length) open(matches[0])
+        }
         Connections { target: root; function onIndexingChanged() { if (!root.indexing) body.tryFind() } }
         // outra pagina pediu para rolar ate um cartao (Settings.settingsReveal)
         function takeReveal() { if (Settings.settingsReveal === "") return; revealT.card = Settings.settingsReveal; revealT.label = ""; revealT.interval = 160; revealT.restart(); Settings.settingsReveal = "" }
@@ -257,6 +234,7 @@ Scope {
         function stepPage(d) {
             const ids = root.allPages.map(p => p.id)
             const i = Math.max(0, ids.indexOf(root.curId))
+            clearSearch()
             Settings.settingsPage = ids[(i + d + ids.length) % ids.length]
         }
         function scrollBy(dy) { const f = pageFlick; f.contentY = Math.max(0, Math.min(Math.max(0, f.contentHeight - f.height), f.contentY + dy)) }
@@ -332,10 +310,13 @@ Scope {
                         width: parent.width - 42; height: 36
                         placeholderText: "Buscar opção  (Ctrl+F)"
                         leftPadding: 32
-                        onTextChanged: root.query = text
+                        onTextChanged: { body.pendingFind = ""; root.query = text }
                         onActiveFocusChanged: if (activeFocus) root.buildIndex()
                         Keys.onEscapePressed: { text = ""; body.forceActiveFocus() }
-                        Keys.onReturnPressed: if (root.results.length) body.open(root.results[0])
+                        Keys.onDownPressed: resFlick.move(1)
+                        Keys.onUpPressed: resFlick.move(-1)
+                        Keys.onReturnPressed: resFlick.activate()
+                        Keys.onEnterPressed: resFlick.activate()
                         UiIcon { anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter } name: "search"; size: 15; color: Theme.muted }
                     }
                 }
@@ -366,7 +347,7 @@ Scope {
                             UiText { text: Profile.desc || "Configurações"; color: Theme.muted; font.pixelSize: 12; width: side.inner - 34 - 10 - 4 - 70; elide: Text.ElideRight }
                         }
                     }
-                    MouseArea { id: prM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { body.peek = false; Settings.settingsPage = "account" } }
+                    MouseArea { id: prM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { body.clearSearch(); body.peek = false; Settings.settingsPage = "account" } }
                     // so com a janela aberta: a flutuante fica viva escondida (veja keepWin) e nao deve medir nada parada
                     property bool usingSys: false
                     function syncSys() { if (root.open && !usingSys) { usingSys = true; SysInfo.use() } else if (!root.open && usingSys) { usingSys = false; SysInfo.release() } }
@@ -784,48 +765,16 @@ Scope {
                 }
             }
             // ---- resultados da busca ----
-            Flickable {
+            SettingsResults {
                 id: resFlick
                 visible: root.query !== ""
-                x: content.colX
-                width: content.colW
+                x: content.colX; width: content.colW
                 anchors { top: header.bottom; bottom: parent.bottom; topMargin: 18; bottomMargin: 14 }
-                contentHeight: resCol.implicitHeight
-                clip: true
-                interactive: false
-                boundsBehavior: Flickable.StopAtBounds
-                WheelHandler { onWheel: e => { const f = resFlick; f.contentY = Math.max(0, Math.min(Math.max(0, f.contentHeight - f.height), f.contentY - e.angleDelta.y)) } }
-                Connections { target: root; function onQueryChanged() { resFlick.contentY = 0 } }
-            Column {
-                id: resCol
-                width: resFlick.width
-                spacing: 6
-                UiText { visible: root.results.length === 0 && root.index.length > 0; text: "Nada encontrado para “" + root.query + "”. Tente outra palavra (ex.: blur, mola, relógio, bloqueio)."; color: Theme.muted; font.pixelSize: 13 }
-                Repeater {
-                    model: root.results
-                    delegate: Rectangle {
-                        id: rr
-                        required property var modelData
-                        required property int index
-                        width: parent.width; height: 54; radius: 12
-                        color: index === 0 ? Theme.tint(0.16) : rrm.containsMouse ? Theme.fillHi : Theme.fill   // primeiro resultado (Enter) com a tinta do acento
-                        border.width: 0
-                        Item {
-                            id: rrIc
-                            x: 14; anchors.verticalCenter: parent.verticalCenter
-                            width: 20; height: 20
-                            UiIcon { anchors.centerIn: parent; name: (root.pageInfo(rr.modelData.page) ?? {}).icon ?? "cog"; size: 18; color: Theme.muted }
-                        }
-                        Column {
-                            anchors { left: rrIc.right; leftMargin: 12; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                            spacing: 2
-                            UiText { width: parent.width; elide: Text.ElideRight; text: rr.modelData.label || rr.modelData.card; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
-                            UiText { width: parent.width; elide: Text.ElideRight; text: rr.modelData.pageLabel + "  ›  " + rr.modelData.card + (rr.modelData.desc ? "  ·  " + rr.modelData.desc : ""); color: Theme.muted; font.pixelSize: 11 }
-                        }
-                        MouseArea { id: rrm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: body.open(rr.modelData) }
-                    }
-                }
-            }
+                model: root.results
+                searching: root.indexing
+                query: root.query
+                pageIcon: id => root.pageInfo(id)?.icon ?? "cog"
+                onPicked: entry => body.open(entry)
             }
 
         }

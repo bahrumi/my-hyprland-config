@@ -12,7 +12,7 @@ SetPage {
     id: page
     title: "Terminal"
     subtitle: "Qual terminal abre, como ele fica e o prompt"
-    Component.onCompleted: Terminal.refreshBase()
+    Component.onCompleted: if (!page.indexOnly) Terminal.refreshBase()
 
     readonly property var picks: [["", "Automático", "auto", "usa o " + Terminal.autoName]].concat(Terminal.installed.map(id => { const t = Terminal.info(id); return [id, t.name, t.icon, ""] }))
     readonly property string img: Terminal.look("image") || ""

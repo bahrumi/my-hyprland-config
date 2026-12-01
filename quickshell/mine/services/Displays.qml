@@ -50,8 +50,9 @@ Singleton {
     function apply(name, patch) {
         const cur = find(name)
         if (!cur) return
-        if (secsLeft > 0) keep()   // outra mudanca no meio: a anterior vira definitiva
-        before = { legacy: clone(Settings.hyprMonitor), map: clone(Settings.hyprMonitors), live: Object.assign({}, cur) }
+        // Toda a sequência é uma prévia até a confirmação, inclusive ao ajustar duas telas.
+        if (!before) before = { legacy: clone(Settings.hyprMonitor), map: clone(Settings.hyprMonitors), live: {} }
+        if (!before.live[name]) before.live[name] = Object.assign({}, cur)
         pending = name
         secsLeft = 15
         if (!SysAct.real("monitor " + name + " " + JSON.stringify(patch))) return
@@ -72,8 +73,12 @@ Singleton {
         if (!SysAct.real("monitor: voltar as configuracoes")) return
         Settings.hyprMonitor = b.legacy; Settings.hyprMonitors = b.map
         // aplica na hora o que era (o arquivo gerado so e relido no proximo reload)
-        const l = b.live
-        revertProc.command = ["hyprctl", "eval", 'hl.monitor({ output = "' + l.name + '", mode = "' + l.mode + '", position = "' + Math.round(l.x) + "x" + Math.round(l.y) + '", scale = ' + l.scale + ", transform = " + l.transform + " })"]
+        const rules = Object.values(b.live).map(m => {
+            const pos = Math.round(m.x) + "x" + Math.round(m.y)
+            return "hl.monitor({ output = " + HyprConf.luaVal(m.name) + ", mode = " + HyprConf.luaVal(m.mode)
+                + ", position = " + HyprConf.luaVal(pos) + ", scale = " + m.scale + ", transform = " + m.transform + " })"
+        })
+        revertProc.command = ["hyprctl", "eval", rules.join("\n")]
         revertProc.running = true
         refreshT.restart()
     }

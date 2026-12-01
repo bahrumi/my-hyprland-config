@@ -16,7 +16,7 @@ SetPage {
     id: page
     title: "Tema e cores"
     subtitle: "Paleta, claro ou escuro, transparência, fontes, cursor e ícones"
-    Component.onCompleted: SysTheme.load()   // temas de cursor, icones e fontes instalados
+    Component.onCompleted: if (!page.indexOnly) SysTheme.load()   // temas de cursor, icones e fontes instalados
 
     // lista do que da para instalar (o que ja esta instalado aparece marcado)
     component Downloads: SetBlock {

@@ -22,8 +22,8 @@ SetPage {
     property string prof: "balanced"
     readonly property var profNames: ({ "balanced": "Equilibrado", "performance": "Desempenho", "power-saver": "Economia" })
     Process { id: pProf; command: ["powerprofilesctl", "get"]; stdout: StdioCollector { onStreamFinished: page.prof = text.trim() || "balanced" } }
-    Component.onCompleted: pProf.running = true
-    Connections { target: Settings; function onHomeOpenChanged() { if (!Settings.homeOpen) { pProf.running = false; pProf.running = true } } }
+    Component.onCompleted: if (!page.indexOnly) pProf.running = true
+    Connections { target: Settings; function onHomeOpenChanged() { if (!page.indexOnly && !Settings.homeOpen) { pProf.running = false; pProf.running = true } } }
 
     // ---- o visual de agora ----
     preview: SetPreview {
@@ -229,6 +229,7 @@ SetPage {
         title: "Barra e tela"
         icon: "bars"
         SetChoice {
+            visible: Settings.bars.length === 1
             icon: "bars"; label: "Posição da barra"
             iconsOnly: true
             options: [["top", "Cima", "arrowUp"], ["left", "Esquerda", "arrowLeft"], ["bottom", "Baixo", "arrowDown"], ["right", "Direita", "arrowRight"]]
@@ -244,10 +245,17 @@ SetPage {
         }
         SetChoice {
             icon: "squareRounded"; label: "Fundo dos módulos"
-            description: "Uma pílula atrás de cada módulo das barras"
-            readonly property bool pills: !Settings.bars.some(b => Settings.sectionsOf(b).some(sc => Array.from(sc.modules ?? []).some(m => m.pill === false)))
+            readonly property var modules: {
+                const all = []
+                for (const bar of Settings.bars)
+                    for (const section of Settings.sectionsOf(bar)) all.push(...(section.modules ?? []))
+                return all
+            }
+            readonly property int withPill: modules.filter(mod => mod.pill !== false).length
+            visible: modules.length > 0
+            description: withPill > 0 && withPill < modules.length ? "Alguns módulos usam fundo. A escolha vale para todos." : "Uma pílula atrás de cada módulo das barras"
             options: [["yes", "Com fundo", "squareRounded"], ["no", "Sem fundo", "squareOutline"]]
-            value: pills ? "yes" : "no"
+            value: withPill === modules.length ? "yes" : withPill === 0 ? "no" : ""
             onPicked: v => Settings.mutate(bs => { for (const b of bs) for (const sc of (b.sections ?? [])) for (const m of (sc.modules ?? [])) m.pill = (v === "yes") })
         }
         SetChoice {

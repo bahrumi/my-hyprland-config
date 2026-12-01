@@ -14,12 +14,19 @@ SetPage {
     id: page
     title: "Monitores"
     subtitle: "Resolução, escala, posição, brilho e luz noturna das telas"
-    readonly property bool live: visible && Settings.settingsOpen
-    onLiveChanged: {
-        if (live) { SysAct.check(); Displays.use(); HyprConf.refresh(); Brightness.refresh(); ddcProbe.running = true }
-        else { Displays.release(); if (Displays.secsLeft > 0) Displays.revert() }
+    readonly property bool live: !indexOnly && visible && Settings.settingsOpen
+    property bool acquired: false
+    function leave() {
+        if (!acquired) return
+        acquired = false
+        Displays.release()
+        if (Displays.secsLeft > 0) Displays.revert()
     }
-    Component.onDestruction: { if (live) Displays.release(); if (Displays.secsLeft > 0) Displays.revert() }
+    onLiveChanged: {
+        if (live && !acquired) { acquired = true; SysAct.check(); Displays.use(); HyprConf.refresh(); Brightness.refresh(); ddcProbe.running = true }
+        else if (!live) leave()
+    }
+    Component.onDestruction: leave()
 
     readonly property var mons: Displays.mons
     property string selName: ""

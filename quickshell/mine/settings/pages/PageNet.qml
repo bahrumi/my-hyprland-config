@@ -17,12 +17,12 @@ SetPage {
     id: page
     title: "Rede e Bluetooth"
     subtitle: "Wi-Fi, cabo, VPN e dispositivos Bluetooth"
-    readonly property bool live: visible && Settings.settingsOpen
+    readonly property bool live: !indexOnly && visible && Settings.settingsOpen
     onLiveChanged: {
         if (live) { SysAct.check(); Vpn.refresh(); ipT.restart() }
-        else { askName = ""; confirmVpn = ""; if (bt && bt.discovering) bt.discovering = false }
+        else { askName = ""; confirmVpn = ""; stopOwnedScan() }
     }
-    Component.onDestruction: if (bt && bt.discovering) bt.discovering = false
+    Component.onDestruction: stopOwnedScan()
 
     // ---- Wi-Fi e cabo ----
     readonly property var devs: Networking.devices.values
@@ -33,7 +33,7 @@ SetPage {
     readonly property var sorted: nets.slice().sort((a, b) => (b.connected - a.connected) || (b.known - a.known) || (b.signalStrength - a.signalStrength))
     property string askName: ""      // rede protegida esperando a senha
     property string confirmVpn: ""   // uuid esperando confirmar a exclusao
-    Binding { target: page.wifi; property: "scannerEnabled"; value: page.live && Networking.wifiEnabled; when: !!page.wifi }
+    Binding { target: page.wifi; property: "scannerEnabled"; value: true; when: page.live && Networking.wifiEnabled && !!page.wifi }
     function sigIcon(s) { return s > 0.75 ? "wifi4" : (s > 0.5 ? "wifi3" : (s > 0.25 ? "wifi2" : "wifi1")) }
 
     // enderecos IP e gateway (uma consulta ao abrir e quando a conexao muda)
@@ -229,8 +229,23 @@ SetPage {
         return (d.pairing ? "Pareando…" : d.connected ? "Conectado" : d.paired ? "Pareado" : d.address) + (d.batteryAvailable ? " · bateria " + Math.round(d.battery * 100) + " %" : "")
     }
     // procurar: so com a pagina visivel; para sozinho em 30 s
-    function scanToggle() { if (bt) bt.discovering = !bt.discovering }
-    Timer { id: scanT; interval: 30000; running: page.live && !!page.bt && page.bt.discovering; onTriggered: if (page.bt) page.bt.discovering = false }
+    property var scanAdapter: null
+    function stopOwnedScan() {
+        if (scanAdapter?.discovering) scanAdapter.discovering = false
+        scanAdapter = null
+    }
+    function scanToggle() {
+        if (!bt) return
+        if (bt.discovering) { bt.discovering = false; scanAdapter = null; return }
+        scanAdapter = bt
+        bt.discovering = true
+    }
+    onBtChanged: if (scanAdapter && scanAdapter !== bt) stopOwnedScan()
+    Connections {
+        target: page.scanAdapter
+        function onDiscoveringChanged() { if (!page.scanAdapter?.discovering) page.scanAdapter = null }
+    }
+    Timer { id: scanT; interval: 30000; running: page.live && !!page.scanAdapter && page.scanAdapter.discovering; onTriggered: page.stopOwnedScan() }
 
     SetSection {
         title: "Bluetooth"; icon: "bluetooth"
@@ -277,7 +292,7 @@ SetPage {
     SetSection {
         visible: !!page.bt && page.bt.enabled
         title: "Novos dispositivos"; icon: "devices"
-        subtitle: page.bt && page.bt.discovering ? "Procurando por perto; para sozinho em 30 segundos" : "A busca só roda enquanto você pede"
+        subtitle: page.scanAdapter?.discovering ? "Procurando por perto por até 30 segundos" : page.bt?.discovering ? "Outro aplicativo está procurando dispositivos" : "Procure dispositivos próximos para parear"
         SetRow {
             icon: page.bt && page.bt.discovering ? "refresh" : "magic"; label: "Procurar dispositivos"
             description: page.bt && page.bt.discovering ? "Deixe o aparelho em modo de pareamento" : "Gasta o rádio do Bluetooth; use só para parear"

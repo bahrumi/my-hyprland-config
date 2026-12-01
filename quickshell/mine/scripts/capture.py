@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Acoes do seletor de area (RegionSelector.qml) sobre a tela congelada:
-#   capture.py <acao> <tela.png> x y w h [circle]
+#   capture.py <acao> <tela.png> x y w h [rect|circle [largura_logica altura_logica]]
 # acoes: copy (copia e salva em a pasta de capturas), ocr (copia o texto), translate (texto traduzido para o
 # portugues), annotate (abre no satty), lens (envia para o litterbox.catbox.moe, apaga em 1 h, e abre QS_SEARCHURL + url; padrao Google Lens)
 # translate usa QS_TRANSTO (codigo do idioma, padrao pt)
@@ -17,10 +17,16 @@ def out(**kw):
     print(json.dumps(kw, ensure_ascii=False))
     sys.exit(0)
 
-def crop(src, x, y, w, h, circle):
-    im = Image.open(src).convert("RGBA")
-    x, y, w, h = [max(0, int(round(v))) for v in (x, y, w, h)]
-    im = im.crop((x, y, x + max(1, w), y + max(1, h)))
+def crop(src, x, y, w, h, circle, logical=None):
+    with Image.open(src) as source:
+        width, height = source.size
+        logical_w, logical_h = logical or source.size
+        scale_x, scale_y = width / logical_w, height / logical_h
+        left = max(0, min(width - 1, round(x * scale_x)))
+        top = max(0, min(height - 1, round(y * scale_y)))
+        right = max(left + 1, min(width, round((x + w) * scale_x)))
+        bottom = max(top + 1, min(height, round((y + h) * scale_y)))
+        im = source.crop((left, top, right, bottom)).convert("RGBA")
     if circle:
         m = Image.new("L", im.size, 0)
         ImageDraw.Draw(m).ellipse((0, 0, im.size[0] - 1, im.size[1] - 1), fill=255)
@@ -94,7 +100,8 @@ def main():
     act, src = sys.argv[1], sys.argv[2]
     x, y, w, h = map(float, sys.argv[3:7])
     circle = len(sys.argv) > 7 and sys.argv[7] == "circle"
-    im = crop(src, x, y, w, h, circle)
+    logical = tuple(map(float, sys.argv[8:10])) if len(sys.argv) >= 10 else None
+    im = crop(src, x, y, w, h, circle, logical)
     stamp = time.strftime("%Y%m%d_%H-%M-%S")
     if SHOTS: os.makedirs(SHOTS, exist_ok=True)
     path = os.path.join(SHOTS or os.path.join(HOME, ".cache", "quickshell-mine"), f"screenshot_{stamp}.png")
@@ -154,4 +161,5 @@ def main():
         out(ok=True, msg="Abrindo a busca por imagem", path=url)
     out(ok=False, msg="Ação desconhecida: " + act)
 
-main()
+if __name__ == "__main__":
+    main()

@@ -69,7 +69,12 @@ Item {
         id: head
         width: parent.width
         visible: !r.headless
-        height: r.headless ? 0 : (r.sub ? SetK.subH : (r.description !== "" ? SetK.rowHDesc : SetK.rowH))
+        readonly property int inset: r.sub || r.icon !== "" ? SetK.textX : SetK.pad
+        readonly property bool stacked: ctrl.width > 0 && width - inset - ctrl.width - SetK.pad - SetK.md < 156
+        readonly property int minimum: r.sub ? SetK.subH : r.description ? SetK.rowHDesc : SetK.rowH
+        height: r.headless ? 0 : Math.max(minimum, stacked
+            ? labels.height + ctrl.height + 3 * SetK.sm
+            : Math.max(labels.height, ctrl.height) + 2 * SetK.sm)
 
         MouseArea {
             id: ma
@@ -83,23 +88,22 @@ Item {
             id: tileBox
             visible: !r.sub && r.icon !== ""
             x: SetK.pad + (SetK.tile - 18) / 2
-            anchors.verticalCenter: parent.verticalCenter
+            y: head.stacked ? labels.y : Math.round((head.height - height) / 2)
             name: r.icon; size: 18; color: Theme.muted
         }
         Column {
-            anchors {
-                left: parent.left
-                leftMargin: r.sub ? SetK.textX : (tileBox.visible ? SetK.textX : SetK.pad)
-                right: ctrl.left; rightMargin: SetK.md
-                verticalCenter: parent.verticalCenter
-            }
+            id: labels
+            x: head.inset
+            width: Math.max(0, head.width - x - SetK.pad - (head.stacked || !ctrl.width ? 0 : ctrl.width + SetK.md))
+            y: head.stacked ? SetK.sm : Math.round((head.height - height) / 2)
             spacing: 2
-            UiText { width: parent.width; elide: Text.ElideRight; text: r.label; color: Theme.text; font.pixelSize: r.sub ? 13 : SetK.fRow; font.weight: Font.Medium }
-            UiText { visible: r.description !== ""; width: parent.width; elide: Text.ElideRight; text: r.description; color: Theme.muted; font.pixelSize: SetK.fDesc }
+            UiText { width: parent.width; wrapMode: Text.Wrap; text: r.label; color: Theme.text; font.pixelSize: r.sub ? 13 : SetK.fRow; font.weight: Font.Medium }
+            UiText { visible: r.description !== ""; width: parent.width; wrapMode: Text.Wrap; text: r.description; color: Theme.muted; font.pixelSize: SetK.fDesc }
         }
         Row {
             id: ctrl
-            anchors { right: parent.right; rightMargin: SetK.pad; verticalCenter: parent.verticalCenter }
+            x: Math.max(SetK.pad, head.width - width - SetK.pad)
+            y: head.stacked ? labels.y + labels.height + SetK.sm : Math.round((head.height - height) / 2)
             spacing: SetK.sm
             // voltar ao padrao
             Rectangle {

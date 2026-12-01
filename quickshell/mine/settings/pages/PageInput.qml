@@ -9,7 +9,7 @@ SetPage {
     id: page
     title: "Mouse e teclado"
     subtitle: "Velocidade do mouse, layout e repetição do teclado"
-    Component.onCompleted: HyprConf.refresh()   // mostra os valores atuais do Hyprland
+    Component.onCompleted: if (!page.indexOnly) HyprConf.refresh()   // mostra os valores atuais do Hyprland
 
     // ---- mouse ----
     SetSection {
