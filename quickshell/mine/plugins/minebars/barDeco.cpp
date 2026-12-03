@@ -65,7 +65,16 @@ CHyprBar::CHyprBar(PHLWINDOW pWindow) : IHyprWindowDecoration(pWindow) {
             syncMaximize();
             return;
         }
-        setMaximized(*req.maximized);
+        // mine: o estado de maximizado que o app enxerga fica trocado (o Qt ja nasce "maximizado" para si e manda maximizar
+        // tambem para restaurar; medido com um log no plugin), entao o botao do proprio app alterna: maximizar alterna sempre, e
+        // restaurar uma janela normal tambem (o app achava que estava maximizado), menos logo depois de abrir, quando o app so
+        // arruma o estado dele. Um pedido repetido logo em seguida nao desfaz o primeiro
+        const auto now = std::chrono::steady_clock::now();
+        if (now - m_lastMaxRequest < std::chrono::milliseconds(300))
+            return;
+        m_lastMaxRequest = now;
+        if (*req.maximized || m_restoreBox || now - m_created > std::chrono::milliseconds(1500))
+            toggleMaximized();
     });
 
     // Uma janela ja mapeada pode ganhar ou perder o pai ou se tornar modal.

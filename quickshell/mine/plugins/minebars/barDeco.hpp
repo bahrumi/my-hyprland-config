@@ -78,6 +78,8 @@ class CHyprBar : public IHyprWindowDecoration {
     std::optional<CBox>         m_restoreBox;      // relativa a area util, por janela
     CBox                        m_maxArea;
     bool                        m_settingMax = false;
+    std::chrono::steady_clock::time_point m_lastMaxRequest;   // pedidos do app repetidos em seguida contam uma vez
+    std::chrono::steady_clock::time_point m_created = std::chrono::steady_clock::now();   // quando a janela ganhou a barra
     void                        setMaximized(bool maximize);
     void                        fitMaximized();
     void                        runBarAction(const std::string& command);
