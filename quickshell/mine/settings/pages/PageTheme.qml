@@ -41,8 +41,8 @@ SetPage {
                         Row {
                             spacing: 6
                             UiText { width: Math.min(implicitWidth, 190); elide: Text.ElideRight; text: pr.modelData.name; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
-                            Rectangle { visible: !!pr.modelData.aur; width: at.implicitWidth + 10; height: 16; radius: 8; color: Theme.tint(0.16); anchors.verticalCenter: parent.verticalCenter
-                                UiText { id: at; anchors.centerIn: parent; text: "AUR"; color: Theme.accent; font.pixelSize: 9; font.weight: Font.Bold } }
+                            Rectangle { visible: !!pr.modelData.aur; width: at.implicitWidth + 10; height: 18; radius: 9; color: Theme.tint(0.16); anchors.verticalCenter: parent.verticalCenter
+                                UiText { id: at; anchors.centerIn: parent; text: "AUR"; color: Theme.accent; font.pixelSize: 11; font.weight: Font.Bold } }
                         }
                         UiText { width: parent.width; elide: Text.ElideRight; text: pr.modelData.desc; color: Theme.muted; font.pixelSize: 11 }
                     }
@@ -61,8 +61,8 @@ SetPage {
             text: "Abre um terminal com o comando (o pacman pede a sua senha lá" + (SysTheme.hasYay ? "; os do AUR usam o yay" : "") + "). Ao fechar, a lista atualiza." }
     }
 
-    readonly property real paneAlpha: Settings.glass ? (Settings.glassAuto ? Settings.glassOpacityAuto : Settings.glassOpacity) / 100 : 1
-    readonly property real cardAlpha: Settings.glass && Settings.glassSplit ? Settings.glassContent / 100 : paneAlpha
+    readonly property real paneAlpha: Settings.glass ? Settings.glassOpacityEff / 100 : 1
+    readonly property real cardAlpha: Settings.glass ? Settings.glassContentEff / 100 : 1
     // cores de previa de cada estilo (estaticas; mudam so com a cor atual ou o wallpaper)
     readonly property var vBase: ThemeColors.primary
     readonly property var vWall: ThemeColors.wall
@@ -170,7 +170,7 @@ SetPage {
                 spacing: 6
                 Repeater { model: 4; delegate: Rectangle { required property int index; width: index === 0 ? 20 : 8; height: 8; radius: 4; color: index === 0 ? Theme.accent : Theme.muted; opacity: index === 0 ? 1 : 0.5 } }
             }
-            UiText { anchors.centerIn: parent; text: "12:34"; color: Theme.text; font.family: Theme.fontNumbers; font.pixelSize: 13; font.weight: Font.DemiBold }
+            UiText { anchors.centerIn: parent; text: "12:34"; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
             Row {
                 anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
                 spacing: 10
@@ -185,7 +185,9 @@ SetPage {
     SetSection {
         title: "Modo"
         icon: "themeAuto"
+        SetRow { visible: !Settings.themeOn; icon: "info"; label: "Modo claro e automático indisponíveis"; description: "Ligue o tema do wallpaper (Tema de cores, logo abaixo)" }
         SetChoice {
+            enabled: Settings.themeOn
             label: ""
             style: "tiles"
             thumbHeight: 64
@@ -293,6 +295,8 @@ SetPage {
                 enabled: Settings.themeOn
                 icon: modelData[2]; label: modelData[0]
                 description: (Settings[modelData[1]] || "") === "" ? "A do esquema" : Settings[modelData[1]]
+                canReset: (Settings[modelData[1]] || "") !== ""
+                onReset: Settings[acRow.modelData[1]] = ""
                 Row {
                     spacing: 4
                     anchors.verticalCenter: parent ? parent.verticalCenter : undefined
@@ -380,9 +384,9 @@ SetPage {
                 UiButton { icon: "eyedropper"; text: picker.running ? "Esc cancela" : "Da tela"; enabled: !picker.running; onClicked: picker.running = true }
             }
             SetRow { sub: true; label: "Cores fixas"; description: "Valem só com o tema de cores desligado" }
-            SetColor { sub: true; mode: "hex"; label: "Moldura e barras (fixa)"; roles: ["background", "surface", "surfaceHigh", "primaryContainer"]; value: Settings.userBarColor; onPicked: v => Settings.userBarColor = v }
-            SetColor { sub: true; mode: "hex"; label: "Texto dos módulos (fixa)"; roles: ["text", "muted", "primary"]; value: Settings.userTextColor; onPicked: v => Settings.userTextColor = v }
-            SetColor { sub: true; mode: "hex"; label: "Destaque (fixa)"; roles: ["primary", "secondary", "tertiary"]; value: Settings.userAccent; onPicked: v => Settings.userAccent = v }
+            SetColor { enabled: !Settings.themeOn; sub: true; mode: "hex"; label: "Moldura e barras (fixa)"; roles: ["background", "surface", "surfaceHigh", "primaryContainer"]; value: Settings.userBarColor; onPicked: v => Settings.userBarColor = v }
+            SetColor { enabled: !Settings.themeOn; sub: true; mode: "hex"; label: "Texto dos módulos (fixa)"; roles: ["text", "muted", "primary"]; value: Settings.userTextColor; onPicked: v => Settings.userTextColor = v }
+            SetColor { enabled: !Settings.themeOn; sub: true; mode: "hex"; label: "Destaque (fixa)"; roles: ["primary", "secondary", "tertiary"]; value: Settings.userAccent; onPicked: v => Settings.userAccent = v }
         }
     }
 
@@ -405,50 +409,6 @@ SetPage {
             from: 0; to: 100; step: 5; unit: " %"; def: 55
             value: Settings.glassRim; onMoved: v => Settings.glassRim = Math.round(v)
         }
-        SetSlider {
-            visible: Settings.glassRim > 0
-            icon: "sparkle"; label: "Largura dos cintilos"; description: "Quanto cada ponto de brilho se estende pela borda"
-            from: 0.3; to: 3; step: 0.1; unit: "×"; def: 1
-            value: Settings.glintLen; onMoved: v => Settings.glintLen = v
-        }
-        SetSlider {
-            visible: Settings.glassRim > 0
-            icon: "sparkle"; label: "Espessura dos cintilos"; description: "Grossura de cada ponto de brilho (o fio de luz continua fino)"
-            from: 0.5; to: 4; step: 0.1; unit: "×"; def: 1
-            value: Settings.glintThick; onMoved: v => Settings.glintThick = v
-        }
-        SetSlider {
-            visible: Settings.glassRim > 0
-            icon: "sparkle"; label: "Frequência dos cintilos"; description: "Quantos pontos de brilho aparecem ao longo da borda"
-            from: 0.3; to: 3; step: 0.1; unit: "×"; def: 1
-            value: Settings.glintFreq; onMoved: v => Settings.glintFreq = v
-        }
-        SetSlider {
-            visible: Settings.glassRim > 0
-            icon: "sparkle"; label: "Intensidade dos cintilos"; description: "Força dos pontos de brilho (0 = só o fio de luz)"
-            from: 0; to: 2; step: 0.1; unit: "×"; def: 1
-            value: Settings.glintPower; onMoved: v => Settings.glintPower = v
-        }
-        SetSlider {
-            visible: Settings.glassRim > 0
-            icon: "sparkle"; label: "Posição dos cintilos"; description: "Desliza os pontos de brilho ao longo da borda"
-            from: 0; to: 400; step: 10; unit: " px"; def: 0
-            value: Settings.glintShift; onMoved: v => Settings.glintShift = Math.round(v)
-        }
-        SetSlider {
-            visible: !Settings.roundCustom
-            icon: "squareRounded"; label: "Arredondamento"; description: "Os cantos de tudo de uma vez: moldura, barras, painéis, miniaturas e janelas (que ficam encaixadas na curva da moldura)"
-            from: 0; to: 125; step: 5; unit: " %"; def: 100
-            value: Settings.roundness; onMoved: v => Settings.roundness = Math.round(v)
-        }
-        SetRow {
-            icon: "tune"; label: "Ajustar cada canto"; description: "Em vez de um controle só, cada parte ganha o próprio arredondamento na página dela (Barras, Início, Avisos, Launcher, Wallpaper)"
-            checked: Settings.roundCustom; onToggled: on => Settings.roundCustom = on
-        }
-        SetRow {
-            icon: "night"; label: "Fundo OLED"; description: "Fundos pretos puros; economizam energia em telas OLED"
-            checked: Settings.uiOled; onToggled: on => Settings.uiOled = on
-        }
         SetExpander {
             visible: Settings.glass
             icon: "tune"; label: "Avançado"; description: "Opacidade automática e camadas separadas"
@@ -466,6 +426,27 @@ SetPage {
                 from: 10; to: 100; step: 5; unit: " %"; def: 60
                 value: Settings.glassContent; onMoved: v => Settings.glassContent = Math.round(v)
             }
+        }
+    }
+
+    // ---- formas e superficies ----
+    SetSection {
+        title: "Formas e superfícies"
+        icon: "squareRounded"
+        SetSlider {
+            visible: !Settings.roundCustom
+            icon: "squareRounded"; label: "Arredondamento"; description: "Os cantos de tudo de uma vez: moldura, barras, painéis, miniaturas e janelas (que ficam encaixadas na curva da moldura)"
+            from: 0; to: 125; step: 5; unit: " %"; def: 100
+            value: Settings.roundness; onMoved: v => Settings.roundness = Math.round(v)
+        }
+        SetRow {
+            icon: "tune"; label: "Ajustar cada canto"; description: "Em vez de um controle só, cada parte ganha o próprio arredondamento na página dela (Barras, Início, Avisos, Launcher, Wallpaper)"
+            checked: Settings.roundCustom; onToggled: on => Settings.roundCustom = on
+        }
+        SetRow {
+            icon: "night"; label: "Fundo OLED"; description: Settings.themeModeEff === "light" ? "Só no tema escuro" : "Fundos pretos puros; economizam energia em telas OLED"
+            enabled: Settings.themeModeEff !== "light"
+            checked: Settings.uiOled; onToggled: on => Settings.uiOled = on
         }
     }
 
@@ -491,7 +472,7 @@ SetPage {
                 sub: true
                 OptionsForm {
                     width: parent.width
-                    schema: [{ key: "fontUi", label: "Interface", type: "font" }, { key: "fontNumbers", label: "Números (relógios)", type: "font" }, { key: "fontTitle", label: "Títulos", type: "font" }, { key: "fontReading", label: "Leitura (notas)", type: "font" }, { key: "fontExpressive", label: "Decorativa (widgets)", type: "font" }, { key: "fontMono", label: "Monoespaçada", type: "font" }]
+                    schema: [{ key: "fontUi", label: "Interface", type: "font" }, { key: "fontTitle", label: "Títulos", type: "font" }, { key: "fontMono", label: "Monoespaçada", type: "font" }]
                     get: k => Settings[k]
                     set: (k, v) => Settings[k] = v
                 }
@@ -614,8 +595,8 @@ SetPage {
             onPicked: v => SysTheme.setCursor(SysTheme.cur.cursor || "Adwaita", v)
         }
         SetRow {
-            visible: Settings.sysCursor !== ""
-            icon: "cog"; label: "O shell cuida do cursor"; description: "Desligue para voltar ao que o seu Hyprland define (vale ao reiniciar a sessão)"
+            enabled: Settings.sysCursor !== ""
+            icon: "cog"; label: "O shell cuida do cursor"; description: Settings.sysCursor !== "" ? "Desligue para voltar ao que o seu Hyprland define (vale ao reiniciar a sessão)" : "Desligado: vale o cursor do seu Hyprland. Escolha um tema acima para o shell cuidar de novo"
             checked: Settings.sysCursor !== ""
             onToggled: on => { if (!on) Settings.sysCursor = "" }
         }
@@ -728,12 +709,28 @@ SetPage {
                     readonly property color ca: ThemeColors.of(Settings.themeBorderA)
                     readonly property color cb: Settings.themeBorderB !== "" ? ThemeColors.of(Settings.themeBorderB) : ca
                     readonly property color ci: ThemeColors.of(Settings.themeBorderIn)
-                    Rectangle {
-                        width: 120; height: 60; radius: 10
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
-                            GradientStop { position: 0; color: Qt.rgba(bprev.ca.r, bprev.ca.g, bprev.ca.b, Settings.themeBorderAlpha / 100) }
-                            GradientStop { position: 1; color: Qt.rgba(bprev.cb.r, bprev.cb.g, bprev.cb.b, Settings.themeBorderAlpha / 100) }
+                    Item {
+                        width: 120; height: 60
+                        // gradiente na direcao do angulo (0 = da esquerda para a direita, horario); parado em uma cor sem a segunda
+                        Canvas {
+                            anchors.fill: parent
+                            readonly property color c1: Qt.rgba(bprev.ca.r, bprev.ca.g, bprev.ca.b, Settings.themeBorderAlpha / 100)
+                            readonly property color c2: Qt.rgba(bprev.cb.r, bprev.cb.g, bprev.cb.b, Settings.themeBorderAlpha / 100)
+                            readonly property real ang: Settings.themeBorderAngle
+                            onC1Changed: requestPaint()
+                            onC2Changed: requestPaint()
+                            onAngChanged: requestPaint()
+                            onPaint: {
+                                const ctx = getContext("2d")
+                                ctx.reset()
+                                const a = ang * Math.PI / 180, cx = width / 2, cy = height / 2
+                                const h = (Math.abs(Math.cos(a)) * width + Math.abs(Math.sin(a)) * height) / 2
+                                const g = ctx.createLinearGradient(cx - Math.cos(a) * h, cy - Math.sin(a) * h, cx + Math.cos(a) * h, cy + Math.sin(a) * h)
+                                g.addColorStop(0, c1); g.addColorStop(1, c2)
+                                ctx.fillStyle = g
+                                ctx.roundedRect(0, 0, width, height, 10, 10)
+                                ctx.fill()
+                            }
                         }
                         Rectangle { anchors.fill: parent; anchors.margins: 3; radius: 8; color: Theme.card
                             UiText { anchors.centerIn: parent; text: "Ativa"; color: Theme.text; font.pixelSize: 12 } }

@@ -294,9 +294,9 @@ SetPage {
         title: "Novos dispositivos"; icon: "devices"
         subtitle: page.scanAdapter?.discovering ? "Procurando por perto por até 30 segundos" : page.bt?.discovering ? "Outro aplicativo está procurando dispositivos" : "Procure dispositivos próximos para parear"
         SetRow {
-            icon: page.bt && page.bt.discovering ? "refresh" : "magic"; label: "Procurar dispositivos"
+            icon: page.bt && page.bt.discovering ? "refresh" : "search"; label: "Procurar dispositivos"
             description: page.bt && page.bt.discovering ? "Deixe o aparelho em modo de pareamento" : "Gasta o rádio do Bluetooth; use só para parear"
-            UiButton { icon: page.bt && page.bt.discovering ? "close" : "magic"; text: page.bt && page.bt.discovering ? "Parar" : "Procurar"; kind: page.bt && page.bt.discovering ? "normal" : "accent"; onClicked: page.scanToggle() }
+            UiButton { icon: page.bt && page.bt.discovering ? "close" : "search"; text: page.bt && page.bt.discovering ? "Parar" : "Procurar"; kind: page.bt && page.bt.discovering ? "normal" : "accent"; onClicked: page.scanToggle() }
         }
         SetRow { visible: !!page.bt && page.bt.discovering && page.found.length === 0; sub: true; icon: "info"; label: "Nada por perto ainda"; description: "Deixe o aparelho em modo de pareamento e espere alguns segundos" }
         SetBlock {

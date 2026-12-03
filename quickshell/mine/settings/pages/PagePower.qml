@@ -28,7 +28,7 @@ SetPage {
         property string tabKey: "lock"
         visible: page.tab === "lock"
         title: "Tela de bloqueio"; icon: "lock"
-        subtitle: "Super + L; a senha é verificada pelo sistema, como no login"
+        subtitle: "A senha é verificada pelo sistema, como no login"
         SetRow {
             icon: "eye"; label: "Prévia"; description: "Veja a tela sem bloquear de verdade"
             UiButton { icon: "eye"; text: "Prévia"; kind: "accent"; onClicked: { Settings.settingsOpen = false; Quickshell.execDetached(["qs", "-c", "mine", "ipc", "call", "lockpreview", "toggle"]) } }
@@ -72,7 +72,7 @@ SetPage {
         SetSlider { icon: "lock"; label: "Bloquear depois de"; from: 0; to: 60; unit: " min"; zeroLabel: "Nunca"; def: 0; value: Settings.idleLock; onMoved: v => Settings.idleLock = Math.round(v) }
         SetSlider { icon: "monitor"; label: "Apagar a tela depois de"; from: 0; to: 90; unit: " min"; zeroLabel: "Nunca"; def: 0; value: Settings.idleScreenOff; onMoved: v => Settings.idleScreenOff = Math.round(v) }
         SetSlider { icon: "sleep"; label: "Suspender depois de"; from: 0; to: 240; step: 5; unit: " min"; zeroLabel: "Nunca"; def: 0; value: Settings.idleSuspend; onMoved: v => Settings.idleSuspend = Math.round(v / 5) * 5 }
-        SetRow { icon: "music"; label: "Não contar enquanto toca música"; description: "Pausar por um tempo: qs -c mine ipc call idle hold"; checked: Settings.idleMedia; onToggled: on => Settings.idleMedia = on }
+        SetRow { icon: "music"; label: "Não contar enquanto toca música"; description: "Música tocando segura o bloqueio, a tela e a suspensão"; checked: Settings.idleMedia; onToggled: on => Settings.idleMedia = on }
     }
 
     // ---- polkit ----
@@ -81,11 +81,11 @@ SetPage {
         visible: page.tab === "lock"
         title: "Senha de administrador (polkit)"; icon: "shieldLock"
         subtitle: "Pedidos de permissão (montar disco, instalar) aparecem num cartão do shell"
-        SetRow { icon: "lock"; label: "Usar sempre o shell para os pedidos de senha"; description: SysAct.shellAgent && !Settings.polkitOn ? "Já está em uso: nenhum outro agente está rodando" : "Desligado, o shell só assume quando nenhum outro agente está rodando"; checked: Settings.polkitOn; onToggled: on => Settings.polkitOn = on }
+        SetRow { icon: "lock"; label: "Usar sempre o shell para os pedidos de senha"; description: Settings.polkitOn ? "O shell atende sempre os pedidos de senha" : (SysAct.shellAgent ? "Já está em uso: nenhum outro programa de senha está rodando" : "O shell só assume quando nenhum outro programa de senha está rodando"); checked: Settings.polkitOn; onToggled: on => Settings.polkitOn = on }
         SetRow {
             visible: SysAct.shellAgent
             sub: true; label: Settings.polkitRegistered ? "Ativo: os pedidos vão aparecer aqui" : "Não deu para registrar"
-            description: Settings.polkitRegistered ? "" : "Outro agente (talvez o polkit-gnome do execs.lua) já roda; tire-o do autostart"
+            description: Settings.polkitRegistered ? "" : "Outro programa de senha de administrador já está rodando; feche-o para o shell assumir"
         }
     }
 
@@ -94,12 +94,12 @@ SetPage {
         property string tabKey: "power"
         visible: page.tab === "power"
         title: "Menu de energia"; icon: "power"
-        subtitle: "Ctrl + Alt + Del, o botão no Início ou o módulo Energia nas barras"
+        subtitle: "O botão no Início, o módulo Energia nas barras ou o atalho de teclado"
         SetRow { icon: "play"; label: "Abrir o menu"; UiButton { text: "Abrir"; kind: "accent"; onClicked: { Settings.settingsOpen = false; Power.menuOpen = true } } }
         SetSlider {
             icon: "timer"; label: "Confirmação antes de agir"
             description: Settings.powerConfirm > 0 ? "Uma contagem aparece no botão; clique de novo para agir na hora" : "A ação acontece no primeiro clique"
-            from: 0; to: 10; unit: " s"; zeroLabel: "Sem contagem"; def: 0; value: Settings.powerConfirm; onMoved: v => Settings.powerConfirm = Math.round(v)
+            from: 0; to: 10; unit: " s"; zeroLabel: "Sem contagem"; def: 3; value: Settings.powerConfirm; onMoved: v => Settings.powerConfirm = Math.round(v)
         }
         SetExpander {
             icon: "animation"; label: "Animação do menu"
@@ -168,8 +168,8 @@ SetPage {
         title: "Bateria"; icon: "battery"
         subtitle: "Avisos e ações quando a carga fica baixa"
         SetRow { icon: "bell"; label: "Avisar com notificação"; checked: Settings.batNotify; onToggled: on => Settings.batNotify = on }
-        SetSlider { icon: "batteryAlert"; label: "Nível de bateria baixa"; description: "Avisa quando a carga chega a esse valor"; from: 5; to: 50; unit: " %"; value: Settings.batLow; onMoved: v => Settings.batLow = Math.round(v) }
-        SetSlider { icon: "batteryAlert"; label: "Nível de bateria crítica"; description: "Último aviso, antes de a bateria acabar"; from: 1; to: 20; unit: " %"; value: Settings.batCritical; onMoved: v => Settings.batCritical = Math.round(v) }
+        SetSlider { icon: "batteryAlert"; label: "Nível de bateria baixa"; description: "Avisa quando a carga chega a esse valor"; from: 5; to: 50; unit: " %"; value: Settings.batLow; onMoved: v => { Settings.batLow = Math.round(v); if (Settings.batCritical > Settings.batLow) Settings.batCritical = Settings.batLow } }
+        SetSlider { icon: "batteryAlert"; label: "Nível de bateria crítica"; description: "Último aviso, antes de a bateria acabar"; from: 1; to: Math.min(20, Settings.batLow); unit: " %"; value: Settings.batCritical; onMoved: v => Settings.batCritical = Math.round(v) }
         SetExpander {
             icon: "tune"; label: "Avançado"; description: "Carga completa, suspender na carga crítica e aviso de periféricos"
             SetRow { sub: true; label: "Avisar quando carregar por completo"; checked: Settings.batFullNotify; onToggled: on => Settings.batFullNotify = on }

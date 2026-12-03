@@ -435,14 +435,14 @@ SetPage {
             description: Settings.lockWallpaper ? Settings.lockWallpaper.split("/").pop() : "Usa o mesmo da área de trabalho"
             canReset: Settings.lockWallpaper !== ""
             onReset: Settings.lockWallpaper = ""
-            UiButton { icon: "eye"; kind: "ghost"; onClicked: Quickshell.execDetached(["qs", "-c", "mine", "ipc", "call", "lockpreview", "toggle"]) }
+            UiButton { icon: "eye"; text: "Prévia"; kind: "ghost"; onClicked: Quickshell.execDetached(["qs", "-c", "mine", "ipc", "call", "lockpreview", "toggle"]) }
             UiButton { icon: "folderOpen"; text: "Escolher imagem"; onClicked: Pick.image("Wallpaper da tela de bloqueio", p => Settings.lockWallpaper = p) }
         }
     }
 
     // ---- seletor ----
     SetSection {
-        title: "Seletor (Super + W)"
+        title: "Seletor de wallpaper"
         icon: "carousel"
         // como o seletor aparece vem primeiro (igual ao Launcher, Inicio e Notificacoes); o ajuste fino fica no expansor
         SetRow { icon: "dock"; label: "Acoplado à moldura"; description: "Sai da borda como uma barra. Desligado, flutua perto dela"; checked: Settings.wpPickerDocked; onToggled: on => Settings.wpPickerDocked = on }

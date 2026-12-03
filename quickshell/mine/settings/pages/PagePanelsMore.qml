@@ -1,5 +1,5 @@
 // Painel "Tela e cantos" (secoes do kit dentro da pagina Paineis): visao geral (grade de workspaces), barra lateral esquerda,
-// luz noturna, protecao contra clarao, cantos ativos e equalizador.
+// luz noturna, protecao contra clarao e cantos ativos (o equalizador mora na pagina Som).
 import QtQuick
 import qs.config
 import qs.services
@@ -9,6 +9,12 @@ import qs.ui
 Column {
     spacing: SetK.xl
 
+    // horario da luz noturna: 0-23 h e 0-59 min; "7:05" vira "07:05"
+    function timeOk(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(t.trim()); return !!m && +m[1] < 24 && +m[2] < 60 }
+    function padTime(t) { return t.trim().replace(/^(\d):/, "0$1:") }
+    // maior "Tamanho de cada workspace" que ainda muda algo: acima disso a grade ja ocupa a tela (0,9 da largura, 0,82 da altura)
+    readonly property int overviewMaxScale: Math.max(5, Math.floor(Math.min(90 / Settings.overviewCols, 82 / Settings.overviewRows)))
+
     SetSection {
         title: "Visão geral"; icon: "layers"; subtitle: "A grade com todos os workspaces; abre pela ação Visão geral"
         SetRow { icon: "layers"; label: "Usar a visão geral"; description: "Mostra todos os workspaces numa grade para escolher um"; checked: Settings.overviewOn; onToggled: on => Settings.overviewOn = on }
@@ -16,7 +22,7 @@ Column {
         SetSlider { icon: "view_column"; label: "Colunas"; from: 1; to: 8; def: 5; ticks: true; value: Settings.overviewCols; onMoved: v => Settings.overviewCols = Math.round(v) }
         SetExpander {
             icon: "tune"; label: "Avançado"; description: "Tamanho de cada workspace e ordem da grade"
-            SetSlider { sub: true; label: "Tamanho de cada workspace"; description: "Automático: o shell escolhe o tamanho"; from: 0; to: 40; unit: " %"; zeroLabel: "Automático"; def: 0; value: Settings.overviewScale; onMoved: v => Settings.overviewScale = Math.round(v) }
+            SetSlider { sub: true; label: "Tamanho de cada workspace"; description: "Automático: o shell escolhe o tamanho"; from: 0; to: overviewMaxScale; unit: " %"; zeroLabel: "Automático"; def: 0; value: Settings.overviewScale; onMoved: v => Settings.overviewScale = Math.round(v) }
             SetRow { sub: true; label: "Da direita para a esquerda"; description: "Inverte a ordem dos workspaces na grade"; checked: Settings.overviewRtl; onToggled: v => Settings.overviewRtl = v }
             SetRow { sub: true; label: "De baixo para cima"; description: "Começa a contar pela linha de baixo"; checked: Settings.overviewBtt; onToggled: v => Settings.overviewBtt = v }
         }
@@ -33,24 +39,25 @@ Column {
         SetRow { visible: !NightLight.available; icon: "info"; label: "Falta o programa da luz noturna"; description: "O hyprsunset não está instalado."
             below: DetailsLine { cmd: "sudo pacman -S hyprsunset" } }
         SetRow {
+            enabled: NightLight.available
             icon: NightLight.active ? "sun" : "night"; label: NightLight.active ? "Desligar agora" : "Ligar agora"; description: "Também pelo clique direito no botão Luz noturna do painel"
             UiButton { text: NightLight.active ? "Desligar" : "Ligar"; kind: NightLight.active ? "ghost" : "accent"; onClicked: NightLight.toggle() }
         }
-        SetSlider { icon: "thermo"; label: "Temperatura"; description: "Menor = mais quente"; from: 1200; to: 6500; step: 100; unit: " K"; def: 4500; value: Settings.nightTemp; onMoved: v => Settings.nightTemp = Math.round(v / 100) * 100 }
-        SetSlider { icon: "sun"; label: "Brilho"; description: "Reduz o brilho da imagem junto com a cor"; from: 25; to: 100; unit: " %"; def: 100; value: Settings.nightGamma; onMoved: v => NightLight.setGamma(Math.round(v)) }
-        SetRow { icon: "timer"; label: "Ligar sozinha no horário"; checked: Settings.nightAuto; onToggled: on => Settings.nightAuto = on }
+        SetSlider { enabled: NightLight.available; icon: "thermo"; label: "Temperatura"; description: "Menor = mais quente"; from: 1200; to: 6500; step: 100; unit: " K"; def: 4500; value: Settings.nightTemp; onMoved: v => Settings.nightTemp = Math.round(v / 100) * 100 }
+        SetSlider { enabled: NightLight.available; icon: "sun"; label: "Brilho"; description: "Reduz o brilho da imagem junto com a cor"; from: 25; to: 100; unit: " %"; def: 100; value: Settings.nightGamma; onMoved: v => NightLight.setGamma(Math.round(v)) }
+        SetRow { enabled: NightLight.available; icon: "timer"; label: "Ligar sozinha no horário"; checked: Settings.nightAuto; onToggled: on => Settings.nightAuto = on }
         SetRow {
-            visible: Settings.nightAuto
-            sub: true; label: "Das … às …"
-            UiField { width: 70; text: Settings.nightFrom; horizontalAlignment: Text.AlignHCenter; onEditingFinished: if (/^\d{1,2}:\d{2}$/.test(text)) Settings.nightFrom = text }
+            visible: Settings.nightAuto; enabled: NightLight.available
+            sub: true; label: "Horário"; description: "De uma hora a outra, no formato 19:00"
+            UiField { width: 70; text: Settings.nightFrom; horizontalAlignment: Text.AlignHCenter; onEditingFinished: { if (timeOk(text)) Settings.nightFrom = padTime(text); text = Qt.binding(() => Settings.nightFrom) } }
             UiText { text: "às"; color: Theme.muted; font.pixelSize: 13 }
-            UiField { width: 70; text: Settings.nightTo; horizontalAlignment: Text.AlignHCenter; onEditingFinished: if (/^\d{1,2}:\d{2}$/.test(text)) Settings.nightTo = text }
+            UiField { width: 70; text: Settings.nightTo; horizontalAlignment: Text.AlignHCenter; onEditingFinished: { if (timeOk(text)) Settings.nightTo = padTime(text); text = Qt.binding(() => Settings.nightTo) } }
         }
     }
 
     SetSection {
         title: "Proteção contra clarão"; icon: "sun"
-        SetRow { icon: "sun"; label: "Escurecer clarões"; description: "Se a tela inteira clareia de repente (site branco), ela escurece um pouco"; checked: Settings.antiFlash; onToggled: on => Settings.antiFlash = on }
+        SetRow { icon: "sun"; label: "Escurecer clarões"; description: "Escurece a tela quando um site branco aparece de repente; usa mais a placa de vídeo"; checked: Settings.antiFlash; onToggled: on => Settings.antiFlash = on }
         SetSlider { visible: Settings.antiFlash; icon: "gauge"; label: "Intensidade"; description: "Quanto a tela escurece"; from: 0; to: 100; unit: " %"; def: 50; value: Settings.antiFlashStrength; onMoved: v => Settings.antiFlashStrength = Math.round(v) }
     }
 
@@ -96,10 +103,5 @@ Column {
             SetSlider { sub: true; label: "Altura da zona"; from: 1; to: 60; unit: " px"; def: 4; value: Settings.hotCornerH; onMoved: v => Settings.hotCornerH = Math.round(v) }
             SetRow { sub: true; label: "Mostrar as zonas"; description: "Pinta a área de cada canto"; checked: Settings.hotCornerVisualize; onToggled: on => Settings.hotCornerVisualize = on }
         }
-    }
-
-    SetSection {
-        title: "Equalizador"; icon: "wave"; subtitle: "Efeitos de áudio pelo EasyEffects"
-        SetRow { icon: "wave"; label: "Equalizador e presets"; description: "Fica na página Som"; link: true; onClicked: { Settings.settingsReveal = "Equalizador"; Settings.settingsPage = "sound" } }
     }
 }

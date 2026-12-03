@@ -55,6 +55,7 @@ SetPage {
                     }
                 }
                 UiSeg {
+                    enabled: Settings.themeOn; opacity: enabled ? 1 : 0.45   // claro e auto so existem com o tema do wallpaper (ver Tema e cores)
                     options: [["dark", "Escuro", "night"], ["light", "Claro", "sun"], ["auto", "Auto", "themeAuto"]]
                     value: Settings.themeMode
                     onPicked: v => Settings.themeMode = v

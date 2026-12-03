@@ -99,7 +99,7 @@ SetPage {
         visible: page.tab === "look"
         title: "Espaços e bordas"; icon: "window"
         subtitle: page.nChanged > 0 ? (page.nChanged === 1 ? "1 ajuste seu por cima" : page.nChanged + " ajustes seus por cima") + " dos arquivos do Hyprland" : "Valem na hora; \"Restaurar\" volta ao que está nos arquivos do Hyprland"
-        SetHypr { keys: ["general:gaps_in", "general:gaps_out", "mine:single_gaps_out", "general:border_size", "decoration:rounding", "decoration:active_opacity"] }
+        SetHypr { keys: ["general:gaps_in", "general:gaps_out", "mine:single_gaps_out", "general:border_size"].concat(Settings.roundCustom ? ["decoration:rounding"] : []).concat(["decoration:active_opacity"]) }
         SetExpander {
             icon: "tune"; label: "Avançado"; description: "Forma dos cantos, opacidade das outras janelas e espaço entre workspaces"
             SetHypr { sub: true; keys: ["decoration:rounding_power", "decoration:inactive_opacity", "general:gaps_workspaces"] }
@@ -147,7 +147,7 @@ SetPage {
         SetRow { enabled: Settings.blurManaged; icon: "blur"; label: "Desfoque ligado"; description: "Desfoca o que fica atrás de janelas e painéis translúcidos"; checked: Settings.blurEnabled; onToggled: on => Settings.blurEnabled = on }
         SetSlider { enabled: Settings.blurManaged; icon: "resize"; label: "Tamanho"; from: 1; to: 20; def: 3; value: Settings.blurSize; onMoved: v => Settings.blurSize = Math.round(v) }
         SetSlider { enabled: Settings.blurManaged; icon: "layers"; label: "Passes"; description: "Mais passes dão um desfoque mais suave, mas gastam mais da placa de vídeo"; from: 1; to: 8; def: 4; value: Settings.blurPasses; onMoved: v => Settings.blurPasses = Math.round(v) }
-        SetRow { enabled: Settings.blurManaged; icon: "wallpaper"; label: "Vidro leve na moldura"; description: "A moldura e os painéis desfocam só o wallpaper, já pronto, em vez de tudo o que está atrás: gasta bem menos da placa de vídeo. Sobre janelas, o vidro mostra o wallpaper"; checked: Settings.frameXray; onToggled: on => Settings.frameXray = on }
+        SetRow { icon: "wallpaper"; label: "Vidro leve na moldura"; description: "A moldura e os painéis desfocam só o wallpaper, já pronto, em vez de tudo o que está atrás: gasta bem menos da placa de vídeo. Sobre janelas, o vidro mostra o wallpaper"; checked: Settings.frameXray; onToggled: on => Settings.frameXray = on }
         SetExpander {
             enabled: Settings.blurManaged
             icon: "tune"; label: "Avançado"; description: "Ruído, contraste, brilho e vibração de cor do desfoque"
@@ -163,11 +163,6 @@ SetPage {
         title: "Desfoque da moldura"; icon: "grain"
         subtitle: "Só da moldura e das barras; a força segue o desfoque das janelas"
         SetRow { icon: "blur"; label: "Desfocar o fundo da moldura"; description: "Borra o que fica atrás da moldura e das barras"; checked: Settings.shellBlur; onToggled: on => Settings.shellBlur = on }
-        SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Limite de transparência e grão do desfoque da moldura"
-            SetSlider { sub: true; label: "Limite de transparência"; description: "Abaixo dessa opacidade, a moldura não é desfocada"; from: 0; to: 90; unit: " %"; value: Settings.shellIgnoreAlpha; onMoved: v => Settings.shellIgnoreAlpha = Math.round(v) }
-            SetSlider { sub: true; label: "Grão"; description: "Textura fina sobre o desfoque da moldura"; from: 0; to: 20; unit: " %"; value: Settings.shellGrain; onMoved: v => Settings.shellGrain = Math.round(v) }
-        }
     }
 
     // ---- janelas tradicionais: soltas, barra so com botoes (plugin minebars), gelatina ----
@@ -185,6 +180,7 @@ SetPage {
             readonly property var why: ({
                 "sem compilador": "falta o compilador: instale os pacotes base-devel (sudo pacman -S --needed base-devel).",
                 "sem cabecalhos": "faltam os arquivos de desenvolvimento do Hyprland, que vêm no pacote hyprland.",
+                "cabecalhos incompativeis": "os cabeçalhos disponíveis diferem da sessão. A versão anterior pode continuar em uso.",
                 "versao diferente": "o Hyprland foi atualizado e a sessão ainda roda o antigo. Eles voltam no próximo login.",
                 "compilacao falhou": "a compilação do plugin falhou. Log em ~/.local/share/quickshell-mine/minebars/build.log.",
                 "nao carregou": "o Hyprland recusou o plugin. Veja o log em ~/.local/share/quickshell-mine/minebars/build.log."
@@ -198,7 +194,7 @@ SetPage {
         property string tabKey: "classic"
         visible: page.tab === "classic" && !!HyprConf.value("mine:float_all")
         title: "Barra de botões"; icon: "tune"
-        subtitle: "Maximizar prende a janela no espaço entre a moldura e as barras; de novo, solta no tamanho de antes"
+        subtitle: "Cada janela maximizada ocupa a área útil. Restaurar devolve seu tamanho e posição."
         SetHypr { keys: ["mine:bars_style"] }
         SetHypr { visible: HyprConf.value("mine:bars_style") === "mac"; keys: ["mine:bars_mac_colors"] }
         SetHypr { keys: ["mine:bars_side", "mine:bars_hover", "mine:bars_height", "mine:bars_detect", "mine:bars_app_headers"] }
@@ -247,10 +243,9 @@ SetPage {
     // ---- widgets da area de trabalho (sombra) ----
     SetSection {
         property string tabKey: "look"
-        visible: page.tab === "look"
+        visible: page.tab === "look" && Settings.desktopShadow
         title: "Sombra dos widgets"; icon: "dashboard"
-        subtitle: "Nos widgets sem fundo ela deixa o texto legível sobre qualquer wallpaper"
-        SetRow { icon: "dashboard"; label: "Sombra nos widgets"; checked: Settings.desktopShadow; onToggled: on => Settings.desktopShadow = on }
+        subtitle: "Nos widgets sem fundo ela deixa o texto legível sobre qualquer wallpaper; liga e desliga em Área de trabalho"
         SetChoice {
             visible: Settings.desktopShadow
             icon: "palette"; label: "Cor"

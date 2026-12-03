@@ -119,7 +119,7 @@ SetPage {
                     visible: Terminal.lookOk
                     OptionsForm {
                         width: parent.width
-                        schema: [{ key: "font", label: "Fonte", icon: "font", type: "font" }]
+                        schema: [{ key: "font", label: "Fonte", icon: "font", type: "font", emptyText: "A do terminal" }]
                         get: k => Terminal.look("font") || ""
                         set: (k, v) => Terminal.setLook("font", v || undefined)
                     }

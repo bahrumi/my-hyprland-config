@@ -124,7 +124,8 @@ SetPage {
             icon: "micOff"; label: "Silenciar o microfone"; checked: !!a && a.muted
             onToggled: on => { if (a) a.muted = on }
         }
-        // medidor ao vivo: um pw-cat + script so enquanto a pagina esta visivel e o microfone nao esta mudo
+        // medidor ao vivo: o script (que roda o pw-cat) so existe enquanto a pagina esta visivel e o microfone nao esta mudo; sem pw-cat ou sem
+        // microfone o script sai com erro e o rotulo avisa
         SetBlock {
             id: meter
             visible: !!page.source
@@ -137,7 +138,7 @@ SetPage {
                 running: meter.on
                 onRunningChanged: if (running) meter.fail = false
                 onExited: code => { if (meter.on && code !== 0) meter.fail = true }
-                command: ["sh", "-c", 'exec pw-cat --record --rate 8000 --channels 1 --format s16 --latency 100ms - 2>/dev/null | exec python3 "$1"', "sh", Quickshell.shellPath("scripts/miclevel.py")]
+                command: ["python3", Quickshell.shellPath("scripts/miclevel.py")]   // o script e dono do pw-cat: ele morre junto (sem sobrar gravando)
                 stdout: SplitParser { onRead: line => meter.level = Math.max(0, Math.min(100, parseInt(line) || 0)) }
             }
             Item {

@@ -11,6 +11,13 @@ SetPage {
     title: "Ferramentas"
     subtitle: "Captura, gravação de tela, prateleira de arquivos e painel de jogo"
 
+    // idiomas da traducao da tela (a mesma lista do tradutor da barra lateral, left/LeftTranslator.qml, sem "Detectar")
+    readonly property var langs: [["pt", "Português"], ["en", "Inglês"], ["es", "Espanhol"], ["fr", "Francês"], ["de", "Alemão"],
+        ["it", "Italiano"], ["ja", "Japonês"], ["ko", "Coreano"], ["zh", "Chinês"], ["ru", "Russo"], ["ar", "Árabe"], ["hi", "Hindi"], ["tr", "Turco"],
+        ["nl", "Holandês"], ["pl", "Polonês"], ["uk", "Ucraniano"], ["sv", "Sueco"], ["el", "Grego"], ["he", "Hebraico"], ["id", "Indonésio"],
+        ["vi", "Vietnamita"], ["th", "Tailandês"], ["fa", "Persa"], ["la", "Latim"]]
+    function langName(c) { return (langs.find(l => l[0] === c) ?? [c, c])[1] }
+
     // ---- captura ----
     SetSection {
         title: "Captura"; icon: "camera"
@@ -26,21 +33,32 @@ SetPage {
             }
         }
         SetRow {
-            icon: "folder"; label: "Pasta das capturas"; description: "Vazio: só copia para a área de transferência, sem salvar"
-            UiField { width: 240; text: Settings.shotDir; placeholderText: "$PICTURES/Screenshots"; onEditingFinished: Settings.shotDir = text.trim() }
+            icon: "folder"; label: "Pasta das capturas"; description: "Vazio: a área só é copiada e a tela inteira vai para " + Xdg.pictures.replace(Quickshell.env("HOME"), "~") + "/Screenshots"
+            UiField { width: 240; text: Settings.shotDir; placeholderText: "Vazio: só copiar"; onEditingFinished: Settings.shotDir = text.trim() }
         }
         SetRow { visible: Capture.lastMsg !== ""; icon: "info"; label: "Última"; description: Capture.lastMsg }
         SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Contornos e linhas-guia do seletor, busca por imagem, tradução e comando do Print Screen"
+            icon: "tune"; label: "Avançado"; description: "Contornos e linhas-guia do seletor, busca por imagem e idioma da tradução"
             summary: [Settings.regionOutlines ? "Contornos" : "", Settings.regionAimLines ? "Linhas-guia" : ""].filter(s => s).join(" · ") || "Tudo desligado"
             SetRow { sub: true; label: "Contornar todas as janelas"; description: "No seletor de área, desenha o contorno de cada janela"; checked: Settings.regionOutlines; onToggled: on => Settings.regionOutlines = on }
             SetRow { sub: true; label: "Linhas-guia seguindo o cursor"; description: "No seletor de área, duas linhas que cruzam no cursor"; checked: Settings.regionAimLines; onToggled: on => Settings.regionAimLines = on }
             SetRow { sub: true; label: "Endereço da busca por imagem"; description: "A imagem enviada vai no fim do endereço"; UiField { width: 260; text: Settings.imageSearchUrl; placeholderText: "https://lens.google.com/uploadbyurl?url="; onEditingFinished: Settings.imageSearchUrl = text.trim() } }
-            SetRow { sub: true; label: "Traduzir para"; description: "Código do idioma, por exemplo pt ou en"; UiField { width: 80; text: Settings.translateTarget; placeholderText: "pt"; onEditingFinished: Settings.translateTarget = text.trim() || "pt" } }
             SetRow {
-                sub: true; label: "Comando para o atalho Print Screen"; description: "Troque o comando do atalho nos arquivos do Hyprland: qs -c mine ipc call region open copy"
-                UiButton { icon: "copy"; text: "Copiar"; kind: "ghost"; onClicked: Quickshell.execDetached(["sh", "-c", 'printf "%s" "$1" | wl-copy', "sh", "qs -c mine ipc call region open copy"]) }
+                sub: true; label: "Traduzir para"; description: "O mesmo idioma do tradutor do painel: " + page.langName(Settings.screenTranslationTarget)
+                below: Flow {
+                    width: parent ? parent.width : 300; spacing: 6; bottomPadding: SetK.sm
+                    Repeater {
+                        model: page.langs
+                        delegate: UiButton {
+                            required property var modelData
+                            text: modelData[1]
+                            checked: Settings.screenTranslationTarget === modelData[0]
+                            onClicked: { Settings.trTarget = modelData[0]; Settings.translateTarget = "" }
+                        }
+                    }
+                }
             }
+            SetRow { sub: true; label: "Atalhos de captura"; description: "Print Screen e os outros ficam em Atalhos de teclado"; link: true; onClicked: Settings.settingsPage = "keys" }
         }
     }
 
@@ -50,7 +68,7 @@ SetPage {
         subtitle: Recorder.active ? "Gravando " + Recorder.elapsed : "A tela inteira ou uma área (ação Gravar do seletor, botão do Início ou módulo da barra)"
         SetRow {
             icon: Recorder.active ? "stopCircle" : "recordRec"; label: Recorder.active ? "Gravando " + Recorder.elapsed : "Gravar a tela inteira"
-            UiButton { icon: Recorder.active ? "pause" : "monitor"; text: Recorder.active ? "Parar" : "Gravar"; kind: Recorder.active ? "danger" : "accent"; onClicked: { if (Recorder.active) Recorder.stop(); else { Settings.settingsOpen = false; Qt.callLater(() => Recorder.start(false)) } } }
+            UiButton { icon: Recorder.active ? "stopCircle" : "monitor"; text: Recorder.active ? "Parar" : "Gravar"; kind: Recorder.active ? "danger" : "accent"; onClicked: { if (Recorder.active) Recorder.stop(); else { Settings.settingsOpen = false; Qt.callLater(() => Recorder.start(false)) } } }
             UiButton { icon: "folderOpen"; text: "Abrir a pasta"; kind: "ghost"; onClicked: Qt.openUrlExternally("file://" + Recorder.dir) }
         }
         SetChoice {
@@ -77,7 +95,7 @@ SetPage {
         title: "Painel de jogo"; icon: "gamepad"
         subtitle: "Mini-janelas por cima de tudo: mira, notas, imagem, gravação, volume e sistema"
         SetRow {
-            icon: "gamepad"; label: "Abrir o painel"; description: "Aberto você move e fixa; as fixadas não pegam o mouse. Atalho sugerido: Super+G"
+            icon: "gamepad"; label: "Abrir o painel"; description: "Aberto você move e fixa; as fixadas não pegam o mouse."
             UiButton { text: "Abrir"; kind: "accent"; onClicked: { Settings.settingsOpen = false; Quickshell.execDetached(["qs", "-c", "mine", "ipc", "call", "overlay", "open"]) } }
         }
         SetSlider { icon: "opacity"; label: "Opacidade das janelas fixadas"; from: 20; to: 100; unit: " %"; value: Settings.overlayPinnedOpacity; onMoved: v => Settings.overlayPinnedOpacity = Math.round(v) }

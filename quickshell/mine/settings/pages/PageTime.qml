@@ -171,10 +171,5 @@ SetPage {
         subtitle: "O layout do teclado fica em Mouse e teclado; o idioma do sistema é só leitura"
         SetRow { icon: "keyboard"; label: "Layouts do teclado"; description: "Layout, variante e troca de layout"; link: true; onClicked: { Settings.settingsReveal = "Teclado"; Settings.settingsPage = "input" } }
         SetRow { icon: "web"; label: "Idioma do sistema"; description: page.loc["System Locale"] || "—" }
-        SetRow { icon: "keyboard"; label: "Teclado em modo texto"; description: page.loc["VC Keymap"] || "—" }
-        SetRow {
-            icon: "keyboard"; label: "Teclado na sessão gráfica"
-            description: page.loc["X11 Layout"] ? page.loc["X11 Layout"] + (page.loc["X11 Variant"] ? " · " + page.loc["X11 Variant"] : "") + (page.loc["X11 Model"] ? " · modelo " + page.loc["X11 Model"] : "") : "—"
-        }
     }
 }
