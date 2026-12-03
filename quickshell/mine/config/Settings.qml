@@ -435,6 +435,9 @@ Singleton {
         { name: "Ênfase (saída)", x1: 30, y1: 0, x2: 80, y2: 15, duration: 400, builtin: true },
         { name: "Saída rápida", x1: 30, y1: 0, x2: 80, y2: 15, duration: 220, builtin: true },
         { name: "Padrão M3", x1: 20, y1: 0, x2: 0, y2: 100, duration: 500, builtin: true },
+        // as do Caelestia (tokens expressive do Material 3): passa uns % do ponto e assenta, sem esticar o painel
+        { name: "Expressiva", x1: 38, y1: 121, x2: 22, y2: 100, duration: 500, builtin: true },
+        { name: "Expressiva rápida", x1: 42, y1: 167, x2: 21, y2: 90, duration: 350, builtin: true },
         { name: "Mola", type: "spring", mass: 1, stiffness: 238, dampening: 24.2, builtin: true },
         { name: "Mola macia", type: "spring", mass: 1, stiffness: 170, dampening: 26, builtin: true },
         { name: "Mola elástica", type: "spring", mass: 1, stiffness: 320, dampening: 15, builtin: true },
