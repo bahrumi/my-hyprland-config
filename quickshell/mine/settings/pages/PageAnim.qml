@@ -165,14 +165,14 @@ SetPage {
                                 required property var modelData
                                 readonly property bool open: page.openRow === modelData.id
                                 width: parent.width
-                                opacity: grp.isHypr && !page.hypr ? 0.45 : 1
+                                opacity: grp.isHypr && !page.hypr && modelData.id !== "hyprWorkspaces" ? 0.45 : 1   // a troca de workspace tem estilo proprio e vale mesmo com o Hyprland desligado
                                 SetRow {
                                     sub: true; divider: true; rowClick: true
                                     label: row.modelData.label
                                     onClicked: page.openRow = row.open ? "" : row.modelData.id
                                     Chip { phase: "abrir"; visible: !!row.modelData.phases; name: Motion.nameFor(row.modelData.id, false) }
                                     Chip { phase: row.modelData.phases ? "fechar" : ""; name: Motion.nameFor(row.modelData.id, !!row.modelData.phases) }
-                                    UiButton { visible: Motion.canTest(row.modelData.id); icon: "play"; kind: "ghost"; onClicked: Motion.test(row.modelData.id) }
+                                    UiButton { visible: Motion.canTest(row.modelData.id); icon: "play"; kind: "ghost"; onClicked: Motion.test(row.modelData.id); SetTip { text: "Testar" } }
                                     UiIcon { name: "chevDown"; size: 18; color: Theme.muted; rotation: row.open ? 180 : 0 }
                                 }
                                 Loader {
@@ -240,14 +240,14 @@ SetPage {
                 color: Theme.card; border.width: 0; clip: true
                 UiText { x: 12; y: 8; text: "Deslizar"; color: Theme.muted; font.pixelSize: 11; font.weight: Font.DemiBold }
                 Rectangle { x: 16; width: parent.width - 32; y: parent.height * 0.62; height: 4; radius: 2; color: Theme.cardHi }
-                Rectangle { width: 24; height: 24; radius: 8; y: parent.height * 0.62 - 10; x: 16 + demos.t * (parent.width - 32 - width); color: "transparent"; border.width: 1.5; border.color: Qt.rgba(1, 1, 1, 0.25) }
+                Rectangle { width: 24; height: 24; radius: 8; y: parent.height * 0.62 - 10; x: 16 + demos.t * (parent.width - 32 - width); color: "transparent"; border.width: 1.5; border.color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.3) }
                 Rectangle { width: 24; height: 24; radius: 8; y: parent.height * 0.62 - 10; x: 16 + demos.e * (parent.width - 32 - width); color: Theme.accent }
             }
             Rectangle {   // crescer
                 width: parent.width; height: demos.bh; radius: 12
                 color: Theme.card; border.width: 0; clip: true
                 UiText { x: 12; y: 8; text: "Crescer"; color: Theme.muted; font.pixelSize: 11; font.weight: Font.DemiBold }
-                Rectangle { anchors.centerIn: parent; anchors.verticalCenterOffset: 8; width: 46; height: 46; radius: 12; color: "transparent"; border.width: 1.5; border.color: Qt.rgba(1, 1, 1, 0.18); scale: 0.3 + 0.7 * demos.t }
+                Rectangle { anchors.centerIn: parent; anchors.verticalCenterOffset: 8; width: 46; height: 46; radius: 12; color: "transparent"; border.width: 1.5; border.color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.22); scale: 0.3 + 0.7 * demos.t }
                 Rectangle {
                     anchors.centerIn: parent; anchors.verticalCenterOffset: 8
                     width: 46; height: 46; radius: 12; color: Theme.accent
@@ -318,7 +318,7 @@ SetPage {
             UiButton { icon: "curve"; text: "Curva"; kind: "ghost"; onClicked: page.newCurve() }
             UiButton { icon: "wave"; text: "Mola"; kind: "ghost"; onClicked: page.newSpring() }
             UiButton { icon: "cards"; text: page.locked ? "Duplicar para editar" : "Duplicar"; kind: page.locked ? "accent" : "ghost"; onClicked: page.sel = Settings.addAnim(page.cur) }
-            UiButton { visible: !page.locked; icon: "trash"; kind: "danger"; onClicked: { const n = page.cur.name; page.sel = "Padrão"; Settings.removeAnim(n) } }
+            UiButton { visible: !page.locked; icon: "trash"; kind: "danger"; onClicked: { const n = page.cur.name; page.sel = "Padrão"; Settings.removeAnim(n) } SetTip { text: "Excluir a animação" } }
         }
     }
 
@@ -343,7 +343,7 @@ SetPage {
         SetSlider { visible: !page.isSpring; icon: "timer"; label: "Duração"; from: 50; to: 1500; step: 10; unit: " ms"; def: 300; enabled: !page.locked; value: page.cur.duration ?? 300; onMoved: v => page.set({ duration: Math.round(v / 10) * 10 }) }
         SetSlider { visible: page.isSpring; icon: "speed"; label: "Rigidez"; description: "Mais alta = mais rápida"; from: 20; to: 1000; enabled: !page.locked; value: page.cur.stiffness ?? 200; onMoved: v => page.set({ stiffness: Math.round(v) }) }
         SetSlider { visible: page.isSpring; icon: "wave"; label: "Amortecimento"; description: "Mais baixo = balança mais"; from: 2; to: 80; enabled: !page.locked; value: Math.round(page.cur.dampening ?? 20); onMoved: v => page.set({ dampening: Math.round(v) }) }
-        SetSlider { visible: page.isSpring; icon: "gauge"; label: "Massa"; description: "Mais alta = mais pesada e lenta; 10 equivale a 1,0"; from: 5; to: 40; enabled: !page.locked; value: Math.round((page.cur.mass ?? 1) * 10); onMoved: v => page.set({ mass: Math.round(v) / 10 }) }
+        SetSlider { visible: page.isSpring; icon: "gauge"; label: "Massa"; description: "Mais alta = mais pesada e lenta"; from: 0.5; to: 4; step: 0.1; def: 1; enabled: !page.locked; value: page.cur.mass ?? 1; onMoved: v => page.set({ mass: Math.round(v * 10) / 10 }) }
         SetBlock {
             Flow {
                 width: parent.width
@@ -368,7 +368,7 @@ SetPage {
                             UiIcon { name: stat.modelData[0]; size: 14; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
                             Column {
                                 anchors.verticalCenter: parent.verticalCenter
-                                UiText { text: stat.modelData[1]; color: Theme.muted; font.pixelSize: 10 }
+                                UiText { text: stat.modelData[1]; color: Theme.muted; font.pixelSize: 11 }
                                 UiText { text: stat.modelData[2](); color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
                             }
                         }
@@ -393,7 +393,7 @@ SetPage {
         SetRow {
             icon: "play"; label: "Reprodução"; description: page.toast !== "" ? page.toast : "Também toca com o mouse sobre a prévia"
             UiButton { icon: page.loop ? "pause" : "play"; text: page.loop ? "Pausar" : "Em loop"; kind: page.loop ? "accent" : "normal"; onClicked: page.loop = !page.loop }
-            UiButton { icon: "refresh"; kind: "ghost"; onClicked: { page.loop = true; ed.replay() } }
+            UiButton { icon: "refresh"; kind: "ghost"; onClicked: { page.loop = true; ed.replay() } SetTip { text: "Tocar de novo" } }
             UiButton { icon: "timer"; text: "Lenta"; checked: page.slow; onClicked: page.slow = !page.slow }
         }
         SetExpander {
@@ -480,7 +480,7 @@ SetPage {
             anchors.centerIn: parent
             spacing: 6
             CurveThumb { width: 20; height: 20; pad: 2; anim: ch.a; stroke: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
-            UiText { visible: ch.phase !== ""; text: ch.phase; color: Theme.muted; font.pixelSize: 10; anchors.verticalCenter: parent.verticalCenter }
+            UiText { visible: ch.phase !== ""; text: ch.phase; color: Theme.muted; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
             UiText { text: ch.name; color: Theme.text; font.pixelSize: 11; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
         }
         MouseArea { id: chm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.edit(ch.name) }

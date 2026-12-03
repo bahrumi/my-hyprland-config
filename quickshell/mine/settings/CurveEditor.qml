@@ -62,7 +62,7 @@ Rectangle {
         Canvas {
             id: base
             anchors.fill: parent
-            readonly property var deps: [graph.pts, graph.spring, Theme.accent, Theme.border, width, height]
+            readonly property var deps: [graph.pts, graph.spring, Theme.accent, Theme.border, Theme.text, width, height]
             onDepsChanged: requestPaint()
             onPaint: {
                 const c = getContext("2d"); c.reset()
@@ -80,7 +80,7 @@ Rectangle {
                     c.beginPath(); c.moveTo(0, cv.py(y)); c.lineTo(W, cv.py(y)); c.stroke()
                 }
                 // linha reta (linear) de referencia
-                c.strokeStyle = Qt.rgba(1, 1, 1, 0.12); c.setLineDash([5, 5])
+                c.strokeStyle = Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.18); c.setLineDash([5, 5])
                 c.beginPath(); c.moveTo(cv.px(0), cv.py(0)); c.lineTo(cv.px(1), cv.py(1)); c.stroke()
                 c.setLineDash([])
                 const curve = () => graph.pts.forEach((p, i) => i ? c.lineTo(cv.px(p[0]), cv.py(Math.max(-0.5, Math.min(1.5, p[1])))) : c.moveTo(cv.px(p[0]), cv.py(p[1])))
@@ -92,7 +92,7 @@ Rectangle {
                 c.beginPath(); curve(); c.lineTo(cv.px(1), cv.py(0)); c.closePath(); c.fill()
                 // alavancas (so curvas)
                 if (!graph.spring) {
-                    c.strokeStyle = Qt.rgba(1, 1, 1, 0.35); c.lineWidth = 1.5
+                    c.strokeStyle = Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.4); c.lineWidth = 1.5
                     c.beginPath(); c.moveTo(cv.px(0), cv.py(0)); c.lineTo(cv.px(cv.fx1), cv.py(cv.fy1)); c.moveTo(cv.px(1), cv.py(1)); c.lineTo(cv.px(cv.fx2), cv.py(cv.fy2)); c.stroke()
                 }
                 // curva
@@ -106,23 +106,23 @@ Rectangle {
             delegate: UiText {
                 required property var modelData
                 x: -width - 8; y: cv.py(modelData[0]) - height / 2
-                text: modelData[1]; color: Theme.muted; font.pixelSize: 10
+                text: modelData[1]; color: Theme.muted; font.pixelSize: 11
             }
         }
-        UiText { anchors { right: parent.right; top: parent.bottom; topMargin: 7 } text: graph.duration + " ms"; color: Theme.muted; font.pixelSize: 10 }
-        UiText { anchors { left: parent.left; top: parent.bottom; topMargin: 7 } text: "0"; color: Theme.muted; font.pixelSize: 10 }
-        UiText { anchors { horizontalCenter: parent.horizontalCenter; top: parent.bottom; topMargin: 7 } text: "tempo"; color: Theme.muted; font.pixelSize: 10 }
+        UiText { anchors { right: parent.right; top: parent.bottom; topMargin: 7 } text: graph.duration + " ms"; color: Theme.muted; font.pixelSize: 11 }
+        UiText { anchors { left: parent.left; top: parent.bottom; topMargin: 7 } text: "0"; color: Theme.muted; font.pixelSize: 11 }
+        UiText { anchors { horizontalCenter: parent.horizontalCenter; top: parent.bottom; topMargin: 7 } text: "tempo"; color: Theme.muted; font.pixelSize: 11 }
 
         // "parece pronta": a partir daqui o movimento restante e imperceptivel
         Rectangle {
             visible: graph.ready > 0.02 && graph.ready < 0.97
             x: cv.px(graph.ready); width: 1; height: parent.height
-            color: Qt.rgba(1, 1, 1, 0.22)
+            color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.25)
             Rectangle {
                 anchors { horizontalCenter: parent.horizontalCenter; top: parent.top }
                 width: rdy.implicitWidth + 10; height: 18; radius: 6
                 color: Theme.card; border.width: 1; border.color: Theme.border
-                UiText { id: rdy; anchors.centerIn: parent; text: "pronta em " + Math.round(graph.ready * graph.duration) + " ms"; color: Theme.muted; font.pixelSize: 10 }
+                UiText { id: rdy; anchors.centerIn: parent; text: "pronta em " + Math.round(graph.ready * graph.duration) + " ms"; color: Theme.muted; font.pixelSize: 11 }
             }
         }
         // linha do tempo e rastro da bolinha
@@ -134,7 +134,7 @@ Rectangle {
         Rectangle {   // nivel atual do valor (linha horizontal ate a bolinha)
             visible: graph.playing && graph.t > 0
             y: cv.py(graph.e); height: 1; width: cv.px(graph.t)
-            color: Qt.rgba(1, 1, 1, 0.14)
+            color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.18)
         }
         Canvas {
             id: trail
@@ -155,7 +155,7 @@ Rectangle {
                 c.lineCap = "round"
                 for (let i = 1; i < n; i++) {
                     const k = i / n
-                    c.strokeStyle = Qt.rgba(1, 1, 1, 0.55 * k * k)
+                    c.strokeStyle = Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.55 * k * k)
                     c.lineWidth = 1 + 5 * k
                     c.beginPath(); c.moveTo(pts[i - 1][0], pts[i - 1][1]); c.lineTo(pts[i][0], pts[i][1]); c.stroke()
                 }
@@ -194,7 +194,7 @@ Rectangle {
                     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: 6 }
                     width: tip.implicitWidth + 12; height: 20; radius: 6
                     color: Theme.card; border.width: 1; border.color: Theme.border
-                    UiText { id: tip; anchors.centerIn: parent; text: (pin.vx / 100).toFixed(2) + ", " + (pin.vy / 100).toFixed(2); color: Theme.text; font.pixelSize: 10; font.family: "monospace" }
+                    UiText { id: tip; anchors.centerIn: parent; text: (pin.vx / 100).toFixed(2) + ", " + (pin.vy / 100).toFixed(2); color: Theme.text; font.pixelSize: 11; font.family: Theme.mono }
                 }
                 MouseArea {
                     id: pinMouse

@@ -343,7 +343,7 @@ SetPage {
     }
     function resetEntry(e) { const nu = clone(); delete nu.override[e.id]; save(nu, e.id) }
     function setDecision(id, v) { const nu = clone(); nu.conflicts[id] = v; save(nu, id) }
-    function resetAll() { const nu = clone(); nu.override = {}; confirmAll = false; save(nu, "") }
+    function resetAll() { const nu = clone(); nu.override = {}; confirmAll = false; save(nu, "*") }   // "*": nao e id de atalho; verifyDone cai em "Aplicado" e libera a pagina (saving)
     property bool confirmAll: false
     function openUserFile() {
         if (!SysAct.real("abrir " + userFile)) return
@@ -434,8 +434,8 @@ SetPage {
                 label: modelData.desc || page.appLabel(modelData.name)
                 description: page.appLabel(modelData.name) + (modelData.live ? "" : " · fechado agora: o atalho volta a valer quando o app abrir")
                 enabled: !page.saving
-                UiButton { visible: ar.list.length > 0; icon: "trash"; kind: "ghost"; onClicked: page.removeApp(ar.modelData.name) }
-                UiButton { icon: "pencil"; kind: "ghost"; onClicked: page.editId === ar.aid ? page.cancelEdit() : page.startEdit(ar.aid, 0) }
+                UiButton { visible: ar.list.length > 0; icon: "trash"; kind: "ghost"; onClicked: page.removeApp(ar.modelData.name); SetTip { text: "Tirar o atalho" } }
+                UiButton { icon: "pencil"; kind: "ghost"; onClicked: page.editId === ar.aid ? page.cancelEdit() : page.startEdit(ar.aid, 0); SetTip { text: "Mudar o atalho" } }
                 below: [
                     Item {
                         width: parent.width; height: kcA.implicitHeight + 12
@@ -491,7 +491,7 @@ SetPage {
                             text: row.st === "kept" ? "Seu atalho vence" : row.st === "off" ? "Desligado" : "Alterado" }
                     }
                     UiButton { visible: row.st === "kept"; text: "Usar o do shell"; kind: "ghost"; onClicked: page.setDecision(row.e.id, "replace") }
-                    UiButton { visible: row.st !== "kept"; icon: "pencil"; kind: "ghost"; onClicked: page.editId === row.e.id ? page.cancelEdit() : page.startEdit(row.e.id, 0) }
+                    UiButton { visible: row.st !== "kept"; icon: "pencil"; kind: "ghost"; onClicked: page.editId === row.e.id ? page.cancelEdit() : page.startEdit(row.e.id, 0); SetTip { text: "Mudar o atalho" } }
 
                     below: [
                         Item {

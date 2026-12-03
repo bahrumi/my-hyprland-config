@@ -35,4 +35,6 @@ Singleton {
     readonly property int fast: 140
     readonly property int base: 200
     readonly property var ease: [0.23, 1, 0.32, 1, 1, 1]
+    // dicas de texto (SetTip): ms do ultimo fechamento; uma dica que abre em ate 600 ms depois da anterior aparece sem atraso
+    property real tipHideAt: 0
 }

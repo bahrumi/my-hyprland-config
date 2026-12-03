@@ -74,8 +74,8 @@ SetPage {
                         Rectangle {
                             visible: !!lc.modelData.imported
                             anchors { left: pv.left; top: pv.top; margins: 6 }
-                            width: ib.implicitWidth + 12; height: 18; radius: 9; color: Qt.rgba(0, 0, 0, 0.55)
-                            UiText { id: ib; anchors.centerIn: parent; text: "Importado"; color: "white"; font.pixelSize: 9; font.weight: Font.DemiBold }
+                            width: ib.implicitWidth + 12; height: 20; radius: 10; color: Qt.rgba(0, 0, 0, 0.55)
+                            UiText { id: ib; anchors.centerIn: parent; text: "Importado"; color: "white"; font.pixelSize: 11; font.weight: Font.DemiBold }
                         }
                         Rectangle {
                             visible: lc.cur
@@ -123,19 +123,21 @@ SetPage {
                                 component Act: Rectangle {
                                     property string ico
                                     property bool danger: false
+                                    property string tip: ""
                                     signal hit()
                                     width: 28; height: 28; radius: 14
                                     color: am.containsMouse ? (danger ? Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, 0.2) : Theme.cardHi) : "transparent"
                                     UiIcon { anchors.centerIn: parent; name: parent.ico; size: 15; color: parent.danger && am.containsMouse ? Theme.danger : Theme.muted }
                                     MouseArea { id: am; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: parent.hit() }
+                                    SetTip { text: parent.tip }
                                 }
-                                Act { ico: "pencil"; onHit: lc.renaming = true }
-                                Act { ico: "refresh"; onHit: { Looks.overwrite(lc.modelData.name); page.say("“" + lc.modelData.name + "” atualizado com o visual de agora") } }
-                                Act { ico: "download"; onHit: { Looks.exportZip(lc.modelData.name); page.say("Exportando…") } }
+                                Act { ico: "pencil"; tip: "Renomear"; onHit: lc.renaming = true }
+                                Act { ico: "refresh"; tip: "Regravar com o visual de agora"; onHit: { Looks.overwrite(lc.modelData.name); page.say("“" + lc.modelData.name + "” atualizado com o visual de agora") } }
+                                Act { ico: "download"; tip: "Exportar um .zip para Downloads"; onHit: { Looks.exportZip(lc.modelData.name); page.say("Exportando…") } }
                                 Act {
                                     id: del
                                     property bool armed: false
-                                    ico: armed ? "check" : "trash"; danger: true
+                                    ico: armed ? "check" : "trash"; danger: true; tip: armed ? "Clique de novo para excluir" : "Excluir"
                                     Timer { id: dis; interval: 3000; onTriggered: del.armed = false }
                                     onHit: { if (!armed) { armed = true; dis.restart(); page.say("Clique de novo para excluir") } else Looks.remove(lc.modelData.name) }
                                 }
@@ -145,7 +147,7 @@ SetPage {
                 }
             }
             UiText { width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: SetK.fDesc
-                text: "Duplo clique ou lápis renomeia, setas atualizam e exportam um .zip para Downloads, a lixeira exclui." }
+                text: "Duplo clique ou o lápis renomeia; o ícone de atualizar regrava o visual com o de agora; o de baixar exporta um .zip para Downloads; a lixeira exclui." }
         }
     }
 

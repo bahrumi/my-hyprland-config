@@ -21,12 +21,12 @@ Item {
     Canvas {
         id: cv
         anchors.fill: parent
-        readonly property var deps: [plot.pts, plot.stroke, width, height]
+        readonly property var deps: [plot.pts, plot.stroke, Theme.text, width, height]
         onDepsChanged: requestPaint()
         onPaint: {
             const c = getContext("2d"); c.reset()
             if (!plot.pts.length) return
-            c.strokeStyle = Qt.rgba(1, 1, 1, 0.12); c.lineWidth = 1
+            c.strokeStyle = Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.18); c.lineWidth = 1
             c.beginPath(); c.moveTo(plot.pad, plot.py(0)); c.lineTo(width - plot.pad, plot.py(0)); c.moveTo(plot.pad, plot.py(1)); c.lineTo(width - plot.pad, plot.py(1)); c.stroke()
             c.strokeStyle = plot.stroke; c.lineWidth = 2; c.lineCap = "round"; c.lineJoin = "round"
             c.beginPath()

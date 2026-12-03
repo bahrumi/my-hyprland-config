@@ -37,7 +37,7 @@ SetRow {
                     anchors.centerIn: parent
                     width: sw.sel ? 20 : 22; height: width; radius: width / 2
                     color: sw.col
-                    border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.18)
+                    border.width: 1; border.color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.25)   // segue o tema: no claro as cores claras nao somem
                     Behavior on width { NumberAnimation { duration: SetK.fast } }
                     // "nenhuma": um risco
                     Rectangle { visible: sw.modelData === ""; anchors.centerIn: parent; width: parent.width - 4; height: 2; rotation: -45; color: Theme.muted }

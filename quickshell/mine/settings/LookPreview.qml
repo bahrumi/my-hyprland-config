@@ -62,7 +62,7 @@ Item {
                 visible: !br.vert
                 anchors.centerIn: parent
                 spacing: Math.max(2, br.len * 0.04)
-                Repeater { model: Math.min(6, Math.max(1, Math.floor(br.len / 18))); delegate: Rectangle { width: Math.max(2, br.th * 0.28); height: width; radius: width / 2; color: index === 0 ? lp.acc : Qt.rgba(1, 1, 1, 0.5) } }
+                Repeater { model: Math.min(6, Math.max(1, Math.floor(br.len / 18))); delegate: Rectangle { width: Math.max(2, br.th * 0.28); height: width; radius: width / 2; color: index === 0 ? lp.acc : (lp.frameCol.hslLightness > 0.55 ? Qt.rgba(0, 0, 0, 0.35) : Qt.rgba(1, 1, 1, 0.5)) } }
             }
         }
     }

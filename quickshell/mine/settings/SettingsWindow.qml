@@ -202,7 +202,8 @@ Scope {
             property string card: ""
             property string label: ""
             onTriggered: {
-                if (pageLoader.status !== Loader.Ready) { interval = 60; restart(); return }   // pagina ainda sendo criada (assincrona)
+                if (!root.open || !pageLoader.active) return
+                if (pageLoader.status !== Loader.Ready) { if (pageLoader.status === Loader.Loading) { interval = 60; restart() } return }   // pagina ainda sendo criada (assincrona)
                 const page = pageLoader.item
                 let sec = null, row = null
                 const kids = o => (o.item ? [o.item] : []).concat(Array.from(o.children ?? []))
@@ -225,7 +226,7 @@ Scope {
             }
         }
         Keys.onEscapePressed: { if (root.query !== "") { root.query = ""; search.text = "" } else Settings.settingsOpen = false }
-        // teclado: Ctrl+F busca; Tab / Shift+Tab (ou Ctrl+PageDown / PageUp) trocam de pagina; setas e PageUp/PageDown rolam
+        // teclado: Ctrl+F busca; Tab percorre os controles; Ctrl+PageDown / PageUp troca de pagina; setas e PageUp/PageDown rolam
         function focusSearch() {
             if (body.narrow) body.peek = true
             else body.collapsePref = false
@@ -241,8 +242,8 @@ Scope {
         Keys.onPressed: e => {
             const ctrl = e.modifiers & Qt.ControlModifier
             if (ctrl && e.key === Qt.Key_F) { body.focusSearch(); e.accepted = true }
-            else if (e.key === Qt.Key_Tab || (ctrl && e.key === Qt.Key_PageDown)) { stepPage(1); e.accepted = true }
-            else if (e.key === Qt.Key_Backtab || (ctrl && e.key === Qt.Key_PageUp)) { stepPage(-1); e.accepted = true }
+            else if (ctrl && e.key === Qt.Key_PageDown) { stepPage(1); e.accepted = true }
+            else if (ctrl && e.key === Qt.Key_PageUp) { stepPage(-1); e.accepted = true }
             else if (e.key === Qt.Key_Down) { scrollBy(90); e.accepted = true }
             else if (e.key === Qt.Key_Up) { scrollBy(-90); e.accepted = true }
             else if (e.key === Qt.Key_PageDown) { scrollBy(pageFlick.height * 0.85); e.accepted = true }
@@ -601,7 +602,7 @@ Scope {
                     property int pass: 0   // so a segunda passada (pagina ja montada) pode dizer que a pagina nao tem pilulas
                     onTriggered: {
                         const out = [], page = pageLoader.item
-                        if (!page || pageLoader.status !== Loader.Ready) { jumps.cards = []; restart(); return }
+                        if (!root.open || !page || pageLoader.status !== Loader.Ready) { jumps.cards = []; return }
                         pass++
                         const find = o => { if (!o) return; if (typeof o.title === "string" && o.title !== "" && o.subtitle !== undefined && o.visible) { if (!out.some(e => e.item === o)) out.push({ title: o.title, icon: o.icon ?? "", item: o }); return } for (const ch of (o.item ? [o.item] : []).concat(Array.from(o.children ?? []))) find(ch) }
                         if (page.kitPage) for (const ch of Array.from(page.children)) find(ch)   // a propria pagina tambem tem title/subtitle
@@ -795,6 +796,7 @@ Scope {
             implicitHeight: 800
             minimumSize: Qt.size(820, 560)
             color: "transparent"
+            visible: root.open   // criada com as configuracoes fechadas (keepWin, troca de camada para janela): nasce escondida
             Component.onCompleted: root.keepWin = true
             Connections { target: root; function onOpenChanged() { fw.visible = root.open } }
             onClosed: Settings.settingsOpen = false

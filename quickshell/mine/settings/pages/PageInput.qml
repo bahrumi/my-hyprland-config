@@ -17,8 +17,8 @@ SetPage {
         subtitle: "Velocidade, aceleração e rolagem (opções do Hyprland)"
         SetHypr { keys: ["input:sensitivity", "input:accel_profile", "input:natural_scroll", "input:left_handed"] }
         SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Foco que segue o mouse, aceleração bruta, colar com o botão do meio e esconder o cursor parado"
-            SetHypr { sub: true; keys: ["input:follow_mouse", "input:force_no_accel", "misc:middle_click_paste", "cursor:inactive_timeout"] }
+            icon: "tune"; label: "Avançado"; description: "Foco que segue o mouse, colar com o botão do meio e esconder o cursor parado"
+            SetHypr { sub: true; keys: ["input:follow_mouse", "misc:middle_click_paste", "cursor:inactive_timeout"] }
         }
     }
 

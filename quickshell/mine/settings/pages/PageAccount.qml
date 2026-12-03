@@ -126,7 +126,8 @@ SetPage {
             icon: "desktop"; label: "Novo nome"
             description: hf.text.trim() === "" ? "Letras, números e hífen" : (valid ? cmd : "Nome inválido")
             UiField { id: hf; width: 200; placeholderText: "meu-pc" }
-            UiButton { icon: "copy"; text: "Copiar comando"; kind: "accent"; enabled: hr.valid; onClicked: Quickshell.execDetached(["sh", "-c", 'printf "%s" "$1" | wl-copy', "sh", hr.cmd]) }
+            UiButton { id: cpB; property bool done: false; icon: done ? "check" : "copy"; text: done ? "Copiado" : "Copiar comando"; kind: "accent"; enabled: hr.valid; onClicked: { Quickshell.execDetached(["sh", "-c", 'printf "%s" "$1" | wl-copy', "sh", hr.cmd]); done = true; cpT.restart() }
+                Timer { id: cpT; interval: 1500; onTriggered: cpB.done = false } }
         }
     }
 }

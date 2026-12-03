@@ -84,7 +84,7 @@ Card {
         UiButton { visible: eq.running; icon: eq.bypassed ? "play" : "pause"; text: eq.bypassed ? "Ligar os efeitos" : "Desligar os efeitos"; kind: eq.bypassed ? "accent" : "ghost"; onClicked: eq.run(["-b", eq.bypassed ? "2" : "1"]) }
         UiButton { visible: eq.installed; icon: "tune"; text: "Abrir o EasyEffects"; kind: "ghost"; onClicked: Quickshell.execDetached(["easyeffects"]) }
         UiButton { visible: eq.running; icon: "close"; text: "Parar o serviço"; kind: "ghost"; onClicked: { Quickshell.execDetached(["pkill", "-x", "easyeffects"]); later.interval = 900; later.restart() } }
-        UiButton { icon: "refresh"; kind: "ghost"; onClicked: eq.refresh() }
+        UiButton { icon: "refresh"; kind: "ghost"; onClicked: eq.refresh(); SetTip { text: "Ler o estado de novo" } }
     }
     UiLabel { visible: eq.running; text: "Presets" }
     UiText { visible: eq.running && !eq.presets.length; width: parent.width; wrapMode: Text.WordWrap; text: "Nenhum preset ainda: crie no EasyEffects (equalizador, compressor, reforço de graves...) e salve com um nome."; color: Theme.muted; font.pixelSize: 12 }
@@ -147,7 +147,7 @@ Card {
                     required property int index
                     width: 34; height: 190
                     readonly property real g: eq.gains[index] ?? 0
-                    UiText { anchors.horizontalCenter: parent.horizontalCenter; text: (band.g > 0 ? "+" : "") + band.g; color: Theme.text; font.pixelSize: 10 }
+                    UiText { anchors.horizontalCenter: parent.horizontalCenter; text: (band.g > 0 ? "+" : "") + band.g; color: Theme.text; font.pixelSize: 11 }
                     Rectangle {
                         id: trk
                         x: 15; y: 18; width: 4; height: 140; radius: 2; color: Theme.track
@@ -164,7 +164,7 @@ Card {
                         onPositionChanged: m => { if (pressed) setFrom(m.y) }
                         onDoubleClicked: eq.setBand(band.index, 0)
                     }
-                    UiText { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom } text: eq.freqs[band.index]; color: Theme.muted; font.pixelSize: 10 }
+                    UiText { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom } text: eq.freqs[band.index]; color: Theme.muted; font.pixelSize: 11 }
                 }
             }
         }

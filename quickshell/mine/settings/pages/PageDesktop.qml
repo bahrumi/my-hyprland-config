@@ -12,7 +12,7 @@ import qs.ui
 SetPage {
     id: page
     title: "Área de trabalho"
-    subtitle: ((Settings.desktopWidgets || []).length === 0 ? "Nenhum widget na tela" : (Settings.desktopWidgets || []).length === 1 ? "1 widget na tela" : (Settings.desktopWidgets || []).length + " widgets na tela") + ". Clique direito no fundo abre o menu."
+    subtitle: ((Settings.desktopWidgets || []).length === 0 ? "Nenhum widget na tela" : (Settings.desktopWidgets || []).length === 1 ? "1 widget na tela" : (Settings.desktopWidgets || []).length + " widgets na tela") + (Settings.desktopMenu ? ". Clique direito no fundo abre o menu." : ".")
     property string toast: ""
     property string openId: DeskState.selected
     // ids dos widgets: so muda quando entra/sai um widget (o array novo a cada opcao alterada recriava a lista inteira)
@@ -95,8 +95,8 @@ SetPage {
                     divider: row.index > 0
                     rowClick: true
                     onClicked: page.openId = row.open ? "" : row.modelData
-                    UiButton { icon: "cards"; kind: "ghost"; onClicked: DeskState.duplicate(row.modelData) }
-                    UiButton { icon: "trash"; kind: "ghost"; onClicked: { if (page.openId === row.modelData) page.openId = ""; DeskState.remove(row.modelData) } }
+                    UiButton { icon: "cards"; kind: "ghost"; onClicked: DeskState.duplicate(row.modelData); SetTip { text: "Duplicar o widget" } }
+                    UiButton { icon: "trash"; kind: "ghost"; onClicked: { if (page.openId === row.modelData) page.openId = ""; DeskState.remove(row.modelData) } SetTip { text: "Remover o widget" } }
                     UiIcon { name: "chevDown"; size: 20; color: Theme.muted; rotation: row.open ? 180 : 0 }
                 }
                 Loader {
@@ -141,9 +141,9 @@ SetPage {
         title: "Aparência"; icon: "palette"
         SetRow {
             icon: "cards"; label: "Fundo dos widgets"; description: "Vale para todos; relógio, texto, visualizador e imagem ficam sempre sem fundo"
-            below: CardStylePicker { width: parent ? parent.width : 300; withAuto: false; value: Settings.desktopCardStyle; onPicked: v => Settings.desktopCardStyle = v }
+            below: CardStylePicker { width: parent ? parent.width : 300; value: Settings.desktopCardStyle; onPicked: v => Settings.desktopCardStyle = v }
         }
-        SetSlider { icon: "glass"; label: "Opacidade dos cartões"; from: 0; to: 100; unit: " %"; value: Settings.desktopCard; onMoved: v => Settings.desktopCard = Math.round(v) }
+        SetSlider { icon: "glass"; label: "Opacidade dos cartões"; description: Settings.desktopCardStyle === "frost" ? "" : "Só vale com o fundo Fosco"; enabled: Settings.desktopCardStyle === "frost"; from: 35; to: 100; unit: " %"; value: Settings.desktopCard; onMoved: v => Settings.desktopCard = Math.round(v) }
         SetChoice {
             icon: "swatch"; label: "Cor dos widgets"
             description: Settings.desktopTone === "auto" ? "Texto claro ou escuro conforme o wallpaper embaixo"
@@ -261,7 +261,7 @@ SetPage {
             SetRow {
                 sub: true; label: "Cidade"; description: "Vazio descobre pela internet"
                 UiField { width: 200; text: Settings.weatherCity; placeholderText: "Cidade"; onEditingFinished: Settings.weatherCity = text.trim() }
-                UiButton { icon: "refresh"; kind: "ghost"; onClicked: Weather.refresh() }
+                UiButton { icon: "refresh"; kind: "ghost"; onClicked: Weather.refresh(); SetTip { text: "Consultar de novo" } }
             }
             SetChoice { sub: true; label: "Unidades"; options: [["metric", "°C, km/h"], ["imperial", "°F, mph"]]; value: Settings.weatherUnits; onPicked: v => Settings.weatherUnits = v }
             SetSlider { sub: true; label: "Atualizar a cada"; from: 5; to: 120; step: 5; unit: " min"; def: 20; value: Settings.weatherInterval; onMoved: v => Settings.weatherInterval = Math.round(v / 5) * 5 }

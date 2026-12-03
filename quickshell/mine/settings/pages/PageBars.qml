@@ -146,8 +146,12 @@ SetPage {
         SetRow {
             visible: Settings.bars.length > 1 && !!page.bar
             icon: "layers"; label: "Prioridade " + (page.idx + 1) + " de " + Settings.bars.length; description: "Da barra escolhida"
-            UiButton { icon: "arrowUp"; kind: "ghost"; enabled: page.idx > 0; onClicked: { Settings.moveBar(page.idx, -1); page.cur = page.idx - 1 } }
-            UiButton { icon: "arrowDown"; kind: "ghost"; enabled: page.idx < Settings.bars.length - 1; onClicked: { Settings.moveBar(page.idx, 1); page.cur = page.idx + 1 } }
+            UiButton { icon: "arrowUp"; kind: "ghost"; enabled: page.idx > 0; onClicked: { Settings.moveBar(page.idx, -1); page.cur = page.idx - 1 }
+                SetTip { text: "Subir a prioridade" }
+            }
+            UiButton { icon: "arrowDown"; kind: "ghost"; enabled: page.idx < Settings.bars.length - 1; onClicked: { Settings.moveBar(page.idx, 1); page.cur = page.idx + 1 }
+                SetTip { text: "Descer a prioridade" }
+            }
         }
     }
 
@@ -168,7 +172,7 @@ SetPage {
             style: "tiles"; columns: 3; thumbHeight: 52
             options: page.styles
             value: page.styleNow
-            onPicked: v => page.applyStyle(v)
+            onPicked: v => { if (v !== page.styleNow) page.applyStyle(v) }   // clicar no estilo ja marcado nao apaga os ajustes finos
             thumb: Item {
                 id: sg
                 property var opt
@@ -218,9 +222,15 @@ SetPage {
             icon: "arrow_right"; label: "Posição"; description: msg !== "" ? msg : "Nas pontas a barra encosta no canto sozinha"; from: 0; to: 100; unit: " %"
             value: page.bar ? Math.round(Settings.barPos(page.bar, sideLen)) : 50
             onMoved: v => { page.setBar("pos", Math.round(v)); page.setBar("corner", "") }
-            UiButton { icon: pSl.vert ? "arrowUp" : "arrow_left"; kind: "ghost"; onClicked: { page.setBar("pos", 0); page.setBar("corner", "") } }
-            UiButton { icon: "alignCenter"; kind: "ghost"; onClicked: { page.setBar("pos", 50); page.setBar("corner", "") } }
-            UiButton { icon: pSl.vert ? "arrowDown" : "arrow_right"; kind: "ghost"; onClicked: { page.setBar("pos", 100); page.setBar("corner", "") } }
+            UiButton { icon: pSl.vert ? "arrowUp" : "arrow_left"; kind: "ghost"; onClicked: { page.setBar("pos", 0); page.setBar("corner", "") }
+                SetTip { text: pSl.vert ? "Encostar no topo" : "Encostar à esquerda" }
+            }
+            UiButton { icon: "alignCenter"; kind: "ghost"; onClicked: { page.setBar("pos", 50); page.setBar("corner", "") }
+                SetTip { text: "Centralizar" }
+            }
+            UiButton { icon: pSl.vert ? "arrowDown" : "arrow_right"; kind: "ghost"; onClicked: { page.setBar("pos", 100); page.setBar("corner", "") }
+                SetTip { text: pSl.vert ? "Encostar embaixo" : "Encostar à direita" }
+            }
         }
         SetSlider { icon: "bars"; label: "Espessura"; from: 32; to: 72; unit: " px"; value: page.bar ? page.bar.height : 0; onMoved: v => page.setBar("height", Math.round(v)) }
         SetExpander {
@@ -232,11 +242,12 @@ SetPage {
                 options: [["overlay", "Sobrepor", "layers"], ["always", "Reservar", "dock"], ["follow", "Acompanhar", "swap_vertical"]]
                 value: page.bar ? (page.bar.reserve ?? "overlay") : "overlay"; onPicked: v => page.setBar("reserve", v)
             }
+            SetBlock { sub: true; UiText { width: parent.width; wrapMode: Text.WordWrap; text: "Os ajustes abaixo valem para todas as barras que se escondem."; color: Theme.muted; font.pixelSize: SetK.fDesc } }
             SetSlider { sub: true; label: "Esperar antes de mostrar"; from: 0; to: 1000; step: 10; unit: " ms"; def: 0; value: Settings.showDelay; onMoved: v => Settings.showDelay = Math.round(v) }
             SetSlider { sub: true; label: "Esperar antes de esconder"; from: 0; to: 2000; step: 10; unit: " ms"; def: 450; value: Settings.hideDelay; onMoved: v => Settings.hideDelay = Math.round(v) }
             SetSlider { sub: true; label: "Faixa que revela a barra"; description: "Espessura da área junto à borda que faz a barra aparecer"; from: 1; to: 16; unit: " px"; def: 8; value: Settings.barHoverStrip; onMoved: v => Settings.barHoverStrip = Math.round(v) }
             SetRow { sub: true; label: "Revelar em qualquer ponto da borda"; description: "A faixa corre o lado inteiro (todas as barras escondidas dele)"; checked: Settings.barEdgeReveal; onToggled: on => Settings.barEdgeReveal = on }
-            SetRow { sub: true; label: "Revelar segurando a tecla Super"; description: "Precisa de um atalho do Hyprland que chame: qs -c mine ipc call bar superdown (e superup)"; checked: Settings.superReveal; onToggled: on => Settings.superReveal = on }
+            SetRow { sub: true; label: "Revelar segurando a tecla Super"; description: "Usa o atalho “Segurar Super” da página Atalhos de teclado (grupo Barras)"; checked: Settings.superReveal; onToggled: on => Settings.superReveal = on }
             SetSlider { visible: Settings.superReveal; sub: true; label: "Segurar por"; description: "Quanto tempo a tecla Super fica apertada até a barra aparecer"; from: 0; to: 600; step: 20; unit: " ms"; def: 140; value: Settings.superDelay; onMoved: v => Settings.superDelay = Math.round(v / 20) * 20 }
             lazy: Component { SetBlock { sub: true; UiLabel { text: "Animação" } AnimPicker { width: parent.width; target: "bars" } } }
         }
@@ -310,7 +321,7 @@ SetPage {
                 sub: true; label: "Cor do fundo"; allowNone: true; note: ""
                 value: page.secObj ? (page.secObj.bgRole ?? "") : ""; onPicked: v => page.setSec("bgRole", v)
             }
-            SetSlider { visible: page.secObj ? (!!page.secObj.bg || (page.secObj.groupStyle ?? "section") !== "section") : false; sub: true; label: "Opacidade do fundo"; from: 30; to: 100; unit: " %"; def: 10; value: page.secObj ? (page.secObj.bgAlpha ?? 10) : 10; onMoved: v => page.setSec("bgAlpha", Math.round(v)) }
+            SetSlider { visible: page.secObj ? (!!page.secObj.bg || (page.secObj.groupStyle ?? "section") !== "section") : false; sub: true; label: "Opacidade do fundo"; from: 4; to: 100; unit: " %"; def: 10; value: page.secObj ? (page.secObj.bgAlpha ?? 10) : 10; onMoved: v => page.setSec("bgAlpha", Math.round(v)) }
             SetRow { visible: page.secObj ? (!!page.secObj.bg || (page.secObj.groupStyle ?? "section") !== "section") : false; sub: true; label: "Contorno na cor de destaque"; checked: page.secObj ? !!page.secObj.bgBorder : false; onToggled: on => page.setSec("bgBorder", on) }
             SetRow { visible: page.secs.length > 1; sub: true; label: "Remover esta seção"; UiButton { icon: "trash"; text: "Remover seção"; kind: "danger"; onClicked: { Settings.removeSection(page.idx, page.sec); page.curSec = 0; page.openMod = -1 } } }
         }
@@ -343,12 +354,20 @@ SetPage {
                         onEditingFinished: mrow.set(mrow.mtype === "clock" ? "format" : "text", text)
                     }
                     onClicked: { page.openKind = "opts"; page.openMod = mrow.optsOpen ? -1 : mrow.index }
-                    UiButton { visible: mrow.hasOpts; icon: "tune"; kind: "ghost"; checked: mrow.optsOpen; onClicked: { page.openKind = "opts"; page.openMod = mrow.optsOpen ? -1 : mrow.index } }
-                    UiButton { icon: "brush"; kind: "ghost"; checked: mrow.styleOpen; onClicked: { page.openKind = "style"; page.openMod = mrow.styleOpen ? -1 : mrow.index } }
-                    UiButton { visible: page.secs.length > 1; icon: "swap_horizontal"; kind: "ghost"; onClicked: { page.openMod = -1; Settings.moveModuleTo(page.idx, page.sec, mrow.index, (page.sec + 1) % page.secs.length) } }
-                    UiButton { icon: "arrowUp"; kind: "ghost"; enabled: mrow.index > 0; onClicked: Settings.moveModule(page.idx, page.sec, mrow.index, -1) }
-                    UiButton { icon: "arrowDown"; kind: "ghost"; enabled: mrow.index < page.secObj.modules.length - 1; onClicked: Settings.moveModule(page.idx, page.sec, mrow.index, 1) }
-                    UiButton { icon: "trash"; kind: "ghost"; onClicked: { page.openMod = -1; Settings.removeModule(page.idx, page.sec, mrow.index) } }
+                    UiButton { visible: mrow.hasOpts; icon: "tune"; kind: "ghost"; checked: mrow.optsOpen; onClicked: { page.openKind = "opts"; page.openMod = mrow.optsOpen ? -1 : mrow.index }
+                        SetTip { text: "Opções do módulo" }
+                    }
+                    UiButton { icon: "brush"; kind: "ghost"; checked: mrow.styleOpen; onClicked: { page.openKind = "style"; page.openMod = mrow.styleOpen ? -1 : mrow.index }
+                        SetTip { text: "Estilo da pílula do módulo" }
+                    }
+                    UiButton { visible: page.secs.length > 1; icon: "swap_horizontal"; kind: "ghost"; onClicked: { page.openMod = -1; Settings.moveModuleTo(page.idx, page.sec, mrow.index, (page.sec + 1) % page.secs.length) }
+                        SetTip { text: "Mover para a próxima seção" }
+                    }
+                    UiButton { icon: "arrowUp"; kind: "ghost"; enabled: mrow.index > 0; onClicked: Settings.moveModule(page.idx, page.sec, mrow.index, -1); SetTip { text: "Subir" } }
+                    UiButton { icon: "arrowDown"; kind: "ghost"; enabled: mrow.index < page.secObj.modules.length - 1; onClicked: Settings.moveModule(page.idx, page.sec, mrow.index, 1); SetTip { text: "Descer" } }
+                    UiButton { icon: "trash"; kind: "ghost"; onClicked: { page.openMod = -1; Settings.removeModule(page.idx, page.sec, mrow.index) }
+                        SetTip { text: "Remover o módulo" }
+                    }
                 }
                 Loader {
                     active: mrow.anyOpen
@@ -362,11 +381,11 @@ SetPage {
                             width: parent.width
                             SetRow { sub: true; label: "Pílula própria"; description: "Um fundo só deste módulo"; checked: mrow.mod.group ?? ((page.secObj.groupStyle ?? "section") === "pills"); onToggled: on => mrow.set("group", on) }
                             SetColor { sub: true; label: "Cor da pílula"; allowNone: true; value: mrow.mod.bgRole ?? ""; onPicked: v => mrow.set("bgRole", v) }
-                            SetSlider { sub: true; label: "Opacidade"; from: 30; to: 100; unit: " %"; value: mrow.mod.bgAlpha ?? (page.secObj.bgAlpha ?? 14); onMoved: v => mrow.set("bgAlpha", Math.round(v)) }
+                            SetSlider { sub: true; label: "Opacidade"; from: 4; to: 100; unit: " %"; value: mrow.mod.bgAlpha ?? (page.secObj.bgAlpha ?? 14); onMoved: v => mrow.set("bgAlpha", Math.round(v)) }
                             SetSlider { sub: true; label: "Folga nas laterais"; from: 2; to: 24; unit: " px"; def: 9; value: mrow.mod.bgPad ?? 9; onMoved: v => mrow.set("bgPad", Math.round(v)) }
                             SetSlider { sub: true; label: "Arredondamento"; from: 0; to: 24; unit: " px"; zeroLabel: "Redonda"; def: 0; value: mrow.mod.bgRadius ?? 0; onMoved: v => mrow.set("bgRadius", v > 0 ? Math.round(v) : undefined) }
                             SetRow { sub: true; label: "Contorno"; checked: !!mrow.mod.bgBorder; onToggled: on => mrow.set("bgBorder", on) }
-                            SetRow { sub: true; label: "Voltar ao padrão"; UiButton { icon: "restore"; kind: "ghost"; onClicked: Settings.mutate(b => { const m = b[page.idx].sections[page.sec].modules[mrow.index]; for (const k of ["group", "bgRole", "bgAlpha", "bgPad", "bgRadius", "bgBorder"]) delete m[k] }) } }
+                            SetRow { sub: true; label: "Voltar ao padrão da pílula"; UiButton { icon: "restore"; kind: "ghost"; onClicked: Settings.mutate(b => { const m = b[page.idx].sections[page.sec].modules[mrow.index]; for (const k of ["group", "bgRole", "bgAlpha", "bgPad", "bgRadius", "bgBorder"]) delete m[k] }); SetTip { text: "Voltar ao padrão da pílula" } } }
                         }
                     }
                     Component {
@@ -390,6 +409,7 @@ SetPage {
                             readonly property string disp: mrow.mod.display ?? "text"
                             readonly property bool isCpuMem: mrow.mtype === "cpu" || mrow.mtype === "memory" || mrow.mtype === "disk" || mrow.mtype === "swap"
                             readonly property bool isRound: disp === "ring" || disp === "disc"
+                            readonly property bool volBar: mrow.mtype === "volume" && disp === "slider"   // "Icone + barra" do volume: largura 90, altura 4 a 14 (padrao 6)
                             readonly property int warnDef: ({ cpu: 90, memory: 95, disk: 90, swap: 85 })[mrow.mtype] ?? 85
                             // bandeja
                             SetSlider { visible: mrow.mtype === "tray"; sub: true; label: "Tamanho dos ícones"; from: 12; to: 32; unit: " px"; def: 18; value: mrow.mod.size ?? 18; onMoved: v => mrow.set("size", Math.round(v)) }
@@ -407,18 +427,29 @@ SetPage {
                                     : [["text", "Texto", "alignLeft"], ["bar", "Barra", "bars"], ["segments", "Segmentos", "dotsGrid"], ["slider", "Ícone + barra", "tune"], ["ring", "Anel", "circleOutline"], ["disc", "Disco", "disc"]]
                                 value: mc.disp; onPicked: v => mrow.set("display", v)
                             }
-                            SetRow { visible: mrow.isMeter; sub: true; label: "Rótulo"; description: "Vazio = sem rótulo"
+                            SetRow { visible: mrow.isMeter && !mc.volBar; sub: true; label: "Rótulo"; description: "Vazio = sem rótulo"
                                 UiField { width: 140; text: mrow.mod.label ?? ({ cpu: "CPU", memory: "RAM", disk: "DSK", swap: "SWP" })[mrow.mtype] ?? "VOL"; onEditingFinished: mrow.set("label", text) } }
                             SetRow { visible: mrow.isMeter; sub: true; label: "Mostrar o valor em número"; checked: mrow.mod.showValue ?? (mc.disp === "text"); onToggled: on => mrow.set("showValue", on) }
-                            SetSlider { visible: mrow.isMeter && mc.disp !== "text" && !mc.isRound; sub: true; label: "Largura"; from: 20; to: 200; unit: " px"; def: 60; value: mrow.mod.width ?? 60; onMoved: v => mrow.set("width", Math.round(v)) }
-                            SetSlider { visible: mrow.isMeter && mc.disp !== "text"; sub: true; label: mc.isRound ? "Tamanho" : "Altura"; from: mc.isRound ? 14 : 6; to: 40; unit: " px"; value: mrow.mod.height ?? (mc.isRound ? 22 : 16); onMoved: v => mrow.set("height", Math.round(v)) }
+                            SetSlider { visible: mrow.isMeter && mc.disp !== "text" && !mc.isRound; sub: true; label: "Largura"; from: 20; to: 200; unit: " px"; def: mc.volBar ? 90 : 60; value: mrow.mod.width ?? (mc.volBar ? 90 : 60); onMoved: v => mrow.set("width", Math.round(v)) }
+                            SetSlider { visible: mrow.isMeter && mc.disp !== "text"; sub: true; label: mc.isRound ? "Tamanho" : "Altura"; from: mc.volBar ? 4 : (mc.isRound ? 14 : 6); to: mc.volBar ? 14 : 40; unit: " px"; value: mrow.mod.height ?? (mc.volBar ? 6 : (mc.isRound ? 22 : 16)); onMoved: v => mrow.set("height", Math.round(v)) }
                             SetRow { visible: mc.isCpuMem; sub: true; label: "Cor de alerta"; description: "Amarelo e vermelho quando o uso está alto"; checked: !!mrow.mod.warn; onToggled: on => mrow.set("warn", on) }
                             SetSlider { visible: mc.isCpuMem && !!mrow.mod.warn; sub: true; label: "Vermelho a partir de"; from: 40; to: 100; step: 5; unit: " %"; value: mrow.mod.warnAt ?? mc.warnDef; onMoved: v => mrow.set("warnAt", Math.round(v / 5) * 5) }
                             SetSlider { visible: mc.isCpuMem && mc.disp === "graph"; sub: true; label: "Pontos do gráfico"; from: 10; to: 120; def: 30; value: mrow.mod.points ?? 30; onMoved: v => mrow.set("points", Math.round(v)) }
                             SetSlider { visible: mc.isCpuMem; sub: true; label: "Atualização"; from: 500; to: 5000; step: 100; unit: " ms"; value: mrow.mod.interval ?? (mc.disp === "graph" ? 1000 : 2000); onMoved: v => mrow.set("interval", Math.round(v / 100) * 100) }
                             SetSlider { visible: mrow.mtype === "volume"; sub: true; label: "Passo da roda do mouse"; from: 1; to: 20; unit: " %"; def: 5; value: mrow.mod.step ?? 5; onMoved: v => mrow.set("step", Math.round(v)) }
                             SetSlider { visible: mrow.mtype === "volume" && mc.disp === "segments"; sub: true; label: "Segmentos"; from: 4; to: 16; def: 8; value: mrow.mod.segments ?? 8; onMoved: v => mrow.set("segments", Math.round(v)) }
-                            SetBlock { visible: mrow.isMeter; sub: true; ColorField { width: parent.width; label: "Cor"; value: mrow.mod.color ? mrow.mod.color : Settings.textColor; onPicked: c => mrow.set("color", c.toString()) } }
+                            SetBlock { visible: mrow.isMeter; sub: true; ColorField { width: parent.width; label: "Cor"; value: mrow.mod.color ? mrow.mod.color : (Settings.themeOn ? ThemeColors.primary : Settings.textColor); onPicked: c => mrow.set("color", c.toString()) } }
+                            // opcoes do esquema do modulo (bandeja: ocultar parados, mono, mais icones, menu, id; medidores: detalhes ao passar o mouse)
+                            SetBlock {
+                                visible: mrow.schema.length > 0; sub: true
+                                OptionsForm {
+                                    width: parent.width
+                                    schema: mrow.schema
+                                    get: k => BarModules.value(mrow.mod, k)
+                                    set: (k, v) => mrow.set(k, v)
+                                    isShown: d => BarModules.shown(mrow.mod, d)
+                                }
+                            }
                         }
                     }
                     Component {
@@ -430,8 +461,8 @@ SetPage {
                             SetChoice {
                                 sub: true; label: "Estilo"
                                 style: "tiles"; minTile: 100; thumbHeight: 34
-                                options: [["numbers", "① Números", "numeric"], ["dots", "• Pontos", "dotsGrid"], ["pills", "━ Pílulas", "pill"], ["squares", "▢ Quadrados", "squareRounded"], ["bars", "| Barras", "bars"], ["ring", "◎ Anel", "circleOutline"],
-                                          ["icons", "▣ Ícone do app", "apps"], ["roman", "Ⅳ Romanos", "numeric"], ["kanji", "三 Kanji", "view_grid"], ["custom", "★ Símbolos", "flower"], ["glyphs", "◆ Ícones fixos", "tag"], ["bridge", "⬭ Pílula que viaja", "swap_horizontal"]]
+                                options: [["numbers", "Números", "numeric"], ["dots", "Pontos", "dotsGrid"], ["pills", "Pílulas", "pill"], ["squares", "Quadrados", "squareRounded"], ["bars", "Barras", "bars"], ["ring", "Anel", "circleOutline"],
+                                          ["icons", "Ícone do app", "apps"], ["roman", "Ⅳ Romanos", "numeric"], ["kanji", "三 Kanji", "view_grid"], ["custom", "Símbolos", "flower"], ["glyphs", "Ícones fixos", "tag"], ["bridge", "Pílula que viaja", "swap_horizontal"]]
                                 value: wc.style; onPicked: v => mrow.set("style", v)
                             }
                             SetBlock { visible: wc.style === "custom"; sub: true; UiField { width: parent.width; text: mrow.mod.symbols ?? ""; placeholderText: "um símbolo por workspace, separados por espaço (ex.: ● ◆ ▲ ■ ★)"; onEditingFinished: mrow.set("symbols", text) } }
@@ -445,7 +476,7 @@ SetPage {
                             SetRow { visible: !!mrow.mod.appIcons; sub: true; label: "Ícones monocromáticos"; checked: !!mrow.mod.mono; onToggled: on => mrow.set("mono", on) }
                             SetRow { sub: true; label: "Só os ocupados (e o atual)"; checked: !!mrow.mod.onlyOccupied; onToggled: on => mrow.set("onlyOccupied", on) }
                             SetRow { sub: true; label: "Roda do mouse dá a volta"; description: "Desligado, ela para nas pontas. Clique direito abre a visão geral"; checked: mrow.mod.wrap ?? true; onToggled: on => mrow.set("wrap", on) }
-                            SetBlock { sub: true; ColorField { width: parent.width; label: "Cor do ativo"; value: mrow.mod.activeColor ? mrow.mod.activeColor : Settings.textColor; onPicked: c => mrow.set("activeColor", c.toString()) } }
+                            SetBlock { sub: true; ColorField { width: parent.width; label: "Cor do ativo"; value: mrow.mod.activeColor ? mrow.mod.activeColor : (Settings.themeOn ? ThemeColors.primary : Settings.textColor); onPicked: c => mrow.set("activeColor", c.toString()) } }
                             SetBlock { sub: true; UiLabel { text: "Animação" } AnimPicker { width: parent.width; target: "workspaces" } }
                         }
                     }
@@ -521,7 +552,7 @@ SetPage {
                                 value: pr.docked
                                 onPicked: v => Settings.setPartDocked(pr.modelData.id, v)
                             }
-                            UiButton { visible: pr.modelData.page !== "frame"; icon: "chevRight"; kind: "ghost"; onClicked: Settings.settingsPage = pr.modelData.page }
+                            UiButton { visible: pr.modelData.page !== "frame"; icon: "chevRight"; kind: "ghost"; onClicked: Settings.settingsPage = pr.modelData.page; SetTip { text: "Abrir a página dele" } }
                         }
                     }
                 }
@@ -535,7 +566,7 @@ SetPage {
             value: Settings.frameRole; onPicked: v => Settings.frameRole = v
         }
         SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Espessura, cantos, curvas, comportamento com painéis e janela de configurações"
+            icon: "tune"; label: "Avançado"; description: "Espessura, cantos, curvas e comportamento com painéis"
             SetSlider { sub: true; label: "Espessura do contorno"; description: "A faixa da moldura em volta da tela"; from: 4; to: 14; unit: " px"; def: 6; value: Settings.edge; onMoved: v => Settings.edge = Math.round(v) }
             SetSlider { visible: Settings.roundCustom; sub: true; label: "Arredondamento dos cantos da tela"; description: "O quanto a moldura arredonda os cantos da tela"; from: 8; to: 32; unit: " px"; def: 16; value: Settings.cornerRadius; onMoved: v => Settings.cornerRadiusRaw = Math.round(v) }
             SetSlider { visible: Settings.roundCustom; sub: true; label: "Curva da subida"; description: "Como a faixa sobe até cada barra acoplada"; from: 6; to: 24; unit: " px"; def: 10; value: Settings.fillet; onMoved: v => Settings.filletRaw = Math.round(v) }
@@ -545,12 +576,6 @@ SetPage {
                 icon: "dock"; label: "Quando um painel abre"; description: "O que as barras do mesmo lado fazem: abrir espaço, sair ou recolher"
                 options: [["push", "Abrir espaço", "swap_horizontal"], ["out", "Sair", "arrow_right"], ["sink", "Recolher", "arrowDown"]]
                 value: Settings.barsPanelMode; onPicked: v => Settings.barsPanelMode = v
-            }
-            SetChoice {
-                icon: "window"; label: "Janela de configurações"; description: "Normal: o Hyprland cuida dela. Camada: desliza do topo do shell"
-                options: [["window", "Normal", "window"], ["layer", "Camada", "layers"]]
-                value: Settings.settingsWindowed ? "window" : "layer"
-                onPicked: v => { const open = Settings.settingsOpen; Settings.settingsOpen = false; Settings.settingsWindowed = v === "window"; if (open) Qt.callLater(() => Settings.settingsOpen = true) }
             }
         }
     }
@@ -576,7 +601,7 @@ SetPage {
         SetRow { icon: "tag"; label: "Dicas de texto"; description: "Balãozinho com o nome do botão, do ícone ou do app"; checked: Settings.barTips; onToggled: on => Settings.barTips = on }
         SetExpander {
             icon: "robot"; label: "Uso da IA"; description: "Lê só os arquivos do Claude Code deste PC (~/.claude); nada vai para a internet"
-            SetSlider { sub: true; label: "Limite da janela de 5 h"; from: 100; to: 5000; step: 50; unit: " mil"; def: 1000; value: Math.round(Settings.aiLimit / 1000); onMoved: v => Settings.aiLimit = Math.round(v / 50) * 50000 }
+            SetSlider { sub: true; label: "Limite da janela de 5 h"; description: "Tokens do Claude Code; 1000 mil = 1 milhão"; from: 100; to: 5000; step: 50; unit: " mil"; def: 1000; value: Math.round(Settings.aiLimit / 1000); onMoved: v => Settings.aiLimit = Math.round(v / 50) * 50000 }
             SetSlider { sub: true; label: "Ler de novo a cada"; from: 30; to: 600; step: 10; unit: " s"; def: 60; value: Settings.aiInterval; onMoved: v => Settings.aiInterval = Math.round(v / 10) * 10 }
         }
         SetExpander {

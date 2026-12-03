@@ -116,9 +116,9 @@ Column {
     }
 
     SetSection {
-        title: "Apps favoritos e escondidos"; icon: "sparkle"; subtitle: "No launcher, clique direito num app para favoritar"
+        title: "Apps favoritos e escondidos"; icon: "sparkle"; subtitle: "No launcher, clique direito num app e escolha Favoritar (primeiro item do menu)"
         SetExpander {
-            icon: "sparkle"; label: "Favoritos"; description: (Settings.launcherFavs || []).length ? ((Settings.launcherFavs || []).length === 1 ? "1 app, aparece primeiro" : (Settings.launcherFavs || []).length + " apps, aparecem primeiro") : "Nenhum ainda; marque um app no launcher para fixar aqui"
+            icon: "sparkle"; label: "Favoritos"; description: (Settings.launcherFavs || []).length ? ((Settings.launcherFavs || []).length === 1 ? "1 app, aparece primeiro" : (Settings.launcherFavs || []).length + " apps, aparecem primeiro") : "Nenhum ainda; clique direito num app no launcher e escolha Favoritar"
             lazy: Component {
                 SetBlock {
                     sub: true
@@ -153,18 +153,26 @@ Column {
                     sub: true
                     Row {
                         spacing: 8
-                        UiField { id: hideF; width: 260; placeholderText: "Nome do app para esconder…"; onAccepted: hideB.clicked() }
+                        UiField { id: hideF; width: 260; placeholderText: "Nome do app para esconder…"; onTextChanged: hideMsg.text = ""; onAccepted: hideB.clicked() }
                         UiButton {
                             id: hideB; icon: "eyeOff"; text: "Esconder"
                             onClicked: {
                                 const q = hideF.text.trim().toLowerCase()
                                 if (!q) return
-                                const e = DesktopEntries.applications.values.find(x => (x.name ?? "").toLowerCase() === q) ?? DesktopEntries.applications.values.find(x => (x.name ?? "").toLowerCase().includes(q))
-                                if (e && (Settings.launcherHidden || []).indexOf(e.id) < 0) Settings.launcherHidden = (Settings.launcherHidden || []).concat([e.id])
+                                const all = Array.from(DesktopEntries.applications.values).filter(x => !x.noDisplay)
+                                const exact = all.filter(x => (x.name ?? "").toLowerCase() === q)
+                                const hits = exact.length ? exact : all.filter(x => (x.name ?? "").toLowerCase().includes(q))
+                                if (hits.length === 0) { hideMsg.text = "Nenhum app com esse nome"; return }
+                                if (hits.length > 1) { hideMsg.text = "Mais de um app: " + hits.slice(0, 3).map(x => x.name).join(", ") + (hits.length > 3 ? "…" : "") + ". Digite o nome completo"; return }
+                                const e = hits[0]
+                                if ((Settings.launcherHidden || []).indexOf(e.id) >= 0) { hideMsg.text = "“" + e.name + "” já está escondido"; return }
+                                Settings.launcherHidden = (Settings.launcherHidden || []).concat([e.id])
+                                hideMsg.text = ""
                                 hideF.text = ""
                             }
                         }
                     }
+                    UiText { id: hideMsg; visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; color: Theme.muted; font.pixelSize: SetK.fDesc }
                     Flow {
                         width: parent.width
                         spacing: 6

@@ -57,7 +57,7 @@ SetPage {
                 required property string modelData
                 required property int index
                 icon: "play"; label: modelData
-                UiButton { icon: "trash"; kind: "danger"; onClicked: { const l = Settings.list(Settings.hyprAutostart); l.splice(index, 1); Settings.hyprAutostart = l } }
+                UiButton { icon: "trash"; kind: "danger"; onClicked: { const l = Settings.list(Settings.hyprAutostart); l.splice(index, 1); Settings.hyprAutostart = l } SetTip { text: "Tirar da inicialização" } }
             }
         }
         SetRow {
@@ -136,8 +136,8 @@ SetPage {
                 id: wr
                 required property var modelData
                 icon: "web"; label: modelData.name; description: modelData.url
-                UiButton { icon: "play"; kind: "ghost"; onClicked: Quickshell.execDetached(["gtk-launch", "shell-webapp-" + wr.modelData.id]) }
-                UiButton { icon: "trash"; kind: "danger"; onClicked: Webapps.remove(wr.modelData.id) }
+                UiButton { icon: "play"; kind: "ghost"; onClicked: Quickshell.execDetached(["gtk-launch", "shell-webapp-" + wr.modelData.id]); SetTip { text: "Abrir o webapp" } }
+                UiButton { icon: "trash"; kind: "danger"; onClicked: Webapps.remove(wr.modelData.id); SetTip { text: "Remover o webapp" } }
             }
         }
         SetRow {

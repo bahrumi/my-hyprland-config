@@ -32,7 +32,7 @@ Column {
                                 color: on ? Theme.tint(0.16) : (tm.containsMouse ? Theme.cardHi : Theme.track)
                                 border.width: on ? 1.5 : 1; border.color: on ? Theme.accent : Theme.border
                                 UiIcon { id: ti; x: 12; anchors.verticalCenter: parent.verticalCenter; name: modelData.icon; size: 17; color: parent.on ? Theme.accent : Theme.muted }
-                                UiText { anchors { left: ti.right; leftMargin: 10; right: arrows.left; verticalCenter: parent.verticalCenter } text: (parent.on ? (parent.pos + 1) + ". " : "") + modelData.label; color: Theme.text; font.pixelSize: 13; elide: Text.ElideRight }
+                                UiText { anchors { left: ti.right; leftMargin: 10; right: chip.on ? arrows.left : parent.right; rightMargin: chip.on ? 0 : 10; verticalCenter: parent.verticalCenter } text: (parent.on ? (parent.pos + 1) + ". " : "") + modelData.label; color: Theme.text; font.pixelSize: 13; elide: Text.ElideRight }
                                 MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                     onClicked: { const l = Toggles.norm(Settings.homeToggles); const i = chip.pos; if (i >= 0) l.splice(i, 1); else l.push({ id: modelData.id, size: 2 }); Settings.homeToggles = l } }
                                 Row {
@@ -68,7 +68,7 @@ Column {
             visible: Settings.homeBanner
             sub: true; label: "Foto da faixa"; description: Settings.homeBannerImage === "" ? "Usa o wallpaper" : "Foto própria"
             UiButton { icon: "image"; text: "Escolher"; onClicked: Pick.image("Foto da faixa do Início", p => Settings.homeBannerImage = p) }
-            UiButton { visible: Settings.homeBannerImage !== ""; icon: "close"; kind: "ghost"; onClicked: Settings.homeBannerImage = "" }
+            UiButton { visible: Settings.homeBannerImage !== ""; icon: "close"; kind: "ghost"; onClicked: Settings.homeBannerImage = ""; SetTip { text: "Usar o wallpaper" } }
         }
         SetRow { icon: "volume"; label: "Controle de volume"; description: "Mostra a barra de volume no painel"; checked: Settings.homeSliderVol; onToggled: on => Settings.homeSliderVol = on }
         SetRow { icon: "mic"; label: "Controle do microfone"; description: "Mostra a barra de volume do microfone no painel"; checked: Settings.homeSliderMic; onToggled: on => Settings.homeSliderMic = on }
