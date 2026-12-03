@@ -47,6 +47,7 @@ class CHyprBar : public IHyprWindowDecoration {
 
     PHLWINDOW                          getOwner();
 
+    void                               toggleMaximized();
     void                               updateRules();
     void                               setTitle(std::optional<std::string> title);
     void                               onConfigReloaded();
@@ -74,7 +75,12 @@ class CHyprBar : public IHyprWindowDecoration {
     bool                       m_bCsdPending        = false;
     PHLWINDOWREF               m_embeddedIn;                   // mine: a janela-mae, quando esta e embutida (o jogo no painel do Godot)
     bool                       m_bEmbedHeld         = false;
-    std::chrono::steady_clock::time_point m_lastMaxRequest;
+    std::optional<CBox>         m_restoreBox;      // relativa a area util, por janela
+    CBox                        m_maxArea;
+    bool                        m_settingMax = false;
+    void                        setMaximized(bool maximize);
+    void                        fitMaximized();
+    void                        runBarAction(const std::string& command);
     bool                       m_bLastEnabledState  = false;
     bool                       m_bWindowHasFocus    = false;
     std::optional<CHyprColor>  m_bForcedBarColor;

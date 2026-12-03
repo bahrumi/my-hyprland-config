@@ -256,6 +256,19 @@ int genieTargetsLua(lua_State* L) {
     return 0;
 }
 
+int maximizeLua(lua_State* L) {
+    const auto win = lua_isnoneornil(L, 1) ? Desktop::focusState()->window() : Config::Lua::Bindings::Internal::windowFromLuaSelectorOrObject(L, 1, "hl.plugin.minebars.maximize");
+    if (!validMapped(win) || !g_pGlobalState->config.enabled->value())
+        return 0;
+    for (const auto& bar : g_pGlobalState->bars) {
+        if (bar && bar->getOwner() == win) {
+            bar->toggleMaximized();
+            break;
+        }
+    }
+    return 0;
+}
+
 // mine: hl.plugin.minebars.minimize([janela]): minimizar com a lampada magica (sem janela: a que tem o foco)
 int minimizeLua(lua_State* L) {
     const auto WINDOW = lua_isnoneornil(L, 1) ? Desktop::focusState()->window() : Config::Lua::Bindings::Internal::windowFromLuaSelectorOrObject(L, 1, "hl.plugin.minebars.minimize");
@@ -346,6 +359,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "restyle", ::restyleLua);
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "genie_targets", ::genieTargetsLua);
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "minimize", ::minimizeLua);
+    HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "maximize", ::maximizeLua);
     Genie::init();
 
     static auto P4 = Event::bus()->m_events.config.preReload.listen([&] { onPreConfigReload(); });

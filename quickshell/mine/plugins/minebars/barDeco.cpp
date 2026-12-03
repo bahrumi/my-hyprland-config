@@ -35,6 +35,8 @@
 #include "genie.hpp"
 #include "csd.hpp"
 
+#include <hyprland/src/layout/space/Space.hpp>
+#include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
 #include <climits>
 
 using namespace Render::GL;
@@ -56,22 +58,14 @@ CHyprBar::CHyprBar(PHLWINDOW pWindow) : IHyprWindowDecoration(pWindow) {
             return;
         if (req.minimized.value_or(false))
             Genie::minimize(win);   // com a lampada magica, se ligada
-        // mine: maximizar pelo aplicativo faz o mesmo que o botao (prende entre a moldura e as barras). So quando o pedido nativo
-        // esta bloqueado por nos (syncMaximize); um suppress_event do usuario continua valendo. O app nunca recebe o estado
-        // maximizado, entao pede maximizar de novo para soltar; um pedido repetido logo em seguida nao desfaz o primeiro
         if (!req.maximized.has_value() || !m_bMaxHeld)
             return;
         if (!win->fullscreenPolicy().requestSuppression().maximize) {
-            m_bMaxHeld = false;   // algo desfez o bloqueio (regra reaplicada): o Hyprland ja tratou este pedido
+            m_bMaxHeld = false;
             syncMaximize();
             return;
         }
-        const auto now = std::chrono::steady_clock::now();
-        if (now - m_lastMaxRequest < std::chrono::milliseconds(300))
-            return;
-        m_lastMaxRequest = now;
-        if (*req.maximized || !win->isFloating())
-            (void)Config::Actions::floatWindow(*req.maximized ? Config::Actions::eTogglableAction::TOGGLE_ACTION_TOGGLE : Config::Actions::eTogglableAction::TOGGLE_ACTION_ENABLE, win);
+        setMaximized(*req.maximized);
     });
 
     // Uma janela ja mapeada pode ganhar ou perder o pai ou se tornar modal.
@@ -361,7 +355,7 @@ void CHyprBar::handleDownEvent(Event::SCallbackInfo& info, std::optional<ITouch:
 
     if (!ON_DOUBLE_CLICK.empty() &&
         std::chrono::duration_cast<std::chrono::milliseconds>(Time::steadyNow() - m_lastMouseDown).count() < 400 /* Arbitrary delay I found suitable */) {
-        Config::Supplementary::executor()->spawn(ON_DOUBLE_CLICK);
+        runBarAction(ON_DOUBLE_CLICK);
         m_bDragPending = false;
     } else {
         m_lastMouseDown = Time::steadyNow();
@@ -447,12 +441,18 @@ void CHyprBar::handleMovement() {
     return;
 }
 
+// mine: o clique (e o hover) vale na altura inteira da barra, e o botao da ponta vai ate a beirada da janela, como no
+// WinButtons do Arquivos: o circulo tem ~13 px, mas mirar um pouco acima, abaixo ou no canto ainda acerta
 static const SHyprButton* buttonAt(Vector2D coords, double width, Config::INTEGER height, Config::INTEGER padding, Config::INTEGER gap, bool right, size_t count) {
+    if (coords.y < 0 || coords.y >= height)
+        return nullptr;
     float offset = padding;
     for (size_t i = 0; i < count; ++i) {
         const auto& button = g_pGlobalState->buttons[i];
-        const auto pos = Vector2D{right ? width - gap - button.size - offset : offset, (height - button.size) / 2.0}.floor();
-        if (VECINRECT(coords, pos.x, pos.y, pos.x + button.size + gap, pos.y + button.size))
+        double x0 = std::floor(right ? width - gap - button.size - offset : offset), x1 = x0 + button.size + gap;
+        if (i == 0)
+            (right ? x1 : x0) = right ? width : 0;
+        if (coords.x >= x0 && coords.x < x1)
             return &button;
         offset += gap + button.size;
     }
@@ -462,7 +462,7 @@ static const SHyprButton* buttonAt(Vector2D coords, double width, Config::INTEGE
 bool CHyprBar::doButtonPress(Config::INTEGER barPadding, Config::INTEGER barButtonPadding, Config::INTEGER barHeight, Vector2D coords, bool right) {
     const auto* button = buttonAt(coords, assignedBoxGlobal().w, barHeight, barPadding, barButtonPadding, right, g_pGlobalState->buttons.size());
     if (button)
-        Config::Supplementary::executor()->spawn(button->cmd);
+        runBarAction(button->cmd);
     return button != nullptr;
 }
 
@@ -975,7 +975,67 @@ void CHyprBar::syncWobble() {
     }
 }
 
+void CHyprBar::runBarAction(const std::string& command) {
+    if (command == "hyprctl eval 'hl.plugin.minebars.maximize()'")
+        toggleMaximized();   // usa a janela clicada mesmo que o foco mude
+    else
+        Config::Supplementary::executor()->spawn(command);
+}
+
+void CHyprBar::toggleMaximized() {
+    setMaximized(!m_restoreBox.has_value());
+}
+
+void CHyprBar::setMaximized(bool maximize) {
+    const auto win = m_pWindow.lock();
+    if (!validMapped(win) || m_settingMax || maximize == m_restoreBox.has_value())
+        return;
+    const auto target = win->layoutTarget();
+    if (!target || !target->space() || Fullscreen::controller()->getFullscreenModes(win).internal == Fullscreen::FSMODE_FULLSCREEN)
+        return;
+
+    m_settingMax = true;
+    if (maximize) {
+        if (Fullscreen::controller()->getFullscreenModes(win).internal == Fullscreen::FSMODE_MAXIMIZED)
+            Fullscreen::controller()->setFullscreenMode(win, Fullscreen::FSMODE_NONE, Fullscreen::FSMODE_NONE);
+        if (!win->isFloating())
+            (void)Config::Actions::floatWindow(Config::Actions::eTogglableAction::TOGGLE_ACTION_ENABLE, win);
+        const auto floating = win->layoutTarget();
+        if (win->isFloating() && floating && floating->space()) {
+            m_restoreBox = floating->position().copy().translate(-floating->space()->workArea().pos());
+            m_maxArea = {};
+            fitMaximized();
+            Fullscreen::controller()->setFullscreenMode(win, Fullscreen::FSMODE_NONE, Fullscreen::FSMODE_MAXIMIZED, std::nullopt, Fullscreen::FULLSCREEN_MUTATION_TRANSFER);
+        }
+    } else {
+        const auto box = m_restoreBox->copy().translate(target->space()->workArea().pos());
+        m_restoreBox.reset();
+        Fullscreen::controller()->setFullscreenMode(win, Fullscreen::FSMODE_NONE, Fullscreen::FSMODE_NONE, std::nullopt, Fullscreen::FULLSCREEN_MUTATION_TRANSFER);
+        if (win->isFloating())
+            g_layoutManager->setTargetGeom(box, target);
+    }
+    m_settingMax = false;
+}
+
+void CHyprBar::fitMaximized() {
+    const auto win = m_pWindow.lock();
+    if (!m_restoreBox || !validMapped(win) || !win->isFloating())
+        return;
+    const auto target = win->layoutTarget();
+    if (!target || !target->space() || Fullscreen::controller()->getFullscreenModes(win).internal != Fullscreen::FSMODE_NONE)
+        return;
+    const auto area = target->space()->workArea();
+    const auto ext = win->getFullWindowReservedArea();
+    const CBox content{area.pos() + ext.topLeft, area.size() - ext.topLeft - ext.bottomRight};
+    if (content.empty() || content == m_maxArea)
+        return;
+    m_maxArea = content;   // setTargetGeom tambem atualiza as decoracoes
+    g_layoutManager->setTargetGeom(content, target);
+}
+
 void CHyprBar::updateWindow(PHLWINDOW pWindow) {
+    if (m_restoreBox && !m_settingMax)
+        fitMaximized();
     syncWobble();
     damageEntire();
 }
@@ -1029,6 +1089,8 @@ void CHyprBar::syncMaximize() {
 }
 
 void CHyprBar::onConfigReloaded() {
+    if (!g_pGlobalState->config.enabled->value() && m_restoreBox)
+        setMaximized(false);
     syncMaximize();
     if (!g_pGlobalState->config.enabled->value())
         clearHover();

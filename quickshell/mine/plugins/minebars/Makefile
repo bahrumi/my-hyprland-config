@@ -16,7 +16,7 @@ TARGET = minebars.so
 all: $(TARGET)
 
 $(TARGET): $(SRC) $(wildcard *.hpp)
-	$(CXX) $(CXXFLAGS) $(LDFLAGS) $(EXTRA_FLAGS) $(INCLUDES) $(SRC) -o $@ $(LIBS)
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) $(EXTRA_FLAGS) $(CPPFLAGS) $(INCLUDES) $(SRC) -o $@ $(LIBS)
 
 clean:
 	rm ./$(TARGET)
