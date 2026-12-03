@@ -28,9 +28,11 @@ Singleton {
         else if (a === "night") NightLight.toggle()
     }
     readonly property var corners: ["tl", "tr", "bl", "br"]
+    // zona existe quando o canto tem acao, ou (cantos de baixo) quando a roda esta ligada: brilho no esquerdo (so com backlight), volume no direito
+    function wanted(c) { return !!(Settings.hotCorners || {})[c] || (Settings.hotCornerWheel && c[0] === "b" && (c[1] === "r" || Brightness.available)) }
 
     Variants {
-        model: Settings.hotCornerHideFs && Settings.fsActive ? [] : root.corners.filter(c => !!(Settings.hotCorners || {})[c])
+        model: Settings.hotCornerHideFs && Settings.fsActive ? [] : root.corners.filter(c => root.wanted(c))
         delegate: PanelWindow {
             id: cw
             screen: Quickshell.screens[0]   // cantos da tela principal
@@ -43,12 +45,14 @@ Singleton {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "mine-corner"
             Rectangle { anchors.fill: parent; visible: Settings.hotCornerVisualize; color: Theme.tint(0.35); border.width: 1; border.color: Theme.accent }
+            // uma acao por visita: depois de disparar, so rearma ao sair da zona (alternar abre e fecha com a mao tremendo)
+            property bool fired: false
             MouseArea {
                 anchors.fill: parent
                 hoverEnabled: true
-                onEntered: if (!Settings.hotCornerClick) fire.restart()
-                onExited: fire.stop()
-                onPositionChanged: if (!Settings.hotCornerClick && !fire.running) fire.restart()
+                onEntered: { cw.fired = false; if (!Settings.hotCornerClick && cw.act !== "") fire.restart() }
+                onExited: { fire.stop(); cw.fired = false }
+                onPositionChanged: if (!Settings.hotCornerClick && cw.act !== "" && !cw.fired && !fire.running) fire.restart()
                 onClicked: if (Settings.hotCornerClick) root.run(cw.act)
             }
             // roda do mouse nos cantos de baixo: brilho (esquerda) / volume (direita)
@@ -60,7 +64,7 @@ Singleton {
                     else { const a = Osd.sink ? Osd.sink.audio : null; if (a) a.volume = Math.max(0, Math.min(Settings.volMax / 100, a.volume + (up ? 0.05 : -0.05))) }
                 }
             }
-            Timer { id: fire; interval: Math.max(1, Settings.hotCornerDelay); onTriggered: root.run(cw.act) }
+            Timer { id: fire; interval: Math.max(1, Settings.hotCornerDelay); onTriggered: { cw.fired = true; root.run(cw.act) } }
         }
     }
 }

@@ -169,7 +169,7 @@ Singleton {
     readonly property string appTheme: {
         const s = c => "" + c
         return JSON.stringify({
-            v: 1, mode: Settings.themeModeEff, bg: s(Theme.bg), sidebar: s(Theme.sidebar), card: s(Theme.card), cardHi: s(Theme.cardHi),
+            v: 1, mode: Theme.lightMode ? "light" : "dark", bg: s(Theme.bg), sidebar: s(Theme.sidebar), card: s(Theme.card), cardHi: s(Theme.cardHi),
             border: s(Theme.border), text: s(Theme.text), muted: s(Theme.muted), accent: s(Theme.accent), accentText: s(Theme.accentText),
             danger: s(Theme.danger), secondary: s(Theme.secondary), tertiary: s(Theme.tertiary), primaryContainer: s(Theme.primaryContainer),
             primaryContainerInk: s(Theme.primaryContainerInk), surfaceLow: s(Theme.surfaceLow), surfaceHighest: s(Theme.surfaceHighest),
@@ -198,9 +198,9 @@ Singleton {
     readonly property string filesIcon: {
         if (Settings.filesIconStyle === "system") return ""
         const h = c => "" + Qt.rgba(c.r, c.g, c.b, 1)
-        const f = Theme.light ? Qt.tint(Theme.accent, Qt.rgba(1, 1, 1, 0.1)) : Theme.accent
+        const f = Theme.lightMode ? Qt.tint(Theme.accent, Qt.rgba(1, 1, 1, 0.1)) : Theme.accent
         // o mesmo desenho dos icones do app, no estilo escolhido (apps/files/shapes.js)
-        return Shapes.appIcon(Settings.filesIconStyle, h(f), Settings.themeModeEff === "light")
+        return Shapes.appIcon(Settings.filesIconStyle, h(f), Theme.lightMode)
     }
     readonly property string filesIconFile: home + "/.cache/quickshell-mine/icons/mine-files-" + Qt.md5(filesIcon).substring(0, 10) + ".svg"
     onFilesIconChanged: filesIconT.restart()

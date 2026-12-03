@@ -38,6 +38,11 @@ Item {
         return out.filter(s => s.t.trim() !== "" || s.k === "code")
     }
     readonly property var segs: role === "assistant" || role === "note" ? parse(content) : []
+    // a resposta do modelo nunca baixa imagem sozinha (rastreio / vazamento por prompt malicioso): imagem em Markdown vira link
+    function noImages(t) {
+        return t.replace(/!\[([^\]]*)\]\(([^)\s]*)[^)]*\)/g, (all, alt, url) => "[" + (alt || url) + "](" + url + ")")
+            .replace(/!\[([^\]]*)\]\[/g, "[$1][").replace(/<img\b[^>]*>/gi, "")
+    }
 
     Rectangle {
         id: bubble
@@ -90,7 +95,7 @@ Item {
         id: textC
         UiText {
             width: parent ? parent.width : 100
-            text: parent && parent.seg ? parent.seg.t : ""
+            text: parent && parent.seg ? m.noImages(parent.seg.t) : ""
             textFormat: Text.MarkdownText
             wrapMode: Text.Wrap
             color: m.role === "note" ? Theme.muted : Theme.text

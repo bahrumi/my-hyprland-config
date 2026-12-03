@@ -52,7 +52,7 @@ Cada pasta é um módulo QML: quem usa um tipo de outra pasta importa `qs.<pasta
 
 - **Idioma:** responda e escreva textos visíveis em português do Brasil. Comentários de código ficam em português sem acentos, com a mesma densidade do código ao redor.
 - **Sem sudo pelo agente:** quando precisar, mostre o comando para o usuário rodar no terminal dele.
-- **Backup do que está fora do shell:** antes de mexer em arquivos fora de `~/.config/quickshell/mine`, como `~/.config/hypr/*`, faça backup (`.bak-AAAAMMDD`) e avise o usuário.
+- **Backup do que está fora do shell:** antes de mexer em arquivos fora de `~/.config/quickshell/mine`, como `~/.config/hypr/*`, faça backup (`.bak-AAAAMMDD`) e avise o usuário. Cópias de QML do próprio shell vão para `~/.local/state/quickshell-mine/backups`, nunca para dentro de `mine/` (viram módulos e sujam as buscas).
 - **Nunca simule teclado ou mouse** (wtype, ydotool): já digitou no chat do usuário uma vez. Para testar teclas, peça ao usuário.
 - **Reinicie o shell só assim:** `hyprctl dispatch 'hl.dsp.exec_cmd("mine-shell restart")'`, espere cerca de 13 s e leia o log:
   `L=$(ls -t /run/user/1000/quickshell/by-id/*/log.qslog | head -1); qs log $L | grep -iE "error|warn"`.
@@ -91,12 +91,12 @@ Cada pasta é um módulo QML: quem usa um tipo de outra pasta importa `qs.<pasta
 
 - **Comparar o shell em uso com o espelho:**
   ```
-  cd ~/.config/quickshell/mine; find . -path ./backups -prune -o \( -name '*.qml' -o -name '*.js' -o -name '*.frag' -o -name '*.vert' \) -print | while read -r f; do cmp -s "$f" ~/dev/claude-workspace/my-hyprland-config/quickshell/mine/"$f" || echo "DIFF $f"; done
+  cd ~/.config/quickshell/mine; find . \( -name '*.qml' -o -name '*.js' -o -name '*.frag' -o -name '*.vert' \) -print | while read -r f; do cmp -s "$f" ~/dev/claude-workspace/my-hyprland-config/quickshell/mine/"$f" || echo "DIFF $f"; done
   ```
   O `tar` abaixo não apaga no espelho o que foi movido ou removido: confira `git status` e remova lá o que sumiu daqui.
 - **Sincronizar do shell em uso para o espelho:**
   ```
-  cd ~/.config/quickshell; tar --exclude='settings*.json' --exclude='*.bak*' --exclude='*.v[0-9]' --exclude='launcher.qml' --exclude='backups' -cf - mine | (cd ~/dev/claude-workspace/my-hyprland-config/quickshell && tar -xf -)
+  cd ~/.config/quickshell; tar --exclude='settings*.json' --exclude='*.bak*' --exclude='*.v[0-9]' --exclude='launcher.qml' -cf - mine | (cd ~/dev/claude-workspace/my-hyprland-config/quickshell && tar -xf -)
   ```
 - **Commit:** `git -c user.name=neverevis -c user.email=milan.b.dev@gmail.com commit`, com mensagem em português.
 - **Push só quando o usuário disser "sobe".**

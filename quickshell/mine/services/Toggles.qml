@@ -13,10 +13,24 @@ Singleton {
     id: root
     // modo jogo: sem animacoes, blur e sombras no Hyprland (desligar recarrega a config)
     property bool gameMode: false
+    readonly property string gameLua: "hl.config({ animations = { enabled = false }, decoration = { blur = { enabled = false }, shadow = { enabled = false }, rounding = 0 }, general = { gaps_in = 0, gaps_out = 0, border_size = 1, allow_tearing = true } })"
     function setGame(on) {
         gameMode = on
-        if (on) Quickshell.execDetached(["hyprctl", "eval", "hl.config({ animations = { enabled = false }, decoration = { blur = { enabled = false }, shadow = { enabled = false }, rounding = 0 }, general = { gaps_in = 0, gaps_out = 0, border_size = 1, allow_tearing = true } })"])
+        gameFile.setText(on ? "1" : "0")
+        if (on) Quickshell.execDetached(["hyprctl", "eval", gameLua])
         else Quickshell.execDetached(["hyprctl", "reload"])
+    }
+    // o modo jogo lembra entre reinicios do shell, mas so vale se o Hyprland ainda esta sem animacoes (uma sessao nova nao esta)
+    FileView {
+        id: gameFile
+        path: Quickshell.env("HOME") + "/.cache/quickshell-mine/gamemode"
+        printErrors: false
+        onLoaded: if (text().trim() === "1") gameChk.running = true
+    }
+    Process {
+        id: gameChk
+        command: ["hyprctl", "-j", "getoption", "animations:enabled"]
+        stdout: StdioCollector { onStreamFinished: { let v = -1; try { v = JSON.parse(text).int } catch (e) {} if (v === 0) root.gameMode = true; else gameFile.setText("0") } }
     }
 
     // EasyEffects rodando? (so confere com o painel Inicio aberto)

@@ -20,7 +20,9 @@ Singleton {
 
     readonly property var backends: [["ollama", "Ollama (local)"], ["openai", "OpenAI / compatível"], ["gemini", "Gemini"]]
     readonly property string backend: Settings.aiBackend
-    readonly property bool needsKey: backend !== "ollama"
+    // servidor local compativel com a API da OpenAI (LM Studio, llama.cpp...) dispensa a chave
+    readonly property bool localApi: backend === "openai" && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])([:\/]|$)/i.test(Settings.aiOpenaiUrl.trim())
+    readonly property bool needsKey: backend !== "ollama" && !localApi
     readonly property string model: backend === "ollama" ? Settings.aiOllamaModel : backend === "openai" ? Settings.aiOpenaiModel : Settings.aiGeminiModel
     function setModel(m) {
         if (backend === "ollama") Settings.aiOllamaModel = m
@@ -30,7 +32,7 @@ Singleton {
 
     // ---- chaves ----
     property var keys: ({})
-    readonly property bool hasKey: !needsKey || !!(keys[backend] || "")
+    readonly property bool hasKey: !!(keys[backend] || "")
     Process { id: mk; command: ["mkdir", "-p", root.dir + "/chats"] }
     function ensureDir() { mk.running = false; mk.running = true }
     FileView {
@@ -81,7 +83,7 @@ Singleton {
         const out = []
         for (let i = 0; i < msgs.count; i++) {
             const m = msgs.get(i)
-            if (m.role === "error" || (m.role === "assistant" && m.content === "")) continue
+            if (m.role === "error" || m.role === "note" || (m.role === "assistant" && m.content === "")) continue   // avisos locais nao vao para o modelo
             out.push({ role: m.role, content: m.content })
         }
         return out
@@ -96,7 +98,7 @@ Singleton {
                      messages: [{ role: "system", content: systemText }].concat(h) }
         } else if (b === "openai") {
             url = Settings.aiOpenaiUrl.replace(/\/+$/, "") + "/chat/completions"
-            headers.push("Authorization: Bearer " + key)
+            if (key !== "") headers.push("Authorization: Bearer " + key)
             body = { model: model, stream: true, temperature: Math.min(2, t),
                      messages: [{ role: "system", content: systemText }].concat(h) }
         } else {

@@ -130,7 +130,7 @@ Singleton {
     // limite de alfa do blur da moldura: logo abaixo da opacidade do vidro. Com 0.49 os pixels da borda (antialias, 50-85 %)
     // eram desfocados mas deixavam passar mais do fundo clareado pelo blur que o miolo: um fio claro pontilhado na borda
     readonly property real frameIgnore: Settings.glass ? Math.max(Settings.shellIgnoreAlpha / 100, Settings.glassOpacityEff / 100 - 0.06) : Settings.shellIgnoreAlpha / 100
-    readonly property string ruleSig: Settings.frameXray + "/" + Settings.shellBlur + "/" + frameIgnore.toFixed(2) + "/" + Settings.blurManaged + "/" + floatRules() + "/" + Settings.desktopBlur + "/" + HyprConf.floatLua()   // desligar o controle tambem recarrega (volta aos valores do HyprMod)
+    readonly property string ruleSig: Settings.antiFlash + "/" + Settings.frameXray + "/" + Settings.shellBlur + "/" + frameIgnore.toFixed(2) + "/" + Settings.blurManaged + "/" + floatRules() + "/" + Settings.desktopBlur + "/" + HyprConf.floatLua()   // desligar o controle tambem recarrega (volta aos valores do HyprMod)
     readonly property string blurSig: Settings.blurManaged + "/" + blurTable()
     property string lastRule: ""
     property bool ready: false
@@ -219,6 +219,7 @@ Singleton {
         const parts = []
         if (borderLive) parts.push(borderLua())
         if (shadowSig !== "") parts.push(shadowSig)
+        if (Toggles.gameMode) parts.push(Toggles.gameLua)   // o modo jogo vive so ao vivo: uma recarga o desfaria
         const b = barsLoaded ? HyprConf.barsLive(0) : ""
         if (b !== "") parts.push(b)
         if (parts.length) Quickshell.execDetached(["hyprctl", "eval", parts.join("\n")])

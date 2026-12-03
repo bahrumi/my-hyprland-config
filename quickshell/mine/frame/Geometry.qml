@@ -86,7 +86,7 @@ Singleton {
         } else if (lp > 0.002) {
             const ls = Settings.launcherSide
             const lv = ls === "left" || ls === "right"
-            const cw = Math.min(Settings.launcherWidth, (lv ? W : W) - 100), ch = BarState.launcherDepth
+            const cw = Math.min(Settings.launcherWidth, W - 100), ch = BarState.launcherDepth
             panel = { kind: "launcher", prog: lp, opening: Settings.launcherOpen, bar: { side: ls, width: Math.min(lv ? ch : cw, (lv ? H : W) - 140), offset: Settings.launcherOffset,
                       height: Settings.edge + 8 + (lv ? cw : ch) + 12, full: false, autoHide: true, reserve: "overlay", picker: true,
                       fillet: Settings.launcherFillet, topRadius: Settings.launcherRadius } }

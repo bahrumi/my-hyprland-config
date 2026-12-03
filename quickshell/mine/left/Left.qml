@@ -128,6 +128,7 @@ Scope {
 
                 Rectangle {
                     id: rail
+                    z: 5   // as dicas das abas passam por cima do cabecalho e da pagina
                     x: 12; y: 12; width: 56; height: parent.height - 24
                     radius: 16; color: Theme.glc(Theme.card, 1.15)   // so o tom separa o trilho
                     // destaque da aba que desliza ate a escolhida (como em caelestia e end4); a ponta da frente chega antes e a de tras
@@ -164,7 +165,19 @@ Scope {
                                 // o icone acende conforme o destaque passa por cima dele (quanto da pilula o cobre), nao na hora do clique
                                 readonly property real cover: Math.max(0, Math.min(1, (Math.min(railSel.b, 7 + y + 42) - Math.max(railSel.a, 7 + y)) / 42))
                                 UiIcon { anchors.centerIn: parent; name: rt.modelData.icon; size: 20; color: Qt.tint(rtm.containsMouse ? Theme.text : Theme.muted, Qt.rgba(Theme.accentText.r, Theme.accentText.g, Theme.accentText.b, rt.cover)) }
-                                MouseArea { id: rtm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.tab = rt.modelData.id }
+                                MouseArea { id: rtm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.tab = rt.modelData.id
+                                    onContainsMouseChanged: if (!containsMouse) rt.tipOn = false }
+                                // dica de texto (abas so com icone): aparece depois de um instante com o mouse parado em cima
+                                property bool tipOn: false
+                                Timer { interval: 400; running: rtm.containsMouse && !rt.tipOn; onTriggered: rt.tipOn = true }
+                                Rectangle {
+                                    x: rt.width + 12; anchors.verticalCenter: parent.verticalCenter
+                                    width: tipL.implicitWidth + 20; height: 28; radius: 8
+                                    color: Theme.cardHi; border.width: 1; border.color: Theme.border
+                                    opacity: rt.tipOn ? 1 : 0; visible: opacity > 0
+                                    Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                                    UiText { id: tipL; anchors.centerIn: parent; text: rt.modelData.label; color: Theme.text; font.pixelSize: 12 }
+                                }
                             }
                         }
                     }
@@ -184,13 +197,14 @@ Scope {
                     UiText {
                         anchors.verticalCenter: parent.verticalCenter
                         text: (root.tabs.find(t => t.id === root.tab) ?? root.tabs[0]).label
-                        color: Theme.text; font.pixelSize: 18; font.weight: Font.Bold
+                        color: Theme.text; font.pixelSize: 16; font.weight: Font.DemiBold
                     }
                     UiButton { anchors { right: parent.right; verticalCenter: parent.verticalCenter } icon: "close"; kind: "ghost"; onClicked: Settings.leftOpen = false }
                 }
 
                 Loader {
                     id: pageL
+                    active: root.alive   // descarrega a aba (letras, timers da Midia) so depois do painel fechar de vez
                     anchors { left: rail.right; leftMargin: 12; right: parent.right; rightMargin: 12; top: header.bottom; topMargin: 10; bottom: parent.bottom; bottomMargin: 12 }
                     sourceComponent: ({ ai: pAi, tr: pTr, media: pMedia })[root.tab] ?? pAi
                     onLoaded: if (root.open) fadeIn.restart()

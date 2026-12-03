@@ -12,14 +12,6 @@ import qs.terminal
 
 Singleton {
     id: root
-    readonly property var groups: [
-        { id: "windows", label: "Janelas", icon: "window" },
-        { id: "shadow", label: "Sombra e foco", icon: "layers" },
-        { id: "layout", label: "Layout", icon: "view_column" },
-        { id: "keyboard", label: "Teclado", icon: "keyboard" },
-        { id: "mouse", label: "Mouse", icon: "mouse" },
-        { id: "system", label: "Sistema", icon: "cog" }
-    ]
     readonly property var options: [
         { key: "general:gaps_in", group: "windows", label: "Espaço entre janelas", type: "slider", from: 0, to: 40, suffix: " px" },
         { key: "general:gaps_out", group: "windows", label: "Espaço até a borda da tela", type: "slider", from: 0, to: 60, suffix: " px" },
@@ -201,11 +193,8 @@ Singleton {
             + barsLua(true)
     }
     // barra do plugin proprio (plugins/minebars, derivado do hyprbars) sem o titulo, so com os botoes (da direita para a esquerda:
-    // fechar, maximizar, minimizar). Maximizar prende a janela no lugar (como Super + Alt + Espaco): ocupa a area entre a moldura
-    // e as barras, e clicar de novo solta no tamanho de antes; o "maximizado" do Hyprland ignorava a moldura. Minimizar manda para
-    // o workspace especial "min"; clicar na dock traz de volta. Cores neutras (claro/escuro): seguir a paleta recarregaria o
-    // Hyprland a cada troca de wallpaper (o add_button nao da para refazer ao vivo). O hyprbars, se ainda carregado, fica desligado
-    readonly property string maxCmd: "hyprctl dispatch 'hl.dsp.window.float({ action = \"toggle\" })'"
+    // fechar, maximizar, minimizar). Cada janela maximizada continua solta e guarda sua geometria.
+    readonly property string maxCmd: "hyprctl eval 'hl.plugin.minebars.maximize()'"
     function barsLua(on) {
         const off = "if hl.plugin and hl.plugin.hyprbars then\n    hl.config({ plugin = { hyprbars = { enabled = false } } })\nend\n"
         const g = off + "if hl.plugin and hl.plugin.minebars then\n"
@@ -236,7 +225,19 @@ Singleton {
             // janela sem foco: botoes em cinza (como no macOS), o foco fica visivel sem contorno colorido. Nao no "so icones" (sem circulo)
             + (icons ? '' : ', inactive_button_color = "' + (L ? "rgba(00000026)" : "rgba(ffffff2e)") + '"') + ' } } })\n'
             + close + (left ? min + max : max + min)
-            + "end"
+            + `    if hl.plugin.minebars.maximize then
+        local ok, vars = pcall(require, "variables")
+        local function bindMax(key)
+            if type(key) == "table" then
+                for _, k in pairs(key) do bindMax(k) end
+            elseif type(key) == "string" and key:match("%S") then
+                hl.unbind(key)
+                hl.bind(key, function() hl.plugin.minebars.maximize() end)
+            end
+        end
+        if ok and type(vars) == "table" then bindMax(vars.kbWindowBorderedFullscreen) end
+    end
+end`
     }
     // "Cores do tema": botoes e barra na paleta do wallpaper, aplicados ao vivo (hyprctl eval, HyprSync) a cada troca de cores
     // macOS "Do tema": cada botao num tom da paleta (fechar = erro, maximizar = principal, minimizar = terciario), pela ordem em que

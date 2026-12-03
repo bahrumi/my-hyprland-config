@@ -94,7 +94,7 @@ Singleton {
     property alias glintShift: adapter.glintShift
     property alias glintThick: adapter.glintThick
     property alias frameXray: adapter.frameXray   // vidro da moldura e dos paineis desfoca so o wallpaper (cache do Hyprland): leve
-    property alias visAllScreens: adapter.visAllScreens   // visualizador da barra tambem nas telas extras (cada tela dobra o custo)
+    property alias visAllScreens: adapter.visAllScreens
     property alias frameElastic: adapter.frameElastic   // quanto a moldura estica quando um painel anda, 0-100
     property alias frameSdf: adapter.frameSdf           // moldura desenhada na GPU (campos de distancia); false = desenho antigo (Shape)
     // ---- animacao de mostrar/esconder as barras (curva de bezier cubica: x1,y1,x2,y2 em centesimos) ----
@@ -218,9 +218,13 @@ Singleton {
     property bool fsActive: false
     readonly property real cornerEff: cornerMode === "no" ? 0 : (cornerMode === "auto" && fsActive ? 0 : cornerRadius)
     Timer { id: fsT; interval: 80; onTriggered: { const t = Hyprland.activeToplevel; root.fsActive = !!(t && t.lastIpcObject && t.lastIpcObject.fullscreen > 0) } }
+    // quem precisa saber da tela cheia: os cantos da tela ("auto") e as zonas dos cantos ativos (hotCornerHideFs, so se ha zona)
+    readonly property bool fsWatch: cornerMode === "auto" || (hotCornerHideFs && (hotCornerWheel || Object.keys(hotCorners || {}).some(k => !!hotCorners[k])))
+    onFsWatchChanged: { if (fsWatch) { Hyprland.refreshToplevels(); fsT.restart() } else fsActive = false }
+    Component.onCompleted: if (fsWatch) fsT.restart()
     Connections {
         target: Hyprland
-        enabled: root.cornerMode === "auto"
+        enabled: root.fsWatch
         function onRawEvent(e) { if (e.name === "fullscreen" || e.name === "activewindowv2" || e.name === "workspacev2" || e.name === "closewindow") { Hyprland.refreshToplevels(); fsT.restart() } }
     }
     // cor-semente do tema (hex); vazio = vem do wallpaper
@@ -232,7 +236,6 @@ Singleton {
     property alias nightTemp: adapter.nightTemp
     property alias antiFlash: adapter.antiFlash
     property alias antiFlashStrength: adapter.antiFlashStrength
-    property alias homeCols: adapter.homeCols
     property alias homeColumns: adapter.homeColumns   // unidades por linha dos botoes rapidos do Inicio (1-8); cada botao ocupa 1 a 3 unidades
     property alias vpnProfile: adapter.vpnProfile   // uuid do perfil de VPN escolhido para o botao
     property alias nightGamma: adapter.nightGamma   // brilho (gamma) do hyprsunset, 25-100
@@ -287,12 +290,13 @@ Singleton {
     property alias overlayImageScale: adapter.overlayImageScale
     property alias recAudio: adapter.recAudio           // gravacao: none | system | mic | both
     property alias imageSearchUrl: adapter.imageSearchUrl   // busca por imagem: URL base que recebe a imagem enviada
-    property alias translateTarget: adapter.translateTarget // idioma da traducao de tela (codigo do trans: pt, en, es...)
+    property alias translateTarget: adapter.translateTarget
+    readonly property string screenTranslationTarget: translateTarget || trTarget || "pt"
     property alias regionAimLines: adapter.regionAimLines
     property alias regionOutlines: adapter.regionOutlines   // contorno de todas as janelas no seletor de area
     property alias oskPinned: adapter.oskPinned
     property alias oskLayout: adapter.oskLayout
-    property alias shotDir: adapter.shotDir             // pasta das capturas (vazio = so copiar)
+    property alias shotDir: adapter.shotDir             // pasta das capturas de area (vazio = so copiar; a captura da tela inteira salva em Imagens/Screenshots)
     property alias recDir: adapter.recDir
     property alias recFps: adapter.recFps               // 0 = do monitor
     property alias lockClock: adapter.lockClock         // big | analog (flor) | digital | daily | pixel
@@ -305,9 +309,7 @@ Singleton {
     property alias wpWipeAngle: adapter.wpWipeAngle     // direcao da cortina em graus (0 = esquerda->direita, 90 = cima->baixo)
     property alias wpParallax: adapter.wpParallax       // % da largura que os wallpapers andam junto com a cortina
     property alias wpTransition: adapter.wpTransition   // fade | slide | wipe | circle | zoom | random | none
-    property alias wpDuration: adapter.wpDuration       // ms
     property alias wpTransMs: adapter.wpTransMs         // duracao propria da transicao (0 = a da animacao escolhida)
-    property alias wpEasing: adapter.wpEasing           // smooth | decel | snappy | linear
     property alias wpInterval: adapter.wpInterval       // troca automatica, em minutos (0 = desligada)
     property alias wpShuffle: adapter.wpShuffle         // ordem aleatoria na troca automatica
     property alias wpPickerSide: adapter.wpPickerSide         // bottom | top | left | right
@@ -476,7 +478,6 @@ Singleton {
     readonly property var hyprStyleDefaults: ({ windows: "popin 85%", workspaces: "slide", layers: "slide" })
     readonly property var hyprStyleOptions: ({
         windows: [["popin 85%", "Surgir"], ["slide", "Deslizar"], ["gnomed", "GNOME"]],
-        workspaces: [["slide", "Deslizar"], ["slidevert", "Vertical"], ["slidefade 20%", "Deslizar + fade"], ["fade", "Fade"]],
         layers: [["slide", "Deslizar"], ["popin 90%", "Surgir"], ["fade", "Fade"]]
     })
     function targetInfo(id: string): var { return animTargets.find(t => t.id === id) ?? null }
@@ -724,9 +725,7 @@ Singleton {
         adapter.wpTransition = "circle"
         adapter.wpParallax = 20
         adapter.wpWipeAngle = 0
-        adapter.wpDuration = 900
         adapter.wpTransMs = 0
-        adapter.wpEasing = "smooth"
         adapter.wpInterval = 0
         adapter.wpShuffle = true
         adapter.wpPickerSide = "bottom"
@@ -901,8 +900,8 @@ Singleton {
             property real glintThick: 1
             property int roundness: 100
             property bool roundCustom: false
-            property bool visAllScreens: false
             property bool frameXray: true
+            property bool visAllScreens: false
             property int frameElastic: 60
             property int animDuration: 260
             property int animX1: 5
@@ -1031,7 +1030,6 @@ Singleton {
             property int nightTemp: 4500
             property bool antiFlash: false
             property int antiFlashStrength: 50
-            property int homeCols: 3
             property int homeColumns: 6
             property int nightGamma: 100
             property string vpnProfile: ""
@@ -1082,7 +1080,7 @@ Singleton {
             property string overlayImage: ""
             property int overlayImageScale: 50
             property string imageSearchUrl: "https://lens.google.com/uploadbyurl?url="
-            property string translateTarget: "pt"
+            property string translateTarget: ""
             property bool regionAimLines: true
             property bool regionOutlines: true
             property bool oskPinned: false
@@ -1097,9 +1095,7 @@ Singleton {
             property bool lockRequirePw: true
             property bool lockPower: true
             property int wpWipeAngle: 0
-            property int wpDuration: 900
             property int wpTransMs: 0
-            property string wpEasing: "smooth"
             property int wpInterval: 0
             property bool wpShuffle: true
             property string wpPickerSide: "bottom"

@@ -26,7 +26,7 @@ Singleton {
     readonly property var actions: [
         { id: "copy", label: "Copiar", icon: "frame", hint: "Copia e salva (pasta em Ferramentas)" },
         { id: "ocr", label: "Texto", icon: "textBox", hint: "Copia o texto da área (OCR)" },
-        { id: "translate", label: "Traduzir", icon: "earth", hint: "Lê o texto e copia a tradução (" + (Settings.translateTarget || "pt") + ")" },
+        { id: "translate", label: "Traduzir", icon: "earth", hint: "Lê o texto e copia a tradução (" + Settings.screenTranslationTarget + ")" },
         { id: "annotate", label: "Anotar", icon: "pencil", hint: "Abre no satty para desenhar e escrever" },
         { id: "lens", label: "Buscar", icon: "search", hint: "Busca por imagem (a imagem vai para o litterbox.catbox.moe e some em 1 h)" },
         { id: "record", label: "Gravar", icon: "monitor", hint: "Grava a área escolhida" }
@@ -77,7 +77,7 @@ Singleton {
     }
     Process {
         id: proc
-        environment: ({ QS_SHOTDIR: Xdg.resolve(Settings.shotDir), QS_SEARCHURL: Settings.imageSearchUrl, QS_TRANSTO: Settings.translateTarget })
+        environment: ({ QS_SHOTDIR: Xdg.resolve(Settings.shotDir), QS_SEARCHURL: Settings.imageSearchUrl, QS_TRANSTO: Settings.screenTranslationTarget })
         stdout: StdioCollector { id: out }
         onExited: {
             root.busy = ""

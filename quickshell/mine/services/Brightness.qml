@@ -10,9 +10,6 @@ Singleton {
     id: root
     property bool available: false
     property real value: 0
-    property int users: 0
-    function use() { users++ }
-    function release() { users = Math.max(0, users - 1) }
 
     // descobre se existe um dispositivo de backlight (uma vez)
     Process {

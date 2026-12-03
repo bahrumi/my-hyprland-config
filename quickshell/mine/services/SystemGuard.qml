@@ -53,25 +53,19 @@ Singleton {
         } }
     }
     Timer { interval: Math.max(1, Settings.updHours) * 3600000; repeat: true; running: true; triggeredOnStart: true; onTriggered: root.checkUpdates() }
-    // atualizar de verdade num terminal (pacman, e o yay/paru se o AUR estiver ligado): ao terminar, avisa e confere de novo
-    function runUpdate() {
-        if (updRun.running) return
-        updRun.running = true
-    }
-    Process {
-        id: updRun
-        command: ["kitty", "sh", "-c", 'h=; [ "$1" = 1 ] && h=$(command -v yay || command -v paru); if [ -n "$h" ]; then "$h" -Syu; else sudo pacman -Syu; fi; st=$?; if [ $st -eq 0 ]; then notify-send -a Atualizações -i system-software-update "Atualização concluída" "O sistema foi atualizado."; else notify-send -a Atualizações -i dialog-warning "Atualização interrompida" "O terminal terminou com erro (código $st)."; fi; echo; read -r -p "Pressione Enter para fechar" _', "sh", Settings.updAur ? "1" : "0"]
-        onExited: root.checkUpdates()
-    }
+    // atualizar de verdade num terminal (o escolhido em Aplicativos padrao): a mesma rotina da janela Aplicativos
+    function runUpdate() { Apps.updateAll() }
 
     // ---- pacman rodando? (para nao desligar no meio de uma atualizacao) ----
+    // pkg = gerenciador de pacotes rodando (ou db.lck); dl = download em andamento (wget, aria2c, yt-dlp ou .part/.crdownload recente em Downloads).
+    // curl fica de fora: o proprio shell usa (IA, clima, letras)
+    readonly property var scanCmd: ["sh", "-c", "if pgrep -x 'pacman|yay|paru|makepkg' >/dev/null || [ -e /var/lib/pacman/db.lck ]; then echo pkg; fi; if pgrep -x 'wget|aria2c|yt-dlp' >/dev/null || find \"" + Xdg.download + "\" -maxdepth 1 \\( -name '*.part' -o -name '*.crdownload' \\) -mmin -2 2>/dev/null | grep -q .; then echo dl; fi"]
     function busy(cb) { busyProc.cb = cb; busyProc.running = false; busyProc.running = true }
     Process {
         id: busyProc
         property var cb: null
-        // pkg = gerenciador de pacotes rodando (ou db.lck); dl = download em andamento (wget, aria2c, yt-dlp ou .part/.crdownload recente em Downloads)
-        command: ["sh", "-c", "if pgrep -x 'pacman|yay|paru|makepkg' >/dev/null || [ -e /var/lib/pacman/db.lck ]; then echo pkg; elif pgrep -x 'wget|aria2c|yt-dlp' >/dev/null || find \"" + Xdg.download + "\" -maxdepth 1 \\( -name '*.part' -o -name '*.crdownload' \\) -mmin -2 2>/dev/null | grep -q .; then echo dl; else echo 0; fi"]
-        stdout: StdioCollector { onStreamFinished: { const f = busyProc.cb; busyProc.cb = null; const k = text.trim(); if (f) f(k === "pkg" || k === "dl", k) } }
+        command: root.scanCmd
+        stdout: StdioCollector { onStreamFinished: { const f = busyProc.cb; busyProc.cb = null; const k = text.indexOf("pkg") >= 0 ? "pkg" : text.indexOf("dl") >= 0 ? "dl" : "0"; if (f) f(k !== "0", k) } }
     }
 
     // avisos no menu de energia: pacman rodando / download em andamento (atualiza ao abrir o menu)
@@ -80,7 +74,7 @@ Singleton {
     function refreshWarnings() { warnProc.running = false; warnProc.running = true }
     Process {
         id: warnProc
-        command: ["sh", "-c", "if pgrep -x 'pacman|yay|paru|makepkg' >/dev/null || [ -e /var/lib/pacman/db.lck ]; then echo pkg; fi; if pgrep -x 'curl|wget|aria2c|yt-dlp' >/dev/null || find \"" + Xdg.download + "\" -maxdepth 1 \\( -name '*.part' -o -name '*.crdownload' \\) -mmin -2 2>/dev/null | grep -q .; then echo dl; fi"]
+        command: root.scanCmd
         stdout: StdioCollector { onStreamFinished: { root.warnPkg = text.indexOf("pkg") >= 0; root.warnDl = text.indexOf("dl") >= 0 } }
     }
 

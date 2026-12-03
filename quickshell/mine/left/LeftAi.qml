@@ -19,14 +19,15 @@ Item {
         height: 34
         Rectangle {
             anchors { left: parent.left; right: tools.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-            height: 30; radius: 10; color: Theme.track; border.width: 0
+            height: 30; radius: 10; color: pillMa.containsMouse ? Theme.cardHi : Theme.track; border.width: 0
+            Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: 140 } }
             UiText {
                 anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
                 verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
                 text: (Ai.backends.find(b => b[0] === Ai.backend) ?? ["", ""])[1] + (Ai.model !== "" ? "  ·  " + Ai.model : "")
                 color: Theme.text; font.pixelSize: 12
             }
-            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: tab.cfg = !tab.cfg }
+            MouseArea { id: pillMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tab.cfg = !tab.cfg }
         }
         Row {
             id: tools
@@ -49,10 +50,12 @@ Item {
         delegate: AiMsg { streaming: Ai.busy && index === Ai.msgs.count - 1 }
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
         property bool stick: true
+        onMovementStarted: stick = false      // quem rola para cima durante a resposta nao e puxado de volta
         onMovementEnded: stick = atYEnd
         Connections {
             target: Ai
-            function onRevisionChanged() { if (list.stick || Ai.busy) Qt.callLater(list.positionViewAtEnd) }
+            function onRevisionChanged() { if (list.stick) Qt.callLater(list.positionViewAtEnd) }
+            function onBusyChanged() { if (Ai.busy) { list.stick = true; Qt.callLater(list.positionViewAtEnd) } }   // nova pergunta: volta a acompanhar o fim
         }
         // vazio
         Column {

@@ -7,6 +7,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import qs.config
 import qs.desktop
 
 Singleton {
@@ -60,10 +61,33 @@ Singleton {
     }
     // som ao terminar (tema freedesktop); sem o arquivo ou sem pw-play/paplay nao toca
     function ring() { Quickshell.execDetached(["sh", "-c", 'f=/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga; [ -f "$f" ] || exit 0; command -v pw-play >/dev/null && exec pw-play "$f"; command -v paplay >/dev/null && exec paplay "$f"']) }
+    // apaga o estado de um widget de timer e dos tres do modo "todos" (wid:p, wid:s, wid:c); quem apaga o widget chama isto
+    function forget(wid) {
+        if (!wid) return
+        const c = Object.assign({}, st), r = Object.assign({}, reg), m = Object.assign({}, miss)
+        let ch = false
+        for (const id of [wid, wid + ":p", wid + ":s", wid + ":c"]) {
+            if (id in c) { delete c[id]; ch = true }
+            if (id in r) { delete r[id]; ch = true }
+            delete m[id]
+        }
+        miss = m
+        if (ch) { st = c; reg = r; saveT.restart() }
+    }
+    // timer rodando de um widget que nao existe mais (apagado, preset trocado, arquivo antigo): so existe depois de ler as configuracoes;
+    // "@..." (Inicio) se registra sob demanda e nunca e orfao
+    property var miss: ({})
+    function orphan(id) { const b = id.replace(/:[psc]$/, ""); return Settings.loaded && b.charAt(0) !== "@" && !DeskState.find(b) }
     function check() {
         for (const id in st) {
             const s = st[id]
             if (!s.running) continue
+            if (orphan(id)) {   // tolera ~3 s (o layout dos widgets pode ainda estar chegando) e descarta
+                miss[id] = (miss[id] || 0) + 1
+                if (miss[id] > 12) forget(id.replace(/:[psc]$/, ""))
+                continue
+            }
+            delete miss[id]
             const w = lookup(id)
             if (!w) continue
             const t = total(w)

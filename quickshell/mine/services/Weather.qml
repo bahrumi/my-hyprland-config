@@ -69,9 +69,9 @@ Singleton {
 
     Process {
         id: ip
-        command: ["curl", "-sf", "--max-time", "12", "http://ip-api.com/json/?fields=status,city,lat,lon"]
+        command: ["curl", "-sf", "--max-time", "12", "https://ipwho.is/?fields=success,city,latitude,longitude"]
         stdout: StdioCollector { onStreamFinished: {
-            try { const j = JSON.parse(text); if (j.status !== "success") throw 0; root.place = j.city; root.lat = j.lat; root.lon = j.lon; root.fetch() }
+            try { const j = JSON.parse(text); if (j.success !== true) throw 0; root.place = j.city || ""; root.lat = j.latitude; root.lon = j.longitude; root.fetch() }
             catch (e) { root.busy = false; root.error = "Sem internet. Confira a conexão e tente de novo." }
         } }
     }

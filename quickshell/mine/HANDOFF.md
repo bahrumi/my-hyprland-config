@@ -109,6 +109,14 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-12-03, Claude — limpeza por etapas depois da auditoria (em andamento)
+
+- **Auditoria:** 6 agentes (Sonnet) leram o shell inteiro por pastas e listaram ~200 itens (bugs, opções sem efeito, design, código morto). Implementação dividida por dono de pasta.
+- **Incidente:** os 6 implementando ao mesmo tempo bateram no limite de uso no meio; depois do reboot do usuário o shell não carregava (`DwParts.Badge` sem `shape/fg/padding` ainda usados por CalmWeather/DwTimer; `Keys.onHomePressed/onEndPressed` não existem; `withAuto` tirado do CardStylePicker). Corrigido; cópia do estado pela metade em `~/.local/state/quickshell-mine/backups/parcial-20261203/arvore-parcial.tar`. **Regra nova do usuário: um agente por etapa.**
+- **Etapa 1 (config/services/frame/left), commitada:** IA sem mensagens "note" no histórico e sem baixar imagens do Markdown; rolagem da IA não puxa para baixo; página do painel esquerdo descarrega fechada; cantos ativos disparam uma vez por visita, rastreiam tela cheia com "Desativar em tela cheia" e criam as zonas de baixo com a roda; `Timers.forget(wid)` e limpeza de órfãos; tradutor com `--`; clima por HTTPS (ipwho.is); antiFlash no `ruleSig`; aviso de download sem contar o curl do shell; modo jogo sobrevive a reinício/recarga; `lightMode` só com tema; OLED só no escuro; `cardHi` visível no claro; `DateTime.time` respeita `secs` falso; OpenAI local sem chave; atualizar pelo terminal escolhido; removidos homeCols, wpDuration, wpEasing, HyprConf.groups, Brightness.use/release. O HyprConf também leva o maximizar pelo plugin (trabalho do Codex de 30/11).
+- **Pendente (no shell em uso, sem commit, pela metade):** bar/panels, settings, pages N–W, home/ui/terminal/tools e desktop/wallpaper. Próximas etapas, uma por vez: retomar cada agente, reiniciar, smoke, commit.
+- **Observado:** `mine:float_all` está falso no settings.json do usuário (estava ligado em 30/11); perguntar antes de mexer.
+
 ### 2026-11-30, Claude — código em pastas, código morto, borda roxa no foco e pesquisa do LunariaOS
 
 - **Pastas:** os 233 QML soltos na raiz viraram módulos `qs.*` (mapa em `AGENTS.md`, "Mapa do código"). Feito por script (`reorg.py` no rascunho da sessão): move, acrescenta `import qs.<pasta>` só onde o arquivo usa tipos de outra pasta, troca `Qt.resolvedUrl("scripts/x").toString().replace("file://", "")` por `Quickshell.shellPath("scripts/x")` e reescreve os `Qt.resolvedUrl`/`import "x.js"` relativos à pasta nova. `dwparts.js` foi para `desktop/widgets/`, `oskLayouts.js` para `panels/`. Conferido antes de aplicar: todo tipo instanciado existe no Qt/Quickshell ou num módulo importado, e os 65 caminhos relativos existem. Reinício limpo e smoke.

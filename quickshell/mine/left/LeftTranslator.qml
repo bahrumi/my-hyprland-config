@@ -29,7 +29,7 @@ Item {
         if (proc.running) { queued = true; return }
         const c = ["trans", "-e", Settings.trEngine, "-4", "-brief", "-no-bidi"]
         if (Settings.trSource !== "auto") c.push("-s", Settings.trSource)
-        c.push("-t", Settings.trTarget, input.text)
+        c.push("-t", Settings.trTarget, "--", input.text)   // "--": texto que comeca com "-" ou "/" nao vira opcao do trans
         proc.command = c; err = ""; proc.running = true
     }
     Timer { id: deb; interval: 300; onTriggered: tab.run() }
@@ -49,16 +49,18 @@ Item {
         Rectangle {
             id: sb
             anchors { left: parent.left; right: sw.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
-            height: 32; radius: 10; color: tab.pick === "src" ? Theme.cardHi : Theme.track; border.width: 0
+            height: 32; radius: 10; color: tab.pick === "src" ? Theme.cardHi : (sbm.containsMouse ? Qt.tint(Theme.track, Theme.fillHi) : Theme.track); border.width: 0
+            Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: 140 } }
             UiText { anchors.centerIn: parent; text: tab.nameOf(Settings.trSource); color: Theme.text; font.pixelSize: 13 }
-            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: tab.pick = tab.pick === "src" ? "" : "src" }
+            MouseArea { id: sbm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tab.pick = tab.pick === "src" ? "" : "src" }
         }
         UiButton { id: sw; anchors.centerIn: parent; icon: "swap_horizontal"; kind: "ghost"; enabled: Settings.trSource !== "auto"; onClicked: tab.swap() }
         Rectangle {
             anchors { left: sw.right; leftMargin: 6; right: parent.right; verticalCenter: parent.verticalCenter }
-            height: 32; radius: 10; color: tab.pick === "tgt" ? Theme.cardHi : Theme.track; border.width: 0
+            height: 32; radius: 10; color: tab.pick === "tgt" ? Theme.cardHi : (tbm.containsMouse ? Qt.tint(Theme.track, Theme.fillHi) : Theme.track); border.width: 0
+            Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: 140 } }
             UiText { anchors.centerIn: parent; text: tab.nameOf(Settings.trTarget); color: Theme.text; font.pixelSize: 13 }
-            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: tab.pick = tab.pick === "tgt" ? "" : "tgt" }
+            MouseArea { id: tbm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tab.pick = tab.pick === "tgt" ? "" : "tgt" }
         }
     }
 

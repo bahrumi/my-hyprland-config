@@ -5,10 +5,13 @@ import Quickshell
 import QtQuick
 
 Singleton {
-    readonly property color bg: Settings.uiOled ? "#000000" : Settings.themeOn ? ThemeColors.background : "#17161d"
-    readonly property color sidebar: Settings.uiOled ? "#000000" : Settings.themeOn ? ThemeColors.surface : "#1d1c25"
-    readonly property color card: Settings.uiOled ? "#0c0c0e" : Settings.themeOn ? ThemeColors.surfaceHigh : "#23222c"
-    readonly property color cardHi: Settings.themeOn ? Qt.lighter(ThemeColors.surfaceHigh, 1.18) : "#2d2c39"
+    // fundo OLED so vale no escuro (texto escuro sobre preto puro nao se le); no claro, a paleta do tema
+    readonly property bool oled: Settings.uiOled && !lightMode
+    readonly property color bg: oled ? "#000000" : Settings.themeOn ? ThemeColors.background : "#17161d"
+    readonly property color sidebar: oled ? "#000000" : Settings.themeOn ? ThemeColors.surface : "#1d1c25"
+    readonly property color card: oled ? "#0c0c0e" : Settings.themeOn ? ThemeColors.surfaceHigh : "#23222c"
+    // pilula do item ativo / hover: no escuro um passo mais clara que o cartao; no claro um passo mais escura (mais clara viraria branco, igual a lateral); no OLED um cinza proprio
+    readonly property color cardHi: oled ? "#1c1c20" : Settings.themeOn ? (lightMode ? Qt.darker(ThemeColors.surfaceHigh, 1.06) : Qt.lighter(ThemeColors.surfaceHigh, 1.18)) : "#2d2c39"
     readonly property color border: Settings.themeOn ? ThemeColors.outline : "#33313f"
     readonly property color text: Settings.themeOn ? ThemeColors.text : "#e8e3ee"
     readonly property color muted: Settings.themeOn ? ThemeColors.muted : "#8f8a99"
@@ -47,7 +50,7 @@ Singleton {
     // a mesma cor clareada (tema escuro) ou escurecida (claro) ate dar para ler texto nela sobre o fundo
     function readable(c: color): color {
         const l = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
-        if (Settings.themeModeEff !== "light") return l < 0.55 ? Qt.lighter(c, 1 + (0.62 - l) * 2.4) : c
+        if (!lightMode) return l < 0.55 ? Qt.lighter(c, 1 + (0.62 - l) * 2.4) : c
         return l > 0.5 ? Qt.darker(c, 1 + (l - 0.42) * 2.4) : c
     }
     function role(id: string): color {
@@ -98,7 +101,8 @@ Singleton {
     readonly property color fillHi: Qt.rgba(text.r, text.g, text.b, 0.12)
     // vidro fosco (estilo do vidro desde 2026-11-23): superficies um pouco leitosas (puxadas para o branco), borda de luz
     // em volta toda (forte no alto a esquerda, fraca embaixo a direita) e um reflexo no ponto da borda virado para a luz
-    readonly property bool lightMode: Settings.themeModeEff === "light"
+    // claro so existe com o tema ligado: sem ele a paleta fixa e escura (claro sobre fundo escuro deixava vidro e blur lavados)
+    readonly property bool lightMode: Settings.themeOn && Settings.themeModeEff === "light"
     function wash(c: color, k: real): color { return Qt.rgba(c.r + (1 - c.r) * k, c.g + (1 - c.g) * k, c.b + (1 - c.b) * k, c.a) }
     readonly property color frostRim: Qt.tint(Qt.rgba(1, 1, 1, 1), Qt.rgba(rimLight.r, rimLight.g, rimLight.b, 0.25))
     readonly property color frostRimHi: Qt.rgba(frostRim.r, frostRim.g, frostRim.b, lightMode ? 0.7 : 0.40)
