@@ -10,7 +10,10 @@ Item {
     id: pg
     property var home
     property var open: ({})   // apps com o grupo aberto
+    // lidas: ao abrir a aba, ao ela reaparecer e enquanto chegam avisos com ela a vista
     Component.onCompleted: NotifHistory.unread = 0
+    onVisibleChanged: if (visible) NotifHistory.unread = 0
+    Connections { target: NotifHistory; function onUnreadChanged() { if (pg.visible && NotifHistory.unread !== 0) NotifHistory.unread = 0 } }
 
     // grupos por app, na ordem do aviso mais novo
     readonly property var groups: {
@@ -27,7 +30,7 @@ Item {
         id: top
         width: parent.width
         spacing: 8
-        UiButton { icon: Settings.notifDnd ? "bellSleep" : "bell"; text: Settings.notifDnd ? "Não perturbe ligado" : "Não perturbe"; checked: Settings.notifDnd; onClicked: Settings.notifDnd = !Settings.notifDnd }
+        UiButton { icon: Settings.notifDnd ? "bellSleep" : "bell"; text: "Não perturbe"; checked: Settings.notifDnd; onClicked: Settings.notifDnd = !Settings.notifDnd }
         UiButton { icon: "broom"; text: "Limpar tudo"; kind: "ghost"; onClicked: { NotifHistory.clear(); Actions.run("notifClear") } }
         UiText { anchors.verticalCenter: parent.verticalCenter; visible: NotifHistory.items.length > 0; text: NotifHistory.items.length + (NotifHistory.items.length === 1 ? " notificação" : " notificações"); color: Theme.muted; font.pixelSize: 12 }
     }
@@ -48,7 +51,7 @@ Item {
                     visible: grp.modelData.items.length > 1
                     width: parent.width
                     spacing: 6
-                    UiText { anchors.verticalCenter: parent.verticalCenter; width: parent.width - 60; text: (grp.modelData.app || "Aviso") + "  ·  " + grp.modelData.items.length; color: Theme.muted; font.pixelSize: 12; font.weight: Font.Medium; elide: Text.ElideRight }
+                    UiText { anchors.verticalCenter: parent.verticalCenter; width: parent.width - 34 * 2 - 12; text: (grp.modelData.app || "Aviso") + "  ·  " + grp.modelData.items.length; color: Theme.muted; font.pixelSize: 12; font.weight: Font.Medium; elide: Text.ElideRight }
                     UiButton { icon: grp.opened ? "chevUp" : "chevDown"; kind: "ghost"; onClicked: pg.toggle(grp.modelData.app) }
                     UiButton { icon: "close"; kind: "ghost"; onClicked: NotifHistory.removeApp(grp.modelData.app) }
                 }

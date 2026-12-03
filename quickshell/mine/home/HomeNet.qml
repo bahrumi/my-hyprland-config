@@ -12,7 +12,9 @@ HomeScroll {
     property var askFor: null      // rede protegida esperando a senha
     readonly property var wired: home.wiredDev
     readonly property var wifi: home.wifiDev
-    readonly property var nets: home.wifiNets.slice().sort((a, b) => (b.connected - a.connected) || (b.known - a.known) || (b.signalStrength - a.signalStrength))
+    // sinal em degraus de 20 % e nome no empate: a lista nao pula a cada leitura da varredura
+    readonly property var nets: home.wifiNets.slice().sort((a, b) => (b.connected - a.connected) || (b.known - a.known) || (Math.round(b.signalStrength * 5) - Math.round(a.signalStrength * 5)) || String(a.name).localeCompare(String(b.name)))
+    property string forgetting: ""     // rede esperando a confirmacao de "esquecer"
 
     Component.onCompleted: { if (wifi && Networking.wifiEnabled) wifi.scannerEnabled = true; home.netDetails() }
     Component.onDestruction: if (wifi) wifi.scannerEnabled = false
@@ -57,14 +59,14 @@ HomeScroll {
             visible: !!cur.dev && !cur.viaWired && !!pg.home.wifiCur && pg.home.wifiCur.security === WifiSecurityType.Open
             anchors { right: parent.right; rightMargin: 4; verticalCenter: ci.verticalCenter }
             icon: "web"; text: "Abrir portal"; kind: "ghost"
-            onClicked: Quickshell.execDetached(["xdg-open", "https://nmcheck.gnome.org/"])
+            onClicked: Quickshell.execDetached(["xdg-open", "http://nmcheck.gnome.org/"])
         }
     }
 
     // ---- Wi-Fi ----
     HomeCard {
         width: pg.width
-        height: wcol.implicitHeight + 52
+        height: wcol.implicitHeight + 60
         title: "Wi-Fi"; icon: "wifi"
         headerRight: [
             UiButton { icon: "cog"; kind: "ghost"; onClicked: AppCmds.run("network") },
@@ -74,7 +76,6 @@ HomeScroll {
                 onClicked: { pg.wifi.scannerEnabled = false; pg.wifi.scannerEnabled = true }
             },
             UiSwitch {
-                width: 50
                 visible: !!pg.wifi
                 checked: Networking.wifiEnabled
                 onToggled: on => Networking.wifiEnabled = on
@@ -91,20 +92,21 @@ HomeScroll {
                 color: Theme.muted; font.pixelSize: 13
             }
             Repeater {
-                model: pg.wifi && Networking.wifiEnabled ? pg.nets : []
+                model: ScriptModel { values: pg.wifi && Networking.wifiEnabled ? pg.nets : [] }
                 delegate: Column {
                     id: nr
                     required property var modelData
                     readonly property bool secure: modelData.security !== WifiSecurityType.Open
                     readonly property bool asking: pg.askFor === modelData
+                    readonly property bool forgetAsk: pg.forgetting !== "" && pg.forgetting === modelData.name
                     width: wcol.width
                     spacing: 6
                     Rectangle {
-                        width: parent.width; height: 42; radius: 10
+                        width: parent.width; height: 42; radius: 12
                         color: nr.modelData.connected ? Theme.tint(0.16) : (nm.containsMouse ? Theme.cardHi : "transparent")
                         UiIcon { id: si; anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter } name: pg.sigIcon(nr.modelData.signalStrength); size: 18; color: nr.modelData.connected ? Theme.accent : Theme.text }
                         Column {
-                            anchors { left: si.right; leftMargin: 10; right: act.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                            anchors { left: si.right; leftMargin: 10; right: acts.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                             UiText { width: parent.width; text: nr.modelData.name; color: Theme.text; font.pixelSize: 13; font.weight: Font.Medium; elide: Text.ElideRight }
                             UiText {
                                 width: parent.width
@@ -112,18 +114,27 @@ HomeScroll {
                                 color: Theme.muted; font.pixelSize: 11
                             }
                         }
-                        UiButton { id: fg; visible: nr.modelData.known && !nr.modelData.connected; anchors { right: act.left; rightMargin: 4; verticalCenter: parent.verticalCenter } icon: "trash"; kind: "ghost"; onClicked: nr.modelData.forget() }
-                        UiIcon { visible: nr.secure && !fg.visible; anchors { right: act.left; rightMargin: 8; verticalCenter: parent.verticalCenter } name: "lock"; size: 13; color: Theme.muted }
                         MouseArea { id: nm; anchors.fill: parent; hoverEnabled: true }
-                        UiButton {
-                            id: act
+                        Row {
+                            id: acts
                             anchors { right: parent.right; rightMargin: 5; verticalCenter: parent.verticalCenter }
-                            text: nr.modelData.connected ? "Desconectar" : "Conectar"
-                            kind: nr.modelData.connected ? "normal" : "accent"
-                            onClicked: {
-                                if (nr.modelData.connected) nr.modelData.disconnect()
-                                else if (nr.modelData.known || !nr.secure) nr.modelData.connect()
-                                else pg.askFor = nr.asking ? null : nr.modelData
+                            spacing: 4
+                            UiIcon { visible: nr.secure && !fg.visible && !nr.forgetAsk; anchors.verticalCenter: parent.verticalCenter; name: "lock"; size: 13; color: Theme.muted }
+                            UiButton { id: fg; visible: nr.modelData.known && !nr.modelData.connected && !nr.forgetAsk; icon: "trash"; kind: "ghost"; onClicked: pg.forgetting = nr.modelData.name }
+                            UiText { visible: nr.forgetAsk; anchors.verticalCenter: parent.verticalCenter; text: "Esquecer a senha?"; color: Theme.danger; font.pixelSize: 12 }
+                            UiButton { visible: nr.forgetAsk; text: "Esquecer rede"; kind: "danger"; onClicked: { pg.forgetting = ""; nr.modelData.forget() } }
+                            UiButton { visible: nr.forgetAsk; text: "Cancelar"; kind: "ghost"; onClicked: pg.forgetting = "" }
+                            UiButton {
+                                id: act
+                                visible: !nr.forgetAsk
+                                enabled: !nr.modelData.stateChanging
+                                text: nr.modelData.stateChanging ? "Conectando…" : (nr.modelData.connected ? "Desconectar" : "Conectar")
+                                kind: nr.modelData.connected ? "normal" : "accent"
+                                onClicked: {
+                                    if (nr.modelData.connected) nr.modelData.disconnect()
+                                    else if (nr.modelData.known || !nr.secure) nr.modelData.connect()
+                                    else pg.askFor = nr.asking ? null : nr.modelData
+                                }
                             }
                         }
                     }
@@ -135,11 +146,11 @@ HomeScroll {
                             id: pw
                             width: wcol.width - 38 - 6 - okBtn.width
                             echoMode: TextInput.Password
-                            placeholderText: "Senha de " + nr.modelData.name
+                            placeholderText: "Senha de " + nr.modelData.name + " (mínimo de 8 caracteres)"
                             onVisibleChanged: if (visible) forceActiveFocus()
-                            onAccepted: okBtn.clicked()
+                            onAccepted: if (okBtn.enabled) okBtn.clicked()
                         }
-                        UiButton { id: okBtn; icon: "check"; kind: "accent"; onClicked: { nr.modelData.connectWithPsk(pw.text); pw.text = ""; pg.askFor = null } }
+                        UiButton { id: okBtn; icon: "check"; kind: "accent"; enabled: pw.text.length >= 8; onClicked: { nr.modelData.connectWithPsk(pw.text); pw.text = ""; pg.askFor = null } }
                     }
                 }
             }

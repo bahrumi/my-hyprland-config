@@ -177,6 +177,7 @@ Scope {
                                 spacing: 6
                                 UiIcon { name: modelData.icon; size: 15; color: parent.parent.on ? Theme.accentText : Theme.text; anchors.verticalCenter: parent.verticalCenter }
                                 UiText { text: modelData.label; color: parent.parent.on ? Theme.accentText : Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+                                UiText { text: index + 1; color: parent.parent.on ? Theme.accentText : Theme.muted; opacity: 0.7; font.pixelSize: 11; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }   // tecla da acao
                             }
                             MouseArea { id: am; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Capture.action = modelData.id }
                         }
@@ -185,7 +186,7 @@ Scope {
                     Rectangle {
                         visible: Capture.action !== "record"
                         height: 38; width: 38; radius: 19
-                        color: Capture.shape === "circle" ? Theme.tint(0.2) : (cm.containsMouse ? Theme.cardHi : "transparent")
+                        color: Capture.shape === "circle" ? Theme.tint(0.16) : (cm.containsMouse ? Theme.cardHi : "transparent")
                         UiIcon { anchors.centerIn: parent; name: Capture.shape === "circle" ? "target" : "frame"; size: 16; color: Theme.text }
                         MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Capture.shape = Capture.shape === "circle" ? "rect" : "circle" }
                     }

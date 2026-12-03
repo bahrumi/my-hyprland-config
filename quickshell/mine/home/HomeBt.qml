@@ -1,4 +1,5 @@
 // Aba "Bluetooth": ligar/desligar, dispositivos pareados (conectar/desconectar) e busca de novos (parear).
+import Quickshell
 import QtQuick
 import qs.config
 import qs.services
@@ -23,11 +24,16 @@ HomeScroll {
         property string action
         property bool canForget: false
         signal act()
-        width: parent ? parent.width : 100; height: 44; radius: 10
+        property bool confirming: false   // "esquecer" esperando confirmacao
+        property bool wait: false         // acao pedida, esperando o BlueZ responder
+        function doing(t) { return t === "Conectar" ? "Conectando…" : t === "Desconectar" ? "Desconectando…" : t === "Parear" ? "Pareando…" : t }
+        Timer { id: waitT; interval: 8000; onTriggered: dr.wait = false }
+        Connections { target: dr.dev; function onConnectedChanged() { dr.wait = false } }
+        width: parent ? parent.width : 100; height: 44; radius: 12
         color: dev && dev.connected ? Theme.tint(0.16) : (dm.containsMouse ? Theme.cardHi : "transparent")
         UiIcon { id: di; anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter } name: Ico.device(dr.dev ? dr.dev.icon : ""); size: 18; color: dr.dev && dr.dev.connected ? Theme.accent : Theme.text }
         Column {
-            anchors { left: di.right; leftMargin: 10; right: fgb.visible ? fgb.left : ab.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            anchors { left: di.right; leftMargin: 10; right: acts.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
             UiText { width: parent.width; text: dr.dev ? (dr.dev.name || dr.dev.address) : ""; color: Theme.text; font.pixelSize: 13; font.weight: Font.Medium; elide: Text.ElideRight }
             UiText {
                 width: parent.width
@@ -37,18 +43,31 @@ HomeScroll {
             }
         }
         MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true }
-        UiButton { id: fgb; visible: dr.canForget; anchors { right: ab.left; rightMargin: 2; verticalCenter: parent.verticalCenter } icon: "trash"; kind: "ghost"; onClicked: dr.dev.forget() }
-        UiButton { id: ab; anchors { right: parent.right; rightMargin: 5; verticalCenter: parent.verticalCenter } text: dr.action; kind: dr.dev && dr.dev.connected ? "normal" : "accent"; onClicked: dr.act() }
+        Row {
+            id: acts
+            anchors { right: parent.right; rightMargin: 5; verticalCenter: parent.verticalCenter }
+            spacing: 4
+            UiButton { visible: dr.canForget && !dr.confirming; icon: "trash"; kind: "ghost"; onClicked: dr.confirming = true }
+            UiText { visible: dr.confirming; anchors.verticalCenter: parent.verticalCenter; text: "Esquecer o dispositivo?"; color: Theme.danger; font.pixelSize: 12 }
+            UiButton { visible: dr.confirming; text: "Esquecer"; kind: "danger"; onClicked: { dr.confirming = false; dr.dev.forget() } }
+            UiButton { visible: dr.confirming; text: "Cancelar"; kind: "ghost"; onClicked: dr.confirming = false }
+            UiButton {
+                visible: !dr.confirming
+                enabled: !dr.wait && !(dr.dev && dr.dev.pairing)
+                text: dr.wait ? dr.doing(dr.action) : dr.action
+                kind: dr.dev && dr.dev.connected ? "normal" : "accent"
+                onClicked: { dr.wait = true; waitT.restart(); dr.act() }
+            }
+        }
     }
 
     HomeCard {
         width: pg.width
-        height: pcol.implicitHeight + 52
+        height: pcol.implicitHeight + 60
         title: "Dispositivos"; icon: "bluetooth"
         headerRight: [
             UiButton { icon: "cog"; kind: "ghost"; onClicked: AppCmds.run("bluetooth") },
             UiSwitch {
-                width: 50
                 visible: !!pg.bt
                 checked: !!pg.bt && pg.bt.enabled
                 onToggled: on => pg.bt.enabled = on
@@ -73,7 +92,7 @@ HomeScroll {
             }
             DetailsLine { visible: !pg.bt; cmd: "systemctl enable --now bluetooth  (precisa do pacote bluez)" }
             Repeater {
-                model: pg.bt && pg.bt.enabled ? pg.paired : []
+                model: ScriptModel { values: pg.bt && pg.bt.enabled ? pg.paired : [] }
                 delegate: DevRow {
                     required property var modelData
                     dev: modelData
@@ -88,11 +107,11 @@ HomeScroll {
     HomeCard {
         visible: !!pg.bt && pg.bt.enabled
         width: pg.width
-        height: fcol.implicitHeight + 52
+        height: fcol.implicitHeight + 60
         title: "Procurar novos"; icon: "devices"
         headerRight: [
             UiButton {
-                icon: pg.bt && pg.bt.discovering ? "close" : "magic"
+                icon: pg.bt && pg.bt.discovering ? "close" : "search"
                 text: pg.bt && pg.bt.discovering ? "Parar" : "Procurar"
                 kind: pg.bt && pg.bt.discovering ? "normal" : "accent"
                 onClicked: pg.bt.discovering = !pg.bt.discovering
@@ -109,7 +128,7 @@ HomeScroll {
                 color: Theme.muted; font.pixelSize: 13
             }
             Repeater {
-                model: pg.found
+                model: ScriptModel { values: pg.found }
                 delegate: DevRow {
                     required property var modelData
                     dev: modelData

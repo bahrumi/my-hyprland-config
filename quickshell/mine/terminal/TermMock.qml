@@ -45,7 +45,7 @@ Item {
     readonly property real imgH: fImg.status === Image.Ready && fImg.implicitWidth > 0 ? Math.max(20, Math.round(imgW * fImg.implicitHeight / fImg.implicitWidth)) : Math.min(imgW, 112)
     readonly property real imgOffX: resizing && dSx < 0 ? dW0 - imgW : 0     // o canto oposto ao puxado fica parado
     readonly property real imgOffY: resizing && dSy < 0 ? dH0 - imgH : 0
-    readonly property string imgUrl: TermFetch.image === "" ? "" : "file://" + TermFetch.image + (TermFetch.image === TermFetch.logo ? "?v=" + TermFetch.imgStamp : "")
+    readonly property string imgUrl: TermFetch.image === "" ? "" : "file://" + TermFetch.image.split("/").map(encodeURIComponent).join("/") + (TermFetch.image === TermFetch.logo ? "?v=" + TermFetch.imgStamp : "")
     TermReal { id: real; cols: Math.max(20, Math.floor((mock.width - mock.pad * 2) / Math.max(1, root.charW))) }
     readonly property string bgImg: Terminal.hasImage ? (Terminal.look("image") || "") : ""
     readonly property string layout: Terminal.look("layout") || "tile"
@@ -225,7 +225,7 @@ Item {
             Image {
                 visible: root.bgImg !== ""
                 anchors.fill: parent; asynchronous: true; opacity: root.opq; sourceSize.width: 900
-                source: root.bgImg !== "" ? "file://" + root.bgImg : ""
+                source: root.bgImg !== "" ? "file://" + root.bgImg.split("/").map(encodeURIComponent).join("/") : ""
                 fillMode: root.layout === "fill" ? Image.PreserveAspectCrop : root.layout === "fit" ? Image.PreserveAspectFit : root.layout === "center" ? Image.Pad : Image.Tile
             }
             Rectangle { visible: root.bgImg !== ""; anchors.fill: parent; color: root.termBg; opacity: ((Terminal.look("tint") ?? 0) / 100) * root.opq }

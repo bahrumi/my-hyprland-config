@@ -12,7 +12,7 @@ Rectangle {
     width: parent ? parent.width : 300
     implicitHeight: col.implicitHeight + 36
     height: implicitHeight
-    radius: 16
+    radius: 18
     color: Theme.glc(Theme.card, 1)
     border.width: glow > 0.01 ? 1 + glow : 0   // separa pelo tom; a borda so aparece no destaque
     border.color: glow > 0.01 ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35 + 0.65 * glow) : Theme.border
@@ -34,14 +34,7 @@ Rectangle {
             visible: c.title !== ""
             width: parent.width
             spacing: 12
-            Rectangle {
-                id: badge
-                visible: c.icon !== ""
-                width: 34; height: 34; radius: 10
-                anchors.verticalCenter: parent.verticalCenter
-                color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16)
-                UiIcon { anchors.centerIn: parent; name: c.icon; size: 18; color: Theme.accent }
-            }
+            IconBadge { id: badge; visible: c.icon !== ""; icon: c.icon; size: 34; anchors.verticalCenter: parent.verticalCenter }
             Column {
                 width: parent.width - (badge.visible ? badge.width + 12 : 0)
                 anchors.verticalCenter: parent.verticalCenter

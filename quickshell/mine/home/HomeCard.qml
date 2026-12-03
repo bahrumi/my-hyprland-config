@@ -12,7 +12,7 @@ Rectangle {
     property alias body: body
     property alias headerRight: hr.data
 
-    radius: 14
+    radius: 18
     color: Settings.glass ? "transparent" : Theme.glc(Theme.card, 1.15)
     border.width: 0   // o tom separa (sem contorno)
     border.color: Theme.border
@@ -26,13 +26,7 @@ Rectangle {
         x: c.pad; y: c.pad - 2
         height: visible ? 24 : 0
         width: Math.max(0, hr.x - x - 8)
-        Rectangle {
-            id: badge
-            visible: c.icon !== ""
-            width: 24; height: 24; radius: 8
-            color: Theme.primaryContainer
-            UiIcon { anchors.centerIn: parent; name: c.icon; size: 15; color: Theme.primaryContainerInk }
-        }
+        IconBadge { id: badge; visible: c.icon !== ""; icon: c.icon; size: 24; color: Theme.primaryContainer; iconColor: Theme.primaryContainerInk }
         UiText { x: badge.visible ? badge.width + 8 : 0; width: Math.max(0, head.width - x); elide: Text.ElideRight; text: c.title; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
     }
     Row { id: hr; anchors { right: parent.right; rightMargin: c.pad - 4; verticalCenter: head.verticalCenter } spacing: 6 }

@@ -61,7 +61,11 @@ Item {
                 onPressed: m => upd(m.x)
                 onPositionChanged: m => { if (pressed) upd(m.x) }
             }
-            WheelHandler { onWheel: e => s.moved(Math.max(0, Math.min(1, s.value + (e.angleDelta.y > 0 ? 0.05 : -0.05)))) }
+            // so com Ctrl (a roda sozinha rola a aba); proporcional ao giro: 5 % por clique da roda, menos no touchpad
+            WheelHandler {
+                acceptedModifiers: Qt.ControlModifier
+                onWheel: e => { if (e.angleDelta.y !== 0) s.moved(Math.max(0, Math.min(1, s.value + e.angleDelta.y / 120 * 0.05))) }
+            }
         }
         UiText {
             id: pct

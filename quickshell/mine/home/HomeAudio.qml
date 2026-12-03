@@ -15,7 +15,7 @@ HomeScroll {
         property var node
         property bool current: false
         property string icon: "speaker"
-        width: parent ? parent.width : 100; height: 38; radius: 10
+        width: parent ? parent.width : 100; height: 38; radius: 12
         color: current ? Theme.tint(0.16) : (drm.containsMouse ? Theme.cardHi : "transparent")
         UiIcon { id: di; anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter } name: dr.icon; size: 17; color: dr.current ? Theme.accent : Theme.muted }
         UiText { anchors { left: di.right; leftMargin: 10; right: ck.left; rightMargin: 8; verticalCenter: parent.verticalCenter } text: pg.home.nodeName(dr.node); color: Theme.text; font.pixelSize: 13; elide: Text.ElideRight }
@@ -40,7 +40,7 @@ HomeScroll {
     // ---- saida ----
     HomeCard {
         width: pg.width
-        height: outCol.implicitHeight + 52
+        height: outCol.implicitHeight + 60
         title: "Saída"; icon: "speaker"
         headerRight: [ UiButton { icon: "cog"; kind: "ghost"; onClicked: AppCmds.run("mixer") } ]
         Column {
@@ -71,7 +71,7 @@ HomeScroll {
     // ---- entrada ----
     HomeCard {
         width: pg.width
-        height: inCol.implicitHeight + 52
+        height: inCol.implicitHeight + 60
         title: "Entrada"; icon: "mic"
         Column {
             id: inCol
@@ -106,7 +106,7 @@ HomeScroll {
     // ---- aplicativos ----
     HomeCard {
         width: pg.width
-        height: appCol.implicitHeight + 52
+        height: appCol.implicitHeight + 60
         title: "Aplicativos"; icon: "apps"
         Column {
             id: appCol

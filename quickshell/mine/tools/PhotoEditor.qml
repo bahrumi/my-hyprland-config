@@ -49,7 +49,7 @@ Scope {
                 anchors.verticalCenterOffset: (1 - win.p) * 30
                 opacity: win.p
                 scale: 0.96 + 0.04 * win.p
-                width: root.picking ? 900 : 640; height: root.picking ? 600 : 520; radius: 24
+                width: root.picking ? 900 : 640; height: root.picking ? 600 : 520; radius: 22
                 Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                 Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                 clip: true
@@ -82,10 +82,7 @@ Scope {
                     Row {
                         x: 24; y: 20
                         spacing: 12
-                        Rectangle {
-                            width: 36; height: 36; radius: 11; color: Theme.tint(0.18)
-                            UiIcon { anchors.centerIn: parent; name: "images"; size: 20; color: Theme.accent }
-                        }
+                        IconBadge { icon: "images"; size: 36 }
                         Column {
                             anchors.verticalCenter: parent.verticalCenter
                             UiText { text: "Escolha uma imagem"; color: Theme.text; font.pixelSize: 17; font.weight: Font.Bold }
@@ -113,10 +110,7 @@ Scope {
                 Row {
                     x: 24; y: 20
                     spacing: 12
-                    Rectangle {
-                        width: 36; height: 36; radius: 11; color: Theme.tint(0.18)
-                        UiIcon { anchors.centerIn: parent; name: "accountEdit"; size: 20; color: Theme.accent }
-                    }
+                    IconBadge { icon: "accountEdit"; size: 36 }
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
                         UiText { text: "Ajustar foto de perfil"; color: Theme.text; font.pixelSize: 17; font.weight: Font.Bold }
@@ -164,7 +158,7 @@ Scope {
                     Rectangle { anchors.fill: parent; color: Theme.track; radius: 16 }
                     Image {
                         id: img
-                        source: Profile.editing !== "" ? "file://" + Profile.editing : ""
+                        source: Profile.editing !== "" ? "file://" + Profile.editing.split("/").map(encodeURIComponent).join("/") : ""
                         autoTransform: true
                         sourceSize: Qt.size(2048, 2048)
                         asynchronous: true
@@ -248,12 +242,12 @@ Scope {
                             }
                         }
                     }
-                    UiSlider { label: "Zoom"; icon: "magic"; from: 100; to: 500; value: Math.round(ed.zoom * 100); suffix: " %"; onMoved: v => ed.setZoom(v / 100) }
+                    UiSlider { label: "Zoom"; icon: "search"; from: 100; to: 500; value: Math.round(ed.zoom * 100); suffix: " %"; onMoved: v => ed.setZoom(v / 100) }
                     UiLabel { text: "Girar" }
                     Row {
                         spacing: 8
-                        UiButton { icon: "restore"; text: "Esquerda"; onClicked: ed.rotateBy(-90) }
-                        UiButton { icon: "refresh"; text: "Direita"; onClicked: ed.rotateBy(90) }
+                        UiButton { icon: "rotateLeft"; text: "Esquerda"; onClicked: ed.rotateBy(-90) }
+                        UiButton { icon: "rotate"; text: "Direita"; onClicked: ed.rotateBy(90) }
                     }
                     UiButton { icon: "restore"; text: "Recomeçar"; kind: "ghost"; onClicked: ed.reset() }
                 }

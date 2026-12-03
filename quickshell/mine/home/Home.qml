@@ -253,7 +253,7 @@ Scope {
                             id: rail
                             z: 2   // as dicas dos icones saem para a direita: o trilho fica acima do conteudo
                             x: 12; y: 12; width: 56; height: parent.height - 24
-                            radius: 16
+                            radius: 18
                             color: Theme.glc(Theme.card, 1.15)   // so o tom separa o trilho (sem borda junto, como no resto do guia)
                             // destaque da aba que desliza ate a escolhida (como em caelestia e end4); a ponta da frente chega antes e a de tras
                             // alcanca depois: o destaque estica no caminho e se recolhe, como uma gota (so duas propriedades animadas)
@@ -339,6 +339,7 @@ Scope {
                         // ---------- conteudo da aba ----------
                         Loader {
                             id: pageL
+                            active: root.alive   // so existe com o painel aberto (e ate ele terminar de fechar): sem busca BlueZ, scanner Wi-Fi, letras nem timers escondidos
                             anchors { left: rail.right; leftMargin: 12; right: parent.right; rightMargin: 12; top: header.bottom; topMargin: 10; bottom: parent.bottom; bottomMargin: 12 }
                             sourceComponent: ({ home: pHome, media: pMedia, notifs: pNotifs, agenda: pAgenda, audio: pAudio, system: pSystem, net: pNet, vpn: pVpn, bt: pBt })[root.activeTab]
                             onLoaded: if (root.open) fadeIn.restart()
@@ -349,13 +350,13 @@ Scope {
                         Rectangle {
                             visible: root.dialog !== ""
                             anchors { left: rail.right; leftMargin: 12; right: parent.right; rightMargin: 12; top: header.bottom; topMargin: 10; bottom: parent.bottom; bottomMargin: 12 }
-                            radius: 14
+                            radius: 18
                             color: Qt.rgba(0, 0, 0, 0.5)
                             MouseArea { anchors.fill: parent; onClicked: root.dialog = "" }
                             Rectangle {
                                 anchors.centerIn: parent
                                 width: Math.min(parent.width - 24, 440); height: Math.min(parent.height - 16, dlgItem.implicitHeight)
-                                radius: 16; clip: true
+                                radius: 22; clip: true
                                 color: Theme.bg
                                 border.width: 0
                                 MouseArea { anchors.fill: parent }

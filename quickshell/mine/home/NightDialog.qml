@@ -8,6 +8,7 @@ import qs.ui
 Item {
     id: dlg
     signal closeRequested()
+    function validTime(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(t); return !!m && +m[1] < 24 && +m[2] < 60 }
     implicitHeight: col.implicitHeight + 32
 
     Column {
@@ -29,9 +30,9 @@ Item {
             visible: Settings.nightAuto
             spacing: 10
             UiText { anchors.verticalCenter: parent.verticalCenter; text: "Das"; color: Theme.text; font.pixelSize: 13 }
-            UiField { width: 80; text: Settings.nightFrom; horizontalAlignment: Text.AlignHCenter; onEditingFinished: if (/^\d{1,2}:\d{2}$/.test(text)) Settings.nightFrom = text }
+            UiField { width: 80; text: Settings.nightFrom; horizontalAlignment: Text.AlignHCenter; invalid: !dlg.validTime(text); onEditingFinished: { if (dlg.validTime(text)) Settings.nightFrom = text; else text = Settings.nightFrom } }
             UiText { anchors.verticalCenter: parent.verticalCenter; text: "às"; color: Theme.text; font.pixelSize: 13 }
-            UiField { width: 80; text: Settings.nightTo; horizontalAlignment: Text.AlignHCenter; onEditingFinished: if (/^\d{1,2}:\d{2}$/.test(text)) Settings.nightTo = text }
+            UiField { width: 80; text: Settings.nightTo; horizontalAlignment: Text.AlignHCenter; invalid: !dlg.validTime(text); onEditingFinished: { if (dlg.validTime(text)) Settings.nightTo = text; else text = Settings.nightTo } }
         }
         UiSlider { icon: "thermo"; label: "Temperatura (menor = mais quente)"; from: 1200; to: 6500; value: Settings.nightTemp; suffix: " K"; onMoved: v => Settings.nightTemp = Math.round(v / 100) * 100 }
         UiSlider { icon: "sun"; label: "Brilho (gamma)"; from: 25; to: 100; value: Settings.nightGamma; suffix: " %"; onMoved: v => NightLight.setGamma(v) }

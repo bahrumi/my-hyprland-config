@@ -16,7 +16,8 @@ Rectangle {
     implicitHeight: 34
     radius: 10
     readonly property bool hot: checked || kind === "accent"
-    color: hot ? Theme.accent
+    // destaque: no hover, 14 % do tom do texto sobre o acento (claro e escuro); foco por teclado = aro de acento
+    color: hot ? (mouse.containsMouse ? Qt.tint(Theme.accent, Qt.rgba(Theme.accentText.r, Theme.accentText.g, Theme.accentText.b, 0.14)) : Theme.accent)
         : kind === "danger" ? Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, mouse.containsMouse ? 0.22 : 0.12)
         : kind === "ghost" ? (mouse.containsMouse ? Theme.cardHi : "transparent")
         : (mouse.containsMouse ? Theme.fillHi : Theme.fill)
@@ -26,6 +27,11 @@ Rectangle {
     scale: mouse.pressed ? 0.97 : 1
     Behavior on scale { enabled: b.visible; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: 120 } }
+    activeFocusOnTab: true
+    Keys.onReturnPressed: e => { if (enabled) { b.clicked(); e.accepted = true } }
+    Keys.onEnterPressed: e => { if (enabled) { b.clicked(); e.accepted = true } }
+    Keys.onSpacePressed: e => { if (enabled) { b.clicked(); e.accepted = true } }
+    Rectangle { visible: b.activeFocus; anchors.fill: parent; anchors.margins: -3; radius: b.radius + 3; color: "transparent"; border.width: 2; border.color: Theme.accent }
 
     readonly property color fg: hot ? Theme.accentText : (kind === "danger" ? Theme.danger : Theme.text)
     Row {

@@ -10,6 +10,7 @@ Item {
     id: pg
     property var home
     readonly property var pl: home.player
+    readonly property bool onArt: cover.ready   // branco so sobre a capa escurecida; sem capa, cores do tema
     Component.onCompleted: Lyrics.use()
     Component.onDestruction: Lyrics.release()
     readonly property string lyric: Lyrics.index >= 0 && Lyrics.lines[Lyrics.index] ? Lyrics.lines[Lyrics.index].text : ""
@@ -22,8 +23,9 @@ Item {
         anchors.bottomMargin: pg.home.players.length > 1 ? 52 : 0
 
         RoundImage {   // capa desfocada de fundo
+            id: cover
             parent: card
-            x: 1; y: 1; width: card.width - 2; height: card.height - 2; radius: 13
+            x: 1; y: 1; width: card.width - 2; height: card.height - 2; radius: 17
             visible: !!pg.pl
             source: pg.pl ? pg.pl.trackArtUrl : ""
             sourceSize: Qt.size(300, 300)
@@ -57,21 +59,21 @@ Item {
                 id: info
                 anchors { top: art.bottom; topMargin: 16; left: parent.left; right: parent.right }
                 spacing: 3
-                UiText { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: pg.pl ? pg.pl.trackTitle : ""; color: "white"; font.pixelSize: 17; font.weight: Font.Bold; elide: Text.ElideRight }
-                UiText { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: pg.pl ? [pg.pl.trackArtist, pg.pl.trackAlbum].filter(x => !!x).join(" · ") : ""; color: Qt.rgba(1, 1, 1, 0.72); font.pixelSize: 13; elide: Text.ElideRight }
+                UiText { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: pg.pl ? pg.pl.trackTitle : ""; color: pg.onArt ? "white" : Theme.text; font.pixelSize: 17; font.weight: Font.Bold; elide: Text.ElideRight }
+                UiText { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: pg.pl ? [pg.pl.trackArtist, pg.pl.trackAlbum].filter(x => !!x).join(" · ") : ""; color: pg.onArt ? Qt.rgba(1, 1, 1, 0.72) : Theme.muted; font.pixelSize: 13; elide: Text.ElideRight }
             }
 
             UiText {   // linha atual da letra (lrclib), so enquanto esta aba esta aberta
                 visible: pg.lyric !== ""
                 anchors { top: info.bottom; topMargin: 2; left: parent.left; right: parent.right; leftMargin: 24; rightMargin: 24 }
                 horizontalAlignment: Text.AlignHCenter; text: pg.lyric; elide: Text.ElideRight
-                color: Theme.accent; font.pixelSize: 13; font.italic: true
+                color: pg.onArt ? Qt.rgba(1, 1, 1, 0.9) : Theme.accent; font.pixelSize: 13; font.italic: true
             }
 
             // ---- progresso ----
             Item {
                 id: prog
-                anchors { top: info.bottom; topMargin: pg.lyric !== "" ? 26 : 16; left: parent.left; right: parent.right; leftMargin: 24; rightMargin: 24 }
+                anchors { top: info.bottom; topMargin: Lyrics.lines.length > 0 ? 26 : 16; left: parent.left; right: parent.right; leftMargin: 24; rightMargin: 24 }
                 height: 34
                 visible: !!pg.pl && pg.pl.lengthSupported && pg.pl.length > 0
                 property real dragV: -1
@@ -79,9 +81,9 @@ Item {
                 Item {
                     id: bar
                     width: parent.width; height: 16
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6; radius: 3; color: Qt.rgba(1, 1, 1, 0.18) }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6; radius: 3; color: pg.onArt ? Qt.rgba(1, 1, 1, 0.18) : Theme.cardHi }
                     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: Math.max(6, parent.width * prog.r); height: 6; radius: 3; color: Theme.accent }
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; x: parent.width * prog.r - 7; width: 14; height: 14; radius: 7; color: "white"; visible: pg.pl && pg.pl.canSeek }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; x: parent.width * prog.r - 7; width: 14; height: 14; radius: 7; color: pg.onArt ? "white" : Theme.text; visible: pg.pl && pg.pl.canSeek }
                     MouseArea {
                         anchors.fill: parent; anchors.margins: -6
                         enabled: !!pg.pl && pg.pl.canSeek
@@ -92,8 +94,8 @@ Item {
                         onReleased: { pg.pl.position = prog.dragV * pg.pl.length; prog.dragV = -1 }
                     }
                 }
-                UiText { anchors { left: parent.left; bottom: parent.bottom } text: pg.home.fmt(prog.r * (pg.pl ? pg.pl.length : 0)); color: Qt.rgba(1, 1, 1, 0.7); font.pixelSize: 11; font.features: { "tnum": 1 } }
-                UiText { anchors { right: parent.right; bottom: parent.bottom } text: pg.pl ? pg.home.fmt(pg.pl.length) : ""; color: Qt.rgba(1, 1, 1, 0.7); font.pixelSize: 11; font.features: { "tnum": 1 } }
+                UiText { anchors { left: parent.left; bottom: parent.bottom } text: pg.home.fmt(prog.r * (pg.pl ? pg.pl.length : 0)); color: pg.onArt ? Qt.rgba(1, 1, 1, 0.7) : Theme.muted; font.pixelSize: 11; font.features: { "tnum": 1 } }
+                UiText { anchors { right: parent.right; bottom: parent.bottom } text: pg.pl ? pg.home.fmt(pg.pl.length) : ""; color: pg.onArt ? Qt.rgba(1, 1, 1, 0.7) : Theme.muted; font.pixelSize: 11; font.features: { "tnum": 1 } }
             }
 
             // ---- controles ----
@@ -108,8 +110,8 @@ Item {
                     signal clicked()
                     anchors.verticalCenter: parent.verticalCenter
                     width: main ? 56 : 40; height: width; radius: main ? 18 : 20
-                    color: main ? Theme.accent : (cbm.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : "transparent")
-                    UiIcon { anchors.centerIn: parent; name: cb.icon; size: cb.main ? 26 : 20; color: cb.main ? Theme.accentText : (cb.active ? Theme.accent : "white") }
+                    color: main ? Theme.accent : (cbm.containsMouse ? (pg.onArt ? Qt.rgba(1, 1, 1, 0.14) : Theme.cardHi) : "transparent")
+                    UiIcon { anchors.centerIn: parent; name: cb.icon; size: cb.main ? 26 : 20; color: cb.main ? Theme.accentText : (cb.active ? Theme.accent : (pg.onArt ? "white" : Theme.text)) }
                     MouseArea { id: cbm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: cb.clicked() }
                 }
                 CBtn {

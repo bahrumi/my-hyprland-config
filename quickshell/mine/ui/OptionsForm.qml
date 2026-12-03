@@ -95,12 +95,7 @@ Column {
                 Row {
                     anchors { left: parent.left; leftMargin: 4; bottom: parent.bottom; bottomMargin: 8 }
                     spacing: 8
-                    Rectangle {
-                        width: 22; height: 22; radius: 7
-                        color: Theme.tint(0.16)
-                        visible: !!form.sectionIcons[row.modelData.sec]
-                        UiIcon { anchors.centerIn: parent; name: form.sectionIcons[row.modelData.sec] ?? ""; size: 13; color: Theme.accent }
-                    }
+                    IconBadge { visible: !!form.sectionIcons[row.modelData.sec]; icon: form.sectionIcons[row.modelData.sec] ?? ""; size: 22 }
                     UiText { text: row.modelData.sec ?? ""; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
                 }
             }
@@ -110,8 +105,8 @@ Column {
                 width: parent.width
                 height: ld.height + form.pad * 2
                 color: form.grouped ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.045) : "transparent"
-                topLeftRadius: row.place.head ? 14 : 3; topRightRadius: topLeftRadius
-                bottomLeftRadius: row.place.last ? 14 : 3; bottomRightRadius: bottomLeftRadius
+                topLeftRadius: row.place.head ? 12 : 3; topRightRadius: topLeftRadius
+                bottomLeftRadius: row.place.last ? 12 : 3; bottomRightRadius: bottomLeftRadius
                 Loader {
                     id: ld
                     x: form.pad; y: form.pad
@@ -216,8 +211,8 @@ Column {
                         id: tile
                         required property var modelData
                         readonly property bool on: pc.vv === modelData[0]
-                        width: pc.tw; height: pc.th + 26; radius: 14
-                        color: on ? Theme.tint(0.14) : (tm.containsMouse ? Theme.cardHi : Theme.track)
+                        width: pc.tw; height: pc.th + 26; radius: 12
+                        color: on ? Theme.tint(0.16) : (tm.containsMouse ? Theme.cardHi : Theme.track)
                         border.width: on ? 2 : 1; border.color: on ? Theme.accent : Theme.border
                         Behavior on color { ColorAnimation { duration: 120 } }
                         Item {
@@ -318,6 +313,8 @@ Column {
                     anchors { fill: parent; margins: 9 }
                     text: Settings.list(lc.vv).join("\n")
                     color: Theme.text; font.pixelSize: 13; font.family: Theme.mono
+                    wrapMode: TextEdit.WrapAnywhere
+                    clip: true
                     selectByMouse: true
                     onActiveFocusChanged: if (!activeFocus) form.set(lc.dd.key, text.split("\n").map(s => s.trim()).filter(s => s !== ""))
                 }
@@ -338,7 +335,7 @@ Column {
                 spacing: 8
                 UiIcon { name: fc.dd.icon ?? "font"; size: 15; color: Theme.muted; anchors.verticalCenter: parent.verticalCenter }
                 UiText { text: fc.dd.label ?? ""; color: Theme.text; font.pixelSize: 14; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
-                UiText { text: fc.vv ? "" : "(a do shell)"; color: Theme.muted; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
+                UiText { text: fc.vv ? "" : (fc.dd.emptyText ?? "(a do shell)"); color: Theme.muted; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
             }
             UiField {
                 id: ff
@@ -347,7 +344,15 @@ Column {
                 placeholderText: "Digite para buscar uma fonte instalada…"
                 font.family: text !== "" && fc.families.indexOf(text) >= 0 ? text : font.family
                 onActiveFocusChanged: if (activeFocus) fc.openList = true
-                onAccepted: { fc.openList = false; form.set(fc.dd.key, text) }
+                // grava ao sair do campo ou no Enter, so com uma familia instalada (sem isso volta ao valor salvo)
+                onEditingFinished: {
+                    const q = text.trim().toLowerCase()
+                    const hit = q === "" ? "" : fc.families.find(f => f.toLowerCase() === q)
+                    fc.openList = false
+                    if (hit === undefined) { text = fc.vv ?? ""; return }
+                    text = hit
+                    if (hit !== (fc.vv ?? "")) form.set(fc.dd.key, hit)
+                }
             }
             Column {
                 visible: fc.openList
@@ -359,7 +364,7 @@ Column {
                         required property var modelData
                         width: fc.width; height: 34; radius: 8
                         color: fm.containsMouse ? Theme.cardHi : "transparent"
-                        UiText { anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter } text: modelData === "" ? "Usar a fonte do shell" : modelData
+                        UiText { anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter } text: modelData === "" ? (fc.dd.emptyText ?? "Usar a fonte do shell") : modelData
                             font.family: modelData === "" ? Theme.font : modelData; font.pixelSize: 15; color: modelData === "" ? Theme.muted : Theme.text }
                         UiText { visible: modelData !== ""; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } text: "12:34 Aa"
                             font.family: modelData; font.pixelSize: 15; color: Theme.muted }
@@ -409,7 +414,7 @@ Column {
                         Rectangle {
                             anchors.fill: parent; radius: 15
                             color: sw.special ? "transparent" : Theme.role(sw.modelData)
-                            border.width: sw.special ? 1.5 : 1; border.color: sw.special ? Theme.muted : Qt.rgba(1, 1, 1, 0.18)
+                            border.width: sw.special ? 1.5 : 1; border.color: sw.special ? Theme.muted : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.22)
                             Rectangle { visible: sw.modelData === "none"; anchors.centerIn: parent; width: parent.width * 0.8; height: 1.5; rotation: -45; color: Theme.muted }
                             UiIcon { visible: sw.modelData === "auto"; anchors.centerIn: parent; name: "auto"; size: 14; color: Theme.muted }
                             Row {
@@ -452,7 +457,7 @@ Column {
                 width: 68; height: 48; radius: 10; color: Theme.track; clip: true
                 anchors.verticalCenter: parent.verticalCenter
                 border.width: 0
-                Image { anchors.fill: parent; source: ic.vv ? "file://" + ic.vv : ""; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(136, 96); asynchronous: true }
+                Image { anchors.fill: parent; source: ic.vv ? "file://" + String(ic.vv).split("/").map(encodeURIComponent).join("/") : ""; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(136, 96); asynchronous: true }
                 UiIcon { visible: !ic.vv; anchors.centerIn: parent; name: "image"; size: 18; color: Theme.muted }
             }
             Column {

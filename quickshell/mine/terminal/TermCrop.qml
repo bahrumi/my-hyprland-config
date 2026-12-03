@@ -61,7 +61,7 @@ Item {
 
         Row {
             x: 24; y: 20; spacing: 12
-            Rectangle { width: 36; height: 36; radius: 11; color: Theme.tint(0.18); UiIcon { anchors.centerIn: parent; name: "crop"; size: 20; color: Theme.accent } }
+            IconBadge { icon: "crop"; size: 36 }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
                 UiText { text: "Ajustar imagem"; color: Theme.text; font.pixelSize: 16; font.weight: Font.Bold }
@@ -132,7 +132,7 @@ Item {
             Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.35); radius: 14 }
             Image {
                 id: img
-                source: cr.src !== "" ? "file://" + cr.src : ""
+                source: cr.src !== "" ? "file://" + cr.src.split("/").map(encodeURIComponent).join("/") : ""
                 autoTransform: true; asynchronous: true; smooth: true
                 sourceSize: Qt.size(2048, 2048)
                 width: implicitWidth * st.k; height: implicitHeight * st.k
@@ -196,7 +196,7 @@ Item {
                 options: [["free", "Livre"], ["square", "Quadrado"], ["orig", "Original"]]
                 onPicked: v => st.setMode(v)
             }
-            UiSlider { label: "Zoom"; icon: "magic"; from: 100; to: 600; value: Math.round(st.zoom * 100); suffix: " %"; onMoved: v => st.setZoom(v / 100) }
+            UiSlider { label: "Zoom"; icon: "search"; from: 100; to: 600; value: Math.round(st.zoom * 100); suffix: " %"; onMoved: v => st.setZoom(v / 100) }
             UiLabel { text: "Girar" }
             Row {
                 spacing: 8

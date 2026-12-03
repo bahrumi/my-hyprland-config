@@ -17,13 +17,18 @@ HomeScroll {
     Rectangle {
         id: userCard
         visible: Settings.homeBanner
-        width: pg.width; height: 108; radius: 16
+        width: pg.width; height: 108; radius: 18
         color: Theme.glc(Theme.card, 1.15)
         border.width: 0
+        // sobre a imagem (escurecida) o texto e branco; sem imagem (falhou, ainda carregando) usa as cores do tema
+        readonly property bool onImg: banner.ready
+        readonly property color fg: onImg ? "white" : Theme.text
+        readonly property color fg2: onImg ? Qt.rgba(1, 1, 1, 0.75) : Theme.muted
         RoundImage {
+            id: banner
             x: 1; y: 1; width: parent.width - 2; height: parent.height - 2
-            radius: 15
-            source: Settings.homeBannerImage !== "" ? "file://" + Settings.homeBannerImage : Wallpaper.current !== "" ? Wallpaper.stillUrl(Wallpaper.current) : ""
+            radius: 17
+            source: Settings.homeBannerImage !== "" ? "file://" + Settings.homeBannerImage.split("/").map(encodeURIComponent).join("/") : Wallpaper.current !== "" ? Wallpaper.stillUrl(Wallpaper.current) : ""
             sourceSize: Qt.size(640, 200)
             blur: 0.7
             dim: 0.48
@@ -37,24 +42,24 @@ HomeScroll {
         Column {
             anchors { left: avatar.right; leftMargin: 18; verticalCenter: parent.verticalCenter }
             spacing: 3
-            UiText { text: Profile.name; color: "white"; font.pixelSize: 19; font.weight: Font.Bold }
-            UiText { text: Quickshell.env("USER") + "@" + (pg.home.st.host || "linux"); color: Qt.rgba(1, 1, 1, 0.75); font.pixelSize: 12 }
+            UiText { text: Profile.name; color: userCard.fg; font.pixelSize: 19; font.weight: Font.Bold }
+            UiText { text: Quickshell.env("USER") + "@" + (pg.home.st.host || "linux"); color: userCard.fg2; font.pixelSize: 12 }
             Row {
                 spacing: 5
                 visible: !!pg.home.sys.uptime
-                UiIcon { name: "clock"; size: 13; color: Qt.rgba(1, 1, 1, 0.75); anchors.verticalCenter: parent.verticalCenter }
-                UiText { text: "Ativo há " + pg.home.dur(pg.home.sys.uptime); color: Qt.rgba(1, 1, 1, 0.75); font.pixelSize: 12 }
+                UiIcon { name: "clock"; size: 13; color: userCard.fg2; anchors.verticalCenter: parent.verticalCenter }
+                UiText { text: "Ativo há " + pg.home.dur(pg.home.sys.uptime); color: userCard.fg2; font.pixelSize: 12 }
             }
         }
         SystemClock { id: clk; precision: SystemClock.Minutes }
         Column {
             anchors { right: parent.right; rightMargin: 22; verticalCenter: parent.verticalCenter }
             spacing: 0
-            UiText { anchors.right: parent.right; text: Qt.formatDateTime(clk.date, "HH:mm"); color: "white"; font.pixelSize: 36; font.weight: Font.Bold; font.features: { "tnum": 1 } }
+            UiText { anchors.right: parent.right; text: Qt.formatDateTime(clk.date, "HH:mm"); color: userCard.fg; font.pixelSize: 36; font.weight: Font.Bold; font.features: { "tnum": 1 } }
             UiText {
                 anchors.right: parent.right
                 text: DateTime.long(clk.date)
-                color: Qt.rgba(1, 1, 1, 0.75); font.pixelSize: 12
+                color: userCard.fg2; font.pixelSize: 12
             }
         }
 
@@ -128,18 +133,18 @@ HomeScroll {
                         Rectangle {
                             visible: pg.editing
                             anchors.fill: parent
-                            radius: 14
+                            radius: ld.item ? ld.item.radius : 14
                             color: Qt.rgba(0, 0, 0, 0.72)
                             border.width: 1.5; border.color: Theme.accent
                             MouseArea { anchors.fill: parent }
                             Row {
-                                anchors.centerIn: parent
-                                spacing: 2
+                                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 4 }
+                                spacing: 0
                                 Repeater {
                                     model: [["chevLeft", -1], ["resize", 0], ["chevRight", 1]]
                                     delegate: Rectangle {
                                         required property var modelData
-                                        width: 26; height: 26; radius: 8
+                                        width: Math.max(22, Math.min(26, Math.floor((cell.width - 8) / 3))); height: 26; radius: 8
                                         color: em.containsMouse ? Qt.rgba(1, 1, 1, 0.25) : Qt.rgba(1, 1, 1, 0.1)
                                         UiIcon { anchors.centerIn: parent; name: parent.modelData[0]; size: 15; color: "white" }
                                         MouseArea {
@@ -149,11 +154,11 @@ HomeScroll {
                                     }
                                 }
                             }
-                            UiText { anchors { left: parent.left; bottom: parent.bottom; leftMargin: 8; bottomMargin: 3 }
-                                text: cell.modelData.size; color: "white"; font.pixelSize: 10; opacity: 0.8 }
+                            UiText { anchors { left: parent.left; top: parent.top; leftMargin: 8; topMargin: 6 }
+                                text: cell.modelData.size; color: "white"; font.pixelSize: 11; opacity: 0.8 }
                             Rectangle {
                                 anchors { right: parent.right; top: parent.top; rightMargin: 3; topMargin: 3 }
-                                width: 20; height: 20; radius: 10
+                                width: 24; height: 24; radius: 12
                                 color: xm.containsMouse ? Theme.danger : Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, 0.85)
                                 UiIcon { anchors.centerIn: parent; name: "close"; size: 12; color: "white" }
                                 MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pg.drop(cell.modelData.idx) }
@@ -243,9 +248,11 @@ HomeScroll {
         id: media
         width: Math.round((pg.width - 10) * 0.56); height: 116
         readonly property var pl: pg.home.player
+        readonly property bool onArt: cover.ready   // texto branco so sobre a capa escurecida; sem capa, cores do tema
         RoundImage {   // capa desfocada de fundo
+            id: cover
             parent: media
-            x: 1; y: 1; width: media.width - 2; height: media.height - 2; radius: 13
+            x: 1; y: 1; width: media.width - 2; height: media.height - 2; radius: 17
             visible: !!media.pl
             source: media.pl ? media.pl.trackArtUrl : ""
             sourceSize: Qt.size(200, 200)
@@ -265,8 +272,8 @@ HomeScroll {
             Column {
                 anchors { left: art.right; leftMargin: 12; right: parent.right; top: parent.top; topMargin: 2 }
                 spacing: 2
-                UiText { width: parent.width; text: media.pl ? media.pl.trackTitle : ""; color: "white"; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                UiText { width: parent.width; text: media.pl ? (media.pl.trackArtist || media.pl.identity) : ""; color: Qt.rgba(1, 1, 1, 0.7); font.pixelSize: 12; elide: Text.ElideRight }
+                UiText { width: parent.width; text: media.pl ? media.pl.trackTitle : ""; color: media.onArt ? "white" : Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                UiText { width: parent.width; text: media.pl ? (media.pl.trackArtist || media.pl.identity) : ""; color: media.onArt ? Qt.rgba(1, 1, 1, 0.7) : Theme.muted; font.pixelSize: 12; elide: Text.ElideRight }
             }
             Row {
                 anchors { left: art.right; leftMargin: 6; bottom: parent.bottom; bottomMargin: 0 }
@@ -277,8 +284,8 @@ HomeScroll {
                     property bool main: false
                     signal clicked()
                     width: main ? 40 : 34; height: width; radius: width / 2
-                    color: main ? Theme.accent : (mbm.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : "transparent")
-                    UiIcon { anchors.centerIn: parent; name: mb.icon; size: mb.main ? 20 : 18; color: mb.main ? Theme.accentText : "white" }
+                    color: main ? Theme.accent : (mbm.containsMouse ? (media.onArt ? Qt.rgba(1, 1, 1, 0.14) : Theme.cardHi) : "transparent")
+                    UiIcon { anchors.centerIn: parent; name: mb.icon; size: mb.main ? 20 : 18; color: mb.main ? Theme.accentText : (media.onArt ? "white" : Theme.text) }
                     MouseArea { id: mbm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: mb.clicked() }
                 }
                 MBtn { icon: "prev"; anchors.verticalCenter: parent.verticalCenter; onClicked: if (media.pl && media.pl.canGoPrevious) media.pl.previous() }
@@ -286,7 +293,7 @@ HomeScroll {
                 MBtn { icon: "next"; anchors.verticalCenter: parent.verticalCenter; onClicked: if (media.pl && media.pl.canGoNext) media.pl.next() }
             }
             MouseArea { anchors { right: parent.right; top: parent.top } width: 30; height: 30; cursorShape: Qt.PointingHandCursor; onClicked: pg.home.tab = "media"
-                UiIcon { anchors.centerIn: parent; name: "chevRight"; size: 16; color: Qt.rgba(1, 1, 1, 0.7) } }
+                UiIcon { anchors.centerIn: parent; name: "chevRight"; size: 16; color: media.onArt ? Qt.rgba(1, 1, 1, 0.7) : Theme.muted } }
         }
     }
 

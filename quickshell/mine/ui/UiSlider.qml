@@ -14,6 +14,15 @@ Item {
 
     height: 50
     width: parent ? parent.width : 300
+    opacity: enabled ? 1 : 0.45
+    // teclado: Tab foca (aro no botao), setas ajustam de 1 em 1, Home/End vao as pontas
+    activeFocusOnTab: true
+    Keys.onLeftPressed: e => { r.moved(Math.max(r.from, r.value - 1)); e.accepted = true }
+    Keys.onRightPressed: e => { r.moved(Math.min(r.to, r.value + 1)); e.accepted = true }
+    Keys.onPressed: e => {
+        if (e.key === Qt.Key_Home) { r.moved(r.from); e.accepted = true }
+        else if (e.key === Qt.Key_End) { r.moved(r.to); e.accepted = true }
+    }
 
     Row {
         spacing: 8
@@ -25,12 +34,14 @@ Item {
         id: pill
         property bool editing: false
         anchors.right: parent.right
-        width: Math.max(44, (editing ? input.contentWidth + unit.implicitWidth + 4 : valText.implicitWidth) + 16)
+        width: Math.max(44, (editing ? input.contentWidth + unit.implicitWidth + 4 : probe.implicitWidth) + 16)
         height: 24; radius: 7
         color: editing ? Theme.bg : (pm.containsMouse ? Theme.cardHi : Theme.track)
         border.width: 1; border.color: editing ? Theme.accent : Theme.border
         Behavior on width { NumberAnimation { duration: 90 } }
-        UiText { id: valText; visible: !pill.editing; anchors.centerIn: parent; text: r.value + r.suffix; color: Theme.text; font.pixelSize: 12; font.weight: Font.Medium }
+        // largura fixa pelo maior valor possivel (digitos tnum): a pilula nao treme enquanto arrasta
+        UiText { id: probe; visible: false; text: "8".repeat(Math.max(String(Math.round(r.from)).length, String(Math.round(r.to)).length)) + r.suffix; font.pixelSize: 12; font.weight: Font.Medium; font.features: { "tnum": 1 } }
+        UiText { id: valText; visible: !pill.editing; anchors.centerIn: parent; text: r.value + r.suffix; color: Theme.text; font.pixelSize: 12; font.weight: Font.Medium; font.features: { "tnum": 1 } }
         MouseArea {
             id: pm
             anchors.fill: parent
@@ -46,7 +57,7 @@ Item {
             TextInput {
                 font.family: Theme.font
                 id: input
-                color: Theme.text; font.pixelSize: 12; font.weight: Font.Medium
+                color: Theme.text; font.pixelSize: 12; font.weight: Font.Medium; font.features: { "tnum": 1 }
                 selectionColor: Theme.accent; selectedTextColor: Theme.accentText
                 validator: IntValidator { bottom: Math.floor(Math.min(r.from, 0) - 100000); top: Math.ceil(r.to + 100000) }
                 function commit() {
@@ -61,7 +72,7 @@ Item {
                 Keys.onUpPressed: text = String(Math.min(r.to, (parseInt(text) || 0) + 1))
                 Keys.onDownPressed: text = String(Math.max(r.from, (parseInt(text) || 0) - 1))
             }
-            UiText { id: unit; text: r.suffix.trim(); color: Theme.muted; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
+            UiText { id: unit; text: r.suffix.trim(); color: Theme.muted; font.pixelSize: 12; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter }
         }
     }
 
@@ -83,10 +94,12 @@ Item {
             scale: mouse.pressed ? 1.15 : (mouse.containsMouse ? 1.06 : 1)
             Behavior on scale { NumberAnimation { duration: 100 } }
         }
+        Rectangle { visible: r.activeFocus; anchors.centerIn: knob; width: 28; height: 28; radius: 14; color: "transparent"; border.width: 2; border.color: Theme.accent }
         MouseArea {
             id: mouse
             anchors.fill: parent
             hoverEnabled: true
+            preventStealing: true   // dentro de pagina que rola, o arrasto nao vira rolagem
             cursorShape: Qt.PointingHandCursor
             function upd(x) {
                 const t = Math.max(0, Math.min(1, (x - knob.width / 2) / (area.width - knob.width)))
@@ -98,7 +111,7 @@ Item {
         WheelHandler {
             acceptedDevices: PointerDevice.Mouse
             acceptedModifiers: Qt.ControlModifier   // so com Ctrl: a roda sozinha continua rolando a pagina
-            onWheel: e => { const st = Math.max(1, Math.round((r.to - r.from) / 100)); r.moved(Math.max(r.from, Math.min(r.to, r.value + (e.angleDelta.y > 0 ? st : -st)))) }
+            onWheel: e => { if (e.angleDelta.y === 0) return; const st = Math.max(1, Math.round((r.to - r.from) / 100)); r.moved(Math.max(r.from, Math.min(r.to, r.value + (e.angleDelta.y > 0 ? st : -st)))) }
         }
     }
 }

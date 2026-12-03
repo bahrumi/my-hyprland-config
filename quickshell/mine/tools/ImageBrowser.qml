@@ -36,6 +36,7 @@ Item {
     signal thumbReady(string path)
     function thumbOf(path) { return thumbDir + Qt.md5("file://" + path.split("/").map(encodeURIComponent).join("/")) + ".png" }
     onDirChanged: genThumbs()
+    function toUrl(p) { return "file://" + String(p).split("/").map(encodeURIComponent).join("/") }
     function genThumbs() { thumbs.running = false; thumbs.command = ["nice", "-n", "10", py, thumbScript, dir]; thumbs.running = true }
     Process {
         id: thumbs
@@ -54,7 +55,7 @@ Item {
 
     FolderListModel {
         id: fm
-        folder: "file://" + br.dir
+        folder: br.toUrl(br.dir)
         showDirs: true
         showDirsFirst: true
         showDotAndDotDot: false
@@ -78,8 +79,8 @@ Item {
             delegate: Rectangle {
                 required property var modelData
                 readonly property bool on: br.dir === modelData.path
-                width: side.width; height: 36; radius: 10
-                color: on ? Theme.tint(0.2) : (pm.containsMouse ? Theme.cardHi : "transparent")
+                width: side.width; height: 36; radius: 12
+                color: on ? Theme.cardHi : (pm.containsMouse ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.06) : "transparent")
                 Behavior on color { ColorAnimation { duration: 120 } }
                 Row {
                     anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
@@ -183,15 +184,6 @@ Item {
             else if (e.key === Qt.Key_Escape) { br.canceled(); e.accepted = true }
             else if (e.text !== "" && /[\w\-. ]/.test(e.text) && !(e.modifiers & Qt.ControlModifier)) { search.text += e.text; search.forceActiveFocus(); e.accepted = true }
         }
-        Rectangle {   // barra de rolagem fina
-            visible: grid.contentHeight > grid.height
-            anchors.right: parent.right
-            y: grid.visibleArea.yPosition * grid.height
-            width: 4; radius: 2
-            height: Math.max(30, grid.visibleArea.heightRatio * grid.height)
-            color: Theme.border
-        }
-
         delegate: Item {
             id: cell
             required property int index
@@ -205,9 +197,9 @@ Item {
             Rectangle {
                 id: tile
                 anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 4 }
-                width: grid.cellWidth - 12; height: width; radius: 14
+                width: grid.cellWidth - 12; height: width; radius: 12
                 color: cell.fileIsDir ? (cell.hov ? Theme.cardHi : Theme.card) : Theme.track
-                border.width: cell.cur || cell.hov ? 2 : 0
+                border.width: cell.cur ? 2 : 0
                 border.color: Theme.accent
                 scale: ma.pressed ? 0.96 : (cell.hov ? 1.03 : 1)
                 Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
@@ -221,10 +213,10 @@ Item {
                     id: thumb
                     visible: !cell.fileIsDir
                     anchors.fill: parent; anchors.margins: 2
-                    radius: 12
+                    radius: 10
                     // primeiro a miniatura do cache; se ainda nao existir, a imagem original ate a miniatura ficar pronta
                     property bool cached: true
-                    source: cell.fileIsDir ? "" : "file://" + (cached ? br.thumbOf(cell.filePath) : cell.filePath)
+                    source: cell.fileIsDir ? "" : br.toUrl(cached ? br.thumbOf(cell.filePath) : cell.filePath)
                     sourceSize: Qt.size(240, 240)
                     onStatusChanged: if (status === Image.Error && cached) Qt.callLater(() => cached = false)
                     opacity: ready ? 1 : 0
@@ -249,14 +241,23 @@ Item {
                 onClicked: { grid.currentIndex = cell.index; br.open(cell.index) }
             }
         }
+    }
 
-        // pasta vazia / carregando
-        Column {
-            anchors.centerIn: parent
-            visible: fm.status === FolderListModel.Ready && fm.count === 0
-            spacing: 8
-            UiIcon { anchors.horizontalCenter: parent.horizontalCenter; name: "images"; size: 40; color: Theme.muted }
-            UiText { anchors.horizontalCenter: parent.horizontalCenter; text: br.query !== "" ? "Nenhuma imagem com “" + br.query + "”" : "Nenhuma imagem nesta pasta"; color: Theme.muted; font.pixelSize: 13 }
-        }
+    // barra de rolagem fina (fora do GridView: dentro dele os filhos rolam junto com o conteudo)
+    Rectangle {
+        visible: grid.contentHeight > grid.height
+        anchors.right: grid.right
+        y: grid.y + grid.visibleArea.yPosition * grid.height
+        width: 4; radius: 2
+        height: Math.max(30, grid.visibleArea.heightRatio * grid.height)
+        color: Theme.border
+    }
+    // pasta vazia
+    Column {
+        anchors.centerIn: grid
+        visible: fm.status === FolderListModel.Ready && fm.count === 0
+        spacing: 8
+        UiIcon { anchors.horizontalCenter: parent.horizontalCenter; name: "images"; size: 40; color: Theme.muted }
+        UiText { anchors.horizontalCenter: parent.horizontalCenter; text: br.query !== "" ? "Nenhuma imagem com “" + br.query + "”" : "Nenhuma imagem nesta pasta"; color: Theme.muted; font.pixelSize: 13 }
     }
 }

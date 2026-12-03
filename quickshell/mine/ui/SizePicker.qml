@@ -14,8 +14,7 @@ Column {
 
     Row {
         spacing: 8
-        Rectangle { width: 22; height: 22; radius: 7; color: Theme.tint(0.16)
-            UiIcon { anchors.centerIn: parent; name: "resize"; size: 13; color: Theme.accent } }
+        IconBadge { icon: "resize"; size: 22 }
         UiText { text: "Tamanho"; color: Theme.text; font.pixelSize: 13; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
         UiText { text: Math.round(sp.cols * 10) / 10 + " × " + Math.round(sp.rows * 10) / 10; color: Theme.muted; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
     }
@@ -30,7 +29,7 @@ Column {
                 readonly property bool on: sp.cols === modelData[0] && sp.rows === modelData[1]
                 readonly property real cell: 9
                 width: Math.max(46, modelData[0] * (cell + 2) + 18); height: 3 * (cell + 2) + 22; radius: 10
-                color: on ? Theme.tint(0.14) : (cm.containsMouse ? Theme.cardHi : Theme.track)
+                color: on ? Theme.tint(0.16) : (cm.containsMouse ? Theme.cardHi : Theme.track)
                 border.width: on ? 2 : 1; border.color: on ? Theme.accent : Theme.border
                 Grid {
                     anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 7 + (3 - chip.modelData[1]) * (chip.cell + 2) / 2 }
@@ -42,7 +41,7 @@ Column {
                     }
                 }
                 UiText { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 3 } text: chip.modelData[0] + "×" + chip.modelData[1]
-                    color: chip.on ? Theme.accent : Theme.muted; font.pixelSize: 10; font.weight: Font.DemiBold }
+                    color: chip.on ? Theme.accent : Theme.muted; font.pixelSize: 11; font.weight: Font.DemiBold }
                 MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: sp.picked(chip.modelData[0], chip.modelData[1]) }
             }
         }
@@ -58,7 +57,7 @@ Column {
                     id: frow
                     anchors.centerIn: parent
                     spacing: 3
-                    UiText { anchors.horizontalCenter: parent.horizontalCenter; text: fr.modelData[1]; color: Theme.muted; font.pixelSize: 10 }
+                    UiText { anchors.horizontalCenter: parent.horizontalCenter; text: fr.modelData[1]; color: Theme.muted; font.pixelSize: 11 }
                     Row {
                         spacing: 3
                         Repeater {

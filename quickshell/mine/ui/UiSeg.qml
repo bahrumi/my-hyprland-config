@@ -16,6 +16,12 @@ Rectangle {
     radius: 10
     color: Settings.glass ? "transparent" : Theme.fill
     border.width: 0
+    opacity: enabled ? 1 : 0.45
+    // teclado: Tab foca (aro de acento) e as setas trocam a opcao
+    activeFocusOnTab: true
+    Keys.onLeftPressed: e => { if (options.length && cur !== 0) s.picked(options[cur < 0 ? options.length - 1 : cur - 1][0]); e.accepted = true }
+    Keys.onRightPressed: e => { if (cur < options.length - 1) s.picked(options[cur + 1][0]); e.accepted = true }
+    Rectangle { visible: s.activeFocus; anchors.fill: parent; anchors.margins: -3; radius: s.radius + 3; color: "transparent"; border.width: 2; border.color: Theme.accent }
     Frost { anchors.fill: parent; visible: Settings.glass; radius: s.radius; sheen: 0.4; upper: Theme.frostCapTop; lower: Theme.frostCapBot }
 
     Rectangle {
@@ -45,7 +51,7 @@ Rectangle {
                 readonly property bool on: index === s.cur
                 width: s.fill ? (s.width - 8) / Math.max(1, s.options.length) : content.implicitWidth + 26
                 height: row.height
-                Rectangle { anchors.fill: parent; radius: 7; color: Theme.cardHi; opacity: !opt.on && ma.containsMouse ? 0.7 : 0; Behavior on opacity { NumberAnimation { duration: 120 } } }
+                Rectangle { anchors.fill: parent; radius: 7; color: Theme.cardHi; opacity: opt.on ? 0 : (ma.pressed ? 1 : (ma.containsMouse ? 0.7 : 0)); Behavior on opacity { NumberAnimation { duration: 120 } } }
                 Row {
                     id: content
                     anchors.centerIn: parent

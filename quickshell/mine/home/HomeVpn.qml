@@ -26,7 +26,7 @@ HomeScroll {
             }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(80, pg.width - 28 - 40 - 12 - 12)
+                width: Math.max(80, pg.width - 28 - 40 - 12 - 12 - (vpnBtn.visible ? vpnBtn.width : 0))
                 spacing: 2
                 UiText { width: parent.width; elide: Text.ElideRight; text: Vpn.connected ? "Conectado" : (Vpn.has ? "Desconectado" : "Nenhum perfil"); color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold }
                 UiText { width: parent.width; elide: Text.ElideRight; text: Vpn.connected ? Vpn.activeProfile.name : (Vpn.has ? "Escolha um perfil abaixo" : "Importe um arquivo de VPN (.conf ou .ovpn)"); color: Theme.muted; font.pixelSize: 12 }
@@ -35,13 +35,13 @@ HomeScroll {
         Row {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             spacing: 6
-            UiButton { visible: Vpn.has; icon: Vpn.connected ? "close" : "play"; text: Vpn.connected ? "Desligar" : "Ligar"; kind: Vpn.connected ? "ghost" : "accent"; enabled: !Vpn.busy; onClicked: Vpn.toggle() }
+            UiButton { id: vpnBtn; visible: Vpn.has; icon: Vpn.connected ? "close" : "play"; text: Vpn.connected ? "Desligar" : "Ligar"; kind: Vpn.connected ? "ghost" : "accent"; enabled: !Vpn.busy; onClicked: Vpn.toggle() }
         }
     }
 
     HomeCard {
         width: pg.width
-        height: list.implicitHeight + 94
+        height: list.implicitHeight + 60
         title: "Perfis"; icon: "vpn"
         headerRight: [UiButton { icon: "download"; text: "Importar"; kind: "ghost"; onClicked: Vpn.pickAndImport() }]
         Column {
@@ -77,9 +77,9 @@ HomeScroll {
                         id: acts
                         anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
                         spacing: 4
-                        UiText { visible: row.asking; anchors.verticalCenter: parent.verticalCenter; text: "Apagar?"; color: Theme.danger; font.pixelSize: 12 }
-                        UiButton { visible: row.asking; icon: "check"; kind: "danger"; onClicked: { pg.confirmDel = ""; Vpn.remove(row.modelData.uuid) } }
-                        UiButton { visible: row.asking; icon: "close"; kind: "ghost"; onClicked: pg.confirmDel = "" }
+                        UiText { visible: row.asking; anchors.verticalCenter: parent.verticalCenter; text: "Apagar este perfil?"; color: Theme.danger; font.pixelSize: 12 }
+                        UiButton { visible: row.asking; text: "Apagar"; kind: "danger"; onClicked: { pg.confirmDel = ""; Vpn.remove(row.modelData.uuid) } }
+                        UiButton { visible: row.asking; text: "Cancelar"; kind: "ghost"; onClicked: pg.confirmDel = "" }
                         UiButton { visible: !row.asking; icon: "trash"; kind: "ghost"; onClicked: pg.confirmDel = row.modelData.uuid }
                     }
                 }

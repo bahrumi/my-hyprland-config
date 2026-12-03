@@ -24,17 +24,22 @@ Scope {
         if (busy || open) return
         Settings.launcherOpen = false; Settings.homeOpen = false; Settings.wpPickerOpen = false
         monitor = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
-        boxes = []; status = "Lendo o texto da tela…"; busy = true
+        boxes = []; status = "Lendo a tela e traduzindo online…"; busy = true
         grab.command = ["sh", "-c", 'mkdir -p "$(dirname "$1")"; sleep 0.15; grim ' + (monitor ? '-o "$2" ' : "") + '"$1"', "sh", file, monitor]
         grab.running = true
     }
-    function close() { open = false }
+    function close() {
+        open = false
+        // fechar cancela a leitura/traducao em andamento (senao o atalho fica sem resposta ate ela acabar)
+        grab.running = false; ocr.running = false; busy = false
+    }
     Process {
         id: grab
         onExited: code => {
-            if (code !== 0) { root.busy = false; return }
+            if (!root.busy) return   // cancelado por close()
+            if (code !== 0) { root.busy = false; Quickshell.execDetached(["notify-send", "-a", "Quickshell", "Tradutor da tela", "Não consegui capturar a tela (o grim está instalado?)"]); return }
             root.open = true
-            ocr.command = ["python3", root.script, "ocrboxes", root.file, Settings.translateTarget || "pt"]
+            ocr.command = ["python3", root.script, "ocrboxes", root.file, Settings.screenTranslationTarget]
             ocr.running = true
         }
     }
@@ -42,6 +47,7 @@ Scope {
         id: ocr
         stdout: StdioCollector { id: ocrOut }
         onExited: {
+            if (!root.busy) return
             root.busy = false
             try {
                 const r = JSON.parse(ocrOut.text)

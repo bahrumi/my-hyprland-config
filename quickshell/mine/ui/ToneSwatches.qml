@@ -42,7 +42,7 @@ Column {
                         readonly property color c1: sw.v === "auto" ? "#f4f0f7" : sw.v === "neutral" ? Theme.card : sw.v === "custom" ? ts.custom : sw.v === "global" ? Theme.card : sw.fam.cont
                         readonly property color c2: sw.v === "auto" ? "#1b1a21" : sw.v === "neutral" ? Theme.text : sw.v === "custom" ? ts.custom : sw.v === "global" ? Theme.card : sw.fam.main
                         anchors.fill: parent; radius: width / 2
-                        border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.14)
+                        border.width: 1; border.color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.22)
                         // metade de cada cor (parada dura no gradiente: o arredondamento e respeitado)
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
@@ -51,7 +51,7 @@ Column {
                             GradientStop { position: 0.501; color: disc.c2 }
                             GradientStop { position: 1.0; color: disc.c2 }
                         }
-                        UiIcon { visible: sw.v === "global"; anchors.centerIn: parent; name: "link"; size: 15; color: Theme.muted }
+                        UiIcon { visible: sw.v === "global"; anchors.centerIn: parent; name: "link"; size: 15; color: Theme.text }
                     }
                 }
                 UiText {
@@ -81,7 +81,7 @@ Column {
                     readonly property bool on: ts.value === "wall" + index
                     width: 30; height: 30; radius: 15
                     color: modelData
-                    border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.16)
+                    border.width: 1; border.color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.22)
                     Rectangle { anchors.fill: parent; anchors.margins: -4; radius: width / 2; color: "transparent"; border.width: 2; border.color: wd.on ? Theme.accent : (wm.containsMouse ? Theme.border : "transparent") }
                     UiIcon { visible: wd.on; anchors.centerIn: parent; name: "check"; size: 14; color: (0.299 * wd.color.r + 0.587 * wd.color.g + 0.114 * wd.color.b) > 0.55 ? "#1b1a21" : "white" }
                     MouseArea { id: wm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ts.picked("wall" + wd.index) }

@@ -13,6 +13,7 @@ Canvas {
     onValues2Changed: requestPaint()
     onColorChanged: requestPaint()
     onWidthChanged: requestPaint()
+    onHeightChanged: requestPaint()
 
     function series(ctx, vals, col, top) {
         if (vals.length < 2) return

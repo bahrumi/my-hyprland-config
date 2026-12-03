@@ -1,5 +1,6 @@
 // Seletor de cor: quadrado de saturacao/brilho, barra de matiz e campo hexadecimal.
 import QtQuick
+import qs.config
 
 Column {
     id: root
@@ -54,9 +55,11 @@ Column {
                 root.v = 1 - Math.max(0, Math.min(1, m.y / height))
                 root.emit()
             }
+            preventStealing: true
             onPressed: m => { root.dragging = true; upd(m) }
             onPositionChanged: m => { if (pressed) upd(m) }
             onReleased: root.dragging = false
+            onCanceled: root.dragging = false
         }
     }
 
@@ -76,14 +79,16 @@ Column {
         Rectangle {
             x: root.h * (parent.width - 8); y: -2
             width: 8; height: 20; radius: 3
-            color: "#ffffff"; border.width: 1; border.color: "#888888"
+            color: "#ffffff"; border.width: 1; border.color: Theme.border
         }
         MouseArea {
             anchors.fill: parent
             function upd(m) { root.h = Math.max(0, Math.min(0.999, m.x / width)); root.emit() }
+            preventStealing: true
             onPressed: m => { root.dragging = true; upd(m) }
             onPositionChanged: m => { if (pressed) upd(m) }
             onReleased: root.dragging = false
+            onCanceled: root.dragging = false
         }
     }
 
@@ -93,8 +98,9 @@ Column {
             width: 110
             text: root.value.toString()
             maximumLength: 7
-            onEditingFinished: if (/^#[0-9a-fA-F]{6}$/.test(text)) root.picked(text)
+            onTextEdited: invalid = false
+            onEditingFinished: { const m = /^#?([0-9a-fA-F]{6})$/.exec(text.trim()); if (m) { invalid = false; root.picked("#" + m[1]) } else invalid = text !== root.value.toString() }
         }
-        Rectangle { width: 28; height: 28; radius: 6; color: root.value; border.width: 1; border.color: "#555" }
+        Rectangle { width: 28; height: 28; radius: 6; color: root.value; border.width: 1; border.color: Theme.border }
     }
 }

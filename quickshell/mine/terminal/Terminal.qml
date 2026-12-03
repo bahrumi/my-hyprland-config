@@ -84,9 +84,10 @@ Singleton {
     function open(): void { Quickshell.execDetached([term]) }
 
     // ---- xdg-terminals.list: apps com Terminal=true usam o escolhido (so reescreve se mudou; guarda copia) ----
-    readonly property string xdgWant: loaded && cur.dsk ? cur.dsk : ""
+    // so grava quando o usuario escolheu o terminal (no Automatico a lista do usuario fica como esta)
+    readonly property string xdgWant: loaded && (Settings.defaultTerminal || "") !== "" && cur.dsk ? cur.dsk : ""
     onXdgWantChanged: if (xdgWant !== "") {
-        xdgP.command = ["sh", "-c", 'f="$HOME/.config/xdg-terminals.list"; [ "$(cat "$f" 2>/dev/null)" = "$1" ] && exit 0; [ -f "$f" ] && cp "$f" "$f.bak-mine-$(date +%Y%m%d-%H%M%S)"; printf "%s\\n" "$1" > "$f"', "sh", xdgWant]
+        xdgP.command = ["sh", "-c", 'f="$HOME/.config/xdg-terminals.list"; [ "$(cat "$f" 2>/dev/null)" = "$1" ] && exit 0; [ -f "$f" ] && [ ! -e "$f.bak-mine" ] && cp "$f" "$f.bak-mine"; printf "%s\\n" "$1" > "$f"', "sh", xdgWant]
         xdgP.running = false; xdgP.running = true
     }
     Process { id: xdgP }

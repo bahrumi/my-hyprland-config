@@ -18,6 +18,7 @@ Rectangle {
     border.color: root_dropHint ? Theme.accent : Theme.border
     readonly property bool root_dropHint: ctl && ctl.dragging && !ctl.dTray && ctl.inRect(tb, ctl.dX, ctl.dY)
 
+    readonly property string onlyKittyFoot: "Por enquanto só o kitty e o foot têm estas opções"
     readonly property var promptPieces: TermPrompt.pieces.map(p => [p.k, "prompt", p.icon, p.label]).concat([["err", "flag", "info", "Erro do último comando"]])
     readonly property var fetchPieces: TermFetch.catalog.map(c => [c.k, "fetch", c.icon, c.label]).concat([["image", "image", "image", "Imagem"]])
     readonly property var tweaks: [
@@ -40,8 +41,11 @@ Rectangle {
     property real ay: 0
     property real fade: openKey !== "" ? 1 : 0
     Behavior on fade { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+    property string lastClosed: ""
+    property real lastClosedAt: 0
     function toggle(key, btn) {
-        if (openKey === key) { openKey = ""; return }
+        // clicar no botao do ajuste aberto: o clique fora ja fechou, entao nao reabre
+        if (openKey === key || (key === lastClosed && Date.now() - lastClosedAt < 500)) { openKey = ""; lastClosed = ""; return }
         const p = btn.mapToItem(tb, btn.width / 2, btn.height)
         ax = p.x; ay = p.y; shownKey = key; openKey = key
     }
@@ -149,7 +153,7 @@ Rectangle {
     }
 
     // clicar fora fecha (o clique nao passa adiante)
-    MouseArea { enabled: tb.openKey !== ""; x: -4000; y: -4000; width: 8000; height: 8000; z: 40; onPressed: tb.openKey = "" }
+    MouseArea { enabled: tb.openKey !== ""; x: -4000; y: -4000; width: 8000; height: 8000; z: 40; onPressed: m => { tb.lastClosed = tb.openKey; tb.lastClosedAt = Date.now(); tb.openKey = ""; m.accepted = false } }   // fecha e deixa o clique passar ao botao de baixo
 
     Loader {
         id: popL
@@ -170,7 +174,7 @@ Rectangle {
         Rectangle {
             id: pp
             implicitHeight: pcol.implicitHeight + 28
-            radius: 16
+            radius: 18
             color: Theme.gl(Theme.bg, 1)
             border.width: 1; border.color: Theme.border
             focus: true
@@ -220,7 +224,7 @@ Rectangle {
         id: cFont
         Column {
             spacing: 10
-            UiText { visible: !Terminal.lookOk; width: parent.width; wrapMode: Text.WordWrap; text: "Por enquanto só o kitty e o foot têm estas opções"; color: Theme.muted; font.pixelSize: 12 }
+            UiText { visible: !Terminal.lookOk; width: parent.width; wrapMode: Text.WordWrap; text: tb.onlyKittyFoot; color: Theme.muted; font.pixelSize: 12 }
             OptionsForm {
                 visible: Terminal.lookOk; width: parent.width
                 schema: [{ key: "font", label: "Fonte", icon: "font", type: "font" }]
@@ -234,7 +238,7 @@ Rectangle {
         id: cCursor
         Column {
             spacing: 12
-            UiText { visible: !Terminal.lookOk; width: parent.width; wrapMode: Text.WordWrap; text: "Por enquanto só o kitty e o foot têm estas opções"; color: Theme.muted; font.pixelSize: 12 }
+            UiText { visible: !Terminal.lookOk; width: parent.width; wrapMode: Text.WordWrap; text: tb.onlyKittyFoot; color: Theme.muted; font.pixelSize: 12 }
             UiSeg { visible: Terminal.lookOk; fill: true; value: Terminal.look("cursor") || "block"; options: [["beam", "Barra"], ["block", "Bloco"], ["underline", "Sublinhado"]]; onPicked: v => Terminal.setLook("cursor", v) }
             UiSwitch { visible: Terminal.lookOk; label: "Piscar"; icon: "pulse"; checked: Terminal.look("blink") === true; onToggled: on => Terminal.setLook("blink", on) }
         }
@@ -244,7 +248,7 @@ Rectangle {
         Column {
             spacing: 10
             UiSlider { visible: Terminal.lookOk; width: parent.width; label: "Transparência"; icon: "opacity"; from: 0; to: 80; suffix: " %"; value: 100 - (Terminal.look("opacity") ?? 100); onMoved: v => Terminal.setLook("opacity", 100 - v) }
-            UiText { width: parent.width; wrapMode: Text.WordWrap; text: Terminal.lookOk ? "Do fundo do terminal; o texto continua nítido" : "Por enquanto só o kitty e o foot têm estas opções"; color: Theme.muted; font.pixelSize: 12 }
+            UiText { width: parent.width; wrapMode: Text.WordWrap; text: Terminal.lookOk ? "Do fundo do terminal; o texto continua nítido" : tb.onlyKittyFoot; color: Theme.muted; font.pixelSize: 12 }
         }
     }
     Component {
@@ -252,7 +256,7 @@ Rectangle {
         Column {
             spacing: 10
             UiSlider { visible: Terminal.lookOk; width: parent.width; label: "Margem interna"; icon: "frame"; from: 0; to: 60; suffix: " px"; value: Terminal.look("pad") ?? 0; onMoved: v => Terminal.setLook("pad", v) }
-            UiText { visible: !Terminal.lookOk; width: parent.width; wrapMode: Text.WordWrap; text: "Por enquanto só o kitty e o foot têm estas opções"; color: Theme.muted; font.pixelSize: 12 }
+            UiText { visible: !Terminal.lookOk; width: parent.width; wrapMode: Text.WordWrap; text: tb.onlyKittyFoot; color: Theme.muted; font.pixelSize: 12 }
         }
     }
     Component {
