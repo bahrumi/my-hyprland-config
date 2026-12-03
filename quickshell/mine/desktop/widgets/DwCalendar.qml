@@ -41,7 +41,7 @@ Item {
     readonly property string lk: cols === 1 && rows === 1 ? "tearoff" : "calm"
     readonly property real pad: -1
     readonly property real cardR: comp.radius !== undefined ? comp.radius : 20
-    readonly property color acc: comp.accent !== undefined ? comp.accent : ac
+    readonly property color acc: ac
     readonly property color accInk: U.inkOn(acc)
 
 

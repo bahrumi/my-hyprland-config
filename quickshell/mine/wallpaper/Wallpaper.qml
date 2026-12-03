@@ -15,6 +15,7 @@ Singleton {
     readonly property string home: Quickshell.env("HOME")
     readonly property string dir: Xdg.resolve(Settings.wpDir)
     property var files: []   // [{ path, name }] imagens (e videos) da pasta que esta sendo vista
+    property var baseFiles: []   // imagens da pasta de wallpapers das configuracoes (proximo/aleatorio/troca automatica usam esta, nao a pasta vista no seletor)
     property var dirs: []    // subpastas da pasta vista (so o seletor mostra)
     property string browse: ""   // pasta vista no seletor ("" = a pasta de wallpapers das configuracoes); volta ao fechar o seletor
     property string filter: ""   // filtro por nome no seletor
@@ -30,7 +31,7 @@ Singleton {
     function reset() { filter = ""; browse = "" }
     Connections { target: Settings; function onWpPickerOpenChanged() { if (!Settings.wpPickerOpen) root.reset() } }
 
-    readonly property string current: Settings.wallpaper !== "" ? Settings.wallpaper : (files.length ? files[0].path : "")
+    readonly property string current: Settings.wallpaper !== "" ? Settings.wallpaper : (baseFiles.length ? baseFiles[0].path : "")
     // ---- videos (mp4, webm, mkv, mov): o primeiro quadro vira um jpg em ~/.cache/quickshell-mine/vidframe (transicoes,
     // paleta de cores, miniaturas e tudo o que precisa de imagem usam esse quadro) ----
     readonly property var videoExt: ["mp4", "webm", "mkv", "mov", "m4v"]
@@ -41,10 +42,11 @@ Singleton {
     function framePath(p) { return frameDir + "/" + hash(p) + ".jpg" }
     property var frames: ({})        // video -> true quando o quadro existe
     property var frameQueue: []
+    property var frameFail: ({})     // video -> true quando o ffmpeg falhou
     function stillOf(p) {
         if (!isVideo(p)) return p
         if (frames[p]) return framePath(p)
-        if (frameQueue.indexOf(p) < 0) Qt.callLater(() => root.enqueue(p))   // fora do binding que perguntou
+        if (frameQueue.indexOf(p) < 0 && !frameFail[p]) Qt.callLater(() => root.enqueue(p))   // fora do binding que perguntou
         return ""
     }
     function stillUrl(p) { const s = stillOf(p); return s ? "file://" + s : "" }
@@ -74,7 +76,7 @@ Singleton {
             if (again) { again = false; Qt.callLater(root.planThumbs) }
         }
     }
-    function enqueue(p) { if (frameQueue.indexOf(p) < 0 && !frames[p]) { frameQueue = frameQueue.concat([p]); nextFrame() } }
+    function enqueue(p) { if (frameQueue.indexOf(p) < 0 && !frames[p] && !frameFail[p]) { frameQueue = frameQueue.concat([p]); nextFrame() } }
     readonly property string still: stillOf(current)
     // O fundo fosco espera a primeira tela terminar a troca antes de atualizar a imagem.
     property string transTo: ""
@@ -88,8 +90,9 @@ Singleton {
     Process {
         id: frameProc
         property string target: ""
-        onExited: {
-            const f = Object.assign({}, root.frames); f[target] = true; root.frames = f
+        onExited: code => {
+            if (code === 0) { const f = Object.assign({}, root.frames); f[target] = true; root.frames = f }
+            else { const x = Object.assign({}, root.frameFail); x[target] = true; root.frameFail = x }   // sem ffmpeg ou arquivo ruim: nao tenta de novo
             root.frameQueue = root.frameQueue.filter(x => x !== target)
             Qt.callLater(root.nextFrame)
         }
@@ -139,33 +142,34 @@ Singleton {
         function onWpPreviewChanged() { root.schedulePreview() }
     }
     function planNext(): void {
-        if (files.length < 2) { upcoming = ""; return }
+        if (baseFiles.length < 2) { upcoming = ""; return }
         if (Settings.wpShuffle) {
             let i
-            do { i = Math.floor(Math.random() * files.length) } while (files[i].path === current)
-            upcoming = files[i].path
+            do { i = Math.floor(Math.random() * baseFiles.length) } while (baseFiles[i].path === current)
+            upcoming = baseFiles[i].path
         } else {
-            upcoming = files[(indexOfCurrent() + 1) % files.length].path
+            upcoming = baseFiles[(indexOfCurrent() + 1) % baseFiles.length].path
         }
     }
     onCurrentChanged: planNext()
-    onFilesChanged: { planNext(); planThumbs() }
+    onFilesChanged: planThumbs()
+    onBaseFilesChanged: planNext()
 
     function set(path: string): void { if (path) Settings.wallpaper = path }
     function indexOfCurrent(): int {
-        const i = files.findIndex(f => f.path === current)
+        const i = baseFiles.findIndex(f => f.path === current)
         return i < 0 ? 0 : i
     }
     function step(d: int): void {
-        if (!files.length) return
-        set(files[(indexOfCurrent() + d + files.length) % files.length].path)
+        if (!baseFiles.length) return
+        set(baseFiles[(indexOfCurrent() + d + baseFiles.length) % baseFiles.length].path)
     }
     function random(): void {
-        if (files.length < 2) return
+        if (baseFiles.length < 2) return
         if (upcoming !== "" && upcoming !== current) { set(upcoming); return }
         let i
-        do { i = Math.floor(Math.random() * files.length) } while (files[i].path === current)
-        set(files[i].path)
+        do { i = Math.floor(Math.random() * baseFiles.length) } while (baseFiles[i].path === current)
+        set(baseFiles[i].path)
     }
 
     // O FolderListModel pode avisar a contagem e depois Ready para a mesma pasta.
@@ -187,6 +191,7 @@ Singleton {
         }
         if (!samePaths(dirs, d)) dirs = d
         if (!samePaths(files, out)) files = out
+        if (browse === "" && !samePaths(baseFiles, out)) baseFiles = out
     }
     Connections { target: Settings; function onWpSortChanged() { root.refresh() } function onWpOrderChanged() { if (Settings.wpSort === "manual") root.refresh() } }
     // move o arquivo d posicoes na lista (so com ordem manual); grava a lista inteira da pasta vista
@@ -206,7 +211,7 @@ Singleton {
     Connections { target: Settings; function onWpPickerOpenChanged() { root.delPath = "" } }
     function trash(path: string): void {
         if (!path) return
-        if (path === current && files.length > 1) step(1)
+        if (path === current && baseFiles.length > 1) step(1)
         trashProc.command = ["sh", "-c", 'command -v gio >/dev/null || exit 3; gio trash -- "$1"', "sh", path]
         trashProc.running = true
     }
@@ -237,7 +242,7 @@ Singleton {
     // troca automatica
     Timer {
         interval: Math.max(1, Settings.wpInterval) * 60000
-        running: Settings.wpInterval > 0 && root.files.length > 1
+        running: Settings.wpInterval > 0 && root.baseFiles.length > 1
         repeat: true
         onTriggered: Settings.wpShuffle ? root.random() : root.step(1)   // random() usa o item ja pre-carregado
     }

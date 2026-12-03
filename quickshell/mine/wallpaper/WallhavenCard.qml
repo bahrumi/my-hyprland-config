@@ -102,7 +102,7 @@ Card {
                 Rectangle {
                     anchors { left: parent.left; bottom: parent.bottom; margins: 6 }
                     width: rl.implicitWidth + 10; height: 18; radius: 9; color: Qt.rgba(0, 0, 0, 0.6)
-                    UiText { id: rl; anchors.centerIn: parent; text: Wallhaven.downloading === modelData.id ? "Baixando…" : modelData.res; color: "white"; font.pixelSize: 9; font.weight: Font.DemiBold }
+                    UiText { id: rl; anchors.centerIn: parent; text: Wallhaven.downloading === modelData.id ? "Baixando…" : modelData.res; color: "white"; font.pixelSize: 11; font.weight: Font.DemiBold }
                 }
                 MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onClicked: mouse => Wallhaven.take(parent.modelData, mouse.button === Qt.LeftButton) }

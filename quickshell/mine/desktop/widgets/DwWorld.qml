@@ -27,7 +27,9 @@ Item {
     property var comp: ({})                       // composicao vinda do cartao (caixas internas, selos, destaque)
     function o(k) { return DeskState.opt({ type: "world", opts: w.opts }, k) }
 
-    readonly property var zones: (o("zones") || []).slice(0, 8)
+    // so muda quando a lista muda de verdade (o DeskView reatribui opts a cada edicao: um array novo reiniciaria a consulta)
+    readonly property string zonesKey: JSON.stringify(Array.from(Settings.list(o("zones"))).slice(0, 8))
+    readonly property var zones: JSON.parse(zonesKey)
     property var rows_: []    // [{ zone, city, hh, mm, day, diff }]
     function city(z) { return z.split("/").pop().replace(/_/g, " ") }
     Process {
@@ -47,6 +49,7 @@ Item {
     onZonesChanged: { q.running = false; q.running = true }
 
     Component.onCompleted: Weather.use()
+    Component.onDestruction: Weather.release()
     SystemClock { id: clk; enabled: w.visible; precision: SystemClock.Minutes }
     function two(n) { return String(n).padStart(2, "0") }
     // hora no formato do shell (24 h ou 12 h com AM/PM)

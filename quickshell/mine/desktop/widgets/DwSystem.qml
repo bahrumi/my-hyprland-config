@@ -47,7 +47,7 @@ Item {
         for (const k of w.keys) {
             let d = w.all[k], bat = false
             if (k === "disk" && hasBat) { bat = true; d = { label: "Bateria", icon: "battery", t: Math.round(batV * 100) + "%", v: batV } }
-            const hot = w.o("warn") && (bat ? d.v < 0.15 : d.v > 0.85)
+            const hot = w.o("warn") && k !== "net" && (bat ? d.v < 0.15 : d.v > 0.85)   // velocidade da rede nao e alerta
             out.push({ label: d.label, icon: d.icon, t: d.t, v: d.v, hot: hot })
         }
         return (cols === 1 && rows === 1) ? out.slice(0, 1) : out

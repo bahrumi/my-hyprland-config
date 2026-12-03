@@ -76,12 +76,12 @@ Item {
         readonly property bool pomo: k[0] === "pomodoro"
         readonly property bool compact: height < 100
         // look de cartao: papel da cor do cartao (end4 = uma cor por tipo; cards = o tom escolhido) e progresso 0..1
-        readonly property string role: !w.cardsLook ? "" : U.innerRole(w.comp, w.lk === "end4" ? k[4] + "Container" : "")
+        readonly property string role: !w.cardsLook ? "" : (w.lk === "end4" ? k[4] + "Container" : "")
         readonly property color base: role === "none" ? "transparent" : role !== "" ? Theme.role(role) : w.cont
         readonly property color ink: role === "none" ? w.fg : role !== "" ? Theme.role(U.inkRole(role)) : w.contInk
         readonly property real tfrac: ttot > 0 ? Math.min(1, tel / ttot) : (tel / 60000) % 1
-        radius: w.cardsLook ? U.innerRadius(w.comp, 23) : 22
-        color: w.cardsLook ? Qt.rgba(base.r, base.g, base.b, U.innerAlpha(w.comp, 1)) : Qt.rgba(w.fg.r, w.fg.g, w.fg.b, tm.containsMouse ? 0.12 : 0.07)
+        radius: w.cardsLook ? 23 : 22
+        color: w.cardsLook ? base : Qt.rgba(w.fg.r, w.fg.g, w.fg.b, tm.containsMouse ? 0.12 : 0.07)
         Behavior on color { ColorAnimation { duration: 150 } }
         MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             onClicked: ts.running ? Timers.pause(sid) : Timers.start(sid) }
@@ -106,10 +106,8 @@ Item {
                     id: bdg
                     x: 14; y: cc.wide ? (cc.height - height) / 2 : 14
                     size: cc.bs
-                    shape: w.comp.badgeShape && w.comp.badgeShape !== "auto" ? w.comp.badgeShape : t.k[2]
                     icon: t.ts.running ? "pause" : (t.pomo ? "target" : t.k[0] === "stopwatch" ? "stopwatch" : "timer")
                     bg: w.lk === "end4" ? cc.bcol : t.ink
-                    fg: w.lk === "end4" ? Theme.role(U.inkRole(cc.kc)) : t.base
                 }
                 Column {
                     x: cc.wide ? bdg.x + bdg.width + 12 : 14
@@ -256,7 +254,7 @@ Item {
         id: compactC
         DwParts.Panel {
             id: pn
-            role: U.innerRole(w.comp, "primaryContainer"); alpha: U.innerAlpha(w.comp, 1); radius: U.innerRadius(w.comp, 23)
+            role: "primaryContainer"; radius: 23
             readonly property bool wide: width > height * 1.4
             readonly property color pc: w.phaseCol
             readonly property real bs: Math.max(30, Math.min(48, (wide ? height : height * 0.3) - 14))
@@ -264,9 +262,8 @@ Item {
                 id: cb
                 x: 14; y: pn.wide ? (pn.height - height) / 2 : 12
                 size: pn.bs
-                shape: w.comp.badgeShape && w.comp.badgeShape !== "auto" ? w.comp.badgeShape : (w.o("mode") === "stopwatch" ? "sunny" : w.o("mode") === "countdown" ? "bun" : "flower")
                 icon: w.o("mode") === "pomodoro" ? (w.s.phase === "focus" ? "target" : "coffee") : w.o("mode") === "stopwatch" ? "stopwatch" : "timer"
-                bg: pn.ink; fg: pn.base
+                bg: pn.ink
             }
             Column {
                 x: pn.wide ? cb.x + cb.width + 12 : 14

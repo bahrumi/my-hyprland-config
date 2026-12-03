@@ -47,15 +47,6 @@ Item {
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
     }
 
-    // pequenos titulos de bloco (iguais aos das secoes do formulario)
-    component Head: Row {
-        property string icon
-        property string text
-        spacing: 8
-        Rectangle { width: 22; height: 22; radius: 7; color: Theme.tint(0.16)
-            UiIcon { anchors.centerIn: parent; name: parent.parent.icon; size: 13; color: Theme.accent } }
-        UiText { text: parent.text; color: Theme.text; font.pixelSize: 13; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
-    }
     // formulario com as opcoes comuns do inspetor
     component InspForm: OptionsForm {
         width: parent ? parent.width : 300

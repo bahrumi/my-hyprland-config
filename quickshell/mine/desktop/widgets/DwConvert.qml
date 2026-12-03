@@ -117,7 +117,7 @@ Item {
             elide: Text.ElideRight
             text: drop.containsDrag ? "Solte para converter em " + w.o("format").toUpperCase()
                 : w.status === "busy" ? "Convertendo…"
-                : w.status === "done" ? (w.results.filter(r => r.ok).length + " pronta(s)" + (w.results.some(r => !r.ok) ? ", " + w.results.filter(r => !r.ok).length + " com erro" : ""))
+                : w.status === "done" ? ((w.results.filter(r => r.ok).length === 1 ? "1 pronta" : w.results.filter(r => r.ok).length + " prontas") + (w.results.some(r => !r.ok) ? ", " + w.results.filter(r => !r.ok).length + " com erro" : ""))
                 : w.status === "error" ? (w.results.length && w.results[0].err ? w.results[0].err : "Não deu para converter")
                 : w.small ? w.o("format").toUpperCase() : "Solte imagens aqui"
             color: w.status === "error" ? Theme.danger : w.fg

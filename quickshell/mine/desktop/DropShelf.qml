@@ -23,7 +23,14 @@ Singleton {
     readonly property var files: Settings.list(Settings.shelfFiles)
     function add(urls) {
         const l = files.slice()
-        for (const u of urls) { const p = decodeURIComponent(String(u).replace(/^file:\/\//, "")); if (p && l.indexOf(p) < 0) l.push(p) }
+        // urls file:// (decodifica uma vez so; nome com "%" nao pode quebrar o drop) ou caminhos ja prontos; o resto (http...) nao entra
+        for (const u of urls) {
+            const s = String(u)
+            let p = ""
+            if (s.indexOf("file://") === 0) { try { p = decodeURIComponent(s.slice(7)) } catch (e) { p = s.slice(7) } }
+            else if (s.charAt(0) === "/") p = s
+            if (p && l.indexOf(p) < 0) l.push(p)
+        }
         Settings.shelfFiles = l
     }
     function remove(p) { Settings.shelfFiles = files.filter(x => x !== p) }
@@ -72,7 +79,7 @@ Singleton {
                     spacing: 8
                     UiIcon { name: "layers"; size: 17; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
                     UiText { text: "Prateleira"; color: Theme.text; font.pixelSize: 15; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
-                    UiText { text: root.files.length ? root.files.length + " item(ns)" : ""; color: Theme.muted; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
+                    UiText { text: root.files.length ? root.files.length + (root.files.length === 1 ? " item" : " itens") : ""; color: Theme.muted; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
                 }
                 UiButton { anchors { right: parent.right; top: parent.top; margins: 8 } icon: "close"; kind: "ghost"; onClicked: root.open = false }
                 UiText {
@@ -97,7 +104,7 @@ Singleton {
                         Drag.active: rm.drag.active
                         Drag.dragType: Drag.Automatic
                         Drag.supportedActions: Qt.CopyAction
-                        Drag.mimeData: ({ "text/uri-list": "file://" + encodeURI(row.modelData) + "\r\n" })
+                        Drag.mimeData: ({ "text/uri-list": "file://" + encodeURI(row.modelData).replace(/#/g, "%23").replace(/\?/g, "%3F") + "\r\n" })
                         Item {
                             id: ic
                             x: 8; anchors.verticalCenter: parent.verticalCenter

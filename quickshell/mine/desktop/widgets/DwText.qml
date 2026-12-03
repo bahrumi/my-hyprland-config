@@ -1,4 +1,5 @@
-// Texto livre: frase com fonte (inclusive as manuscritas embutidas), tamanho, peso, italico, alinhamento e sombra.
+// Texto livre: frase com fonte (inclusive as manuscritas embutidas), tamanho, peso, italico, alinhamento e sombra
+// (a sombra e a do DeskView, em todo widget sem fundo: aqui so avisa quando o usuario a desligou, noShadow).
 // O tamanho escolhido e o maximo: o texto encolhe para caber no widget.
 // Extras: preenchimento (cor, destaque ou degrade), contorno, base (pilula ou caixa), opacidade e variaveis
 // {time} {date} {battery} (atualizadas a cada minuto, so quando o texto usa alguma).
@@ -27,7 +28,7 @@ Item {
     property var comp: ({})                       // composicao vinda do cartao (caixas internas, selos, destaque, raio)
     function o(k) { return DeskState.opt({ type: "text", opts: w.opts }, k) }
 
-    readonly property string lk: o("look") === "end4" ? "end4" : "auto"
+    readonly property bool noShadow: !o("shadow")   // o DeskView le: sem a sombra suave por baixo
     readonly property string fillMode: o("fill")
     readonly property string backing: o("backing")
     readonly property bool gradient: fillMode === "gradient"
@@ -49,9 +50,9 @@ Item {
     Rectangle {
         visible: w.backing !== "none"
         anchors.fill: parent
-        radius: w.backing === "pill" ? height / 2 : (w.comp.innerRadius > 0 ? w.comp.innerRadius : 17)
-        readonly property color bc: Theme.role(w.comp.innerRole && w.comp.innerRole !== "auto" && w.comp.innerRole !== "none" ? w.comp.innerRole : "bg")
-        color: Qt.rgba(bc.r, bc.g, bc.b, w.comp.innerAlpha > 0 ? w.comp.innerAlpha : 0.6)
+        radius: w.backing === "pill" ? height / 2 : 17
+        readonly property color bc: Theme.role("bg")
+        color: Qt.rgba(bc.r, bc.g, bc.b, 0.6)
     }
     UiText {
         id: t
@@ -71,8 +72,6 @@ Item {
         wrapMode: Text.WordWrap
         horizontalAlignment: ({ left: Text.AlignLeft, center: Text.AlignHCenter, right: Text.AlignRight })[w.o("align")]
         verticalAlignment: Text.AlignVCenter
-        layer.enabled: w.o("shadow") && !w.bare && Settings.desktopShadow && !w.gradient   // sem fundo, a sombra ja vem do DeskView
-        layer.effect: MultiEffect { shadowEnabled: true; shadowColor: DeskState.shadowColor(false); shadowBlur: DeskState.shadowBlur(false); shadowVerticalOffset: DeskState.shadowOffset(false) + 1 }
     }
 
     // degrade: o texto (mascara) recortado de um retangulo com dois tons (so existe com o preenchimento em degrade)
@@ -91,12 +90,7 @@ Item {
             }
             ShaderEffectSource { id: gsrc; sourceItem: gr; hideSource: true; live: true }
             ShaderEffectSource { id: tsrc; sourceItem: t; hideSource: true; live: true }
-            MultiEffect {
-                anchors.fill: parent
-                source: gsrc; maskEnabled: true; maskSource: tsrc
-                shadowEnabled: w.o("shadow") && !w.bare && Settings.desktopShadow
-                shadowColor: DeskState.shadowColor(false); shadowBlur: DeskState.shadowBlur(false); shadowVerticalOffset: DeskState.shadowOffset(false) + 1
-            }
+            MultiEffect { anchors.fill: parent; source: gsrc; maskEnabled: true; maskSource: tsrc }
         }
     }
     }
@@ -108,8 +102,6 @@ Item {
         acceptedButtons: Qt.LeftButton
         onDoubleClicked: { ed.text = w.o("text") ?? ""; w.editing = true; ed.forceActiveFocus(); ed.selectAll() }
     }
-    // end4: o campo de edicao ganha borda de 2 px na cor primaria
-    Rectangle { visible: w.editing && w.lk === "end4"; anchors.fill: parent; radius: 12; color: "transparent"; border.width: 2; border.color: Theme.primary }
     TextEdit {
         id: ed
         visible: w.editing

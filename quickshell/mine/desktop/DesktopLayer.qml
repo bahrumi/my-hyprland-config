@@ -32,7 +32,7 @@ Scope {
         WlrLayershell.keyboardFocus: DeskState.typingHere ? WlrKeyboardFocus.Exclusive : DeskState.editing || DeskState.galleryOpen || DeskMenu.open || DeskState.typing ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         // com o menu ligado, a camada pega a area de trabalho inteira (ela fica abaixo das janelas: so recebe o que
         // cai no fundo); sem menu, so os widgets
-        mask: DeskState.editing || Settings.desktopMenu ? null : wmask
+        mask: DeskState.editing || Settings.desktopMenu || DeskMenu.open ? null : wmask   // menu aberto pelo atalho (IPC) com o menu desligado: a camada inteira recebe o clique
         Region { id: wmask }
         Component { id: regC; Region {} }
         property var regs: []
@@ -61,6 +61,7 @@ Scope {
             anchors.fill: parent
             focus: true
             Keys.onPressed: e => {
+                if (e.key === Qt.Key_Escape && DeskMenu.open) { DeskMenu.close(); e.accepted = true; return }   // Esc fecha o menu de clique direito
                 if (!DeskState.editing || DeskState.typing) return
                 const sh = !!(e.modifiers & Qt.ShiftModifier), ctl = !!(e.modifiers & Qt.ControlModifier)
                 const st = sh ? 3 : 1
@@ -90,6 +91,7 @@ Scope {
             function onSelectedChanged() { if (DeskState.editing) keys.forceActiveFocus() }
             function onGalleryOpenChanged() { if (!DeskState.galleryOpen) keys.forceActiveFocus() }
         }
+        Connections { target: DeskMenu; function onOpenChanged() { if (DeskMenu.open) keys.forceActiveFocus() } }
 
         // fundo: clique direito abre o menu; clique esquerdo fecha menu/inspetor/edicao; editando, arrastar faz a selecao em retangulo
         property rect band: Qt.rect(0, 0, 0, 0)
@@ -148,7 +150,7 @@ Scope {
                 pend = []
                 if (!l.length) return
                 if (l.length === 1 && /\.(png|jpe?g|webp|bmp|gif)$/i.test(l[0])) Wallpaper.set(l[0])
-                else { DropShelf.add(l); DropShelf.open = true }
+                else { DropShelf.add(Array.from(drop.urls ?? [])); DropShelf.open = true }   // as urls originais: o add decodifica uma vez so
                 drop.accept()
             }
         }
@@ -178,11 +180,11 @@ Scope {
             opacity: DeskState.dragging !== "" ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 180 } }
-            readonly property var deps: [win.area, DeskState.cellW, DeskState.cellH, Theme.text]
+            readonly property var deps: [win.area, DeskState.cellW, DeskState.cellH, Theme.accent]
             onDepsChanged: requestPaint()
             onPaint: {
                 const c = getContext("2d"); c.reset()
-                c.strokeStyle = Qt.rgba(1, 1, 1, 0.16); c.lineWidth = 1
+                c.strokeStyle = Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.34); c.lineWidth = 1   // acento: aparece tambem sobre wallpaper claro
                 const g = DeskState.gridIn(win.area), w = DeskState.cellW, h = DeskState.cellH, r = 22
                 for (let j = 0; j < g.rows; j++) for (let i = 0; i < g.cols; i++) {
                     const x = Math.round(g.x + i * g.sx) + 0.5, y = Math.round(g.y + j * g.sy) + 0.5
@@ -385,7 +387,6 @@ Scope {
                     }
                 }
             }
-            Keys.onEscapePressed: DeskMenu.close()
         }
 
         // barra do modo de edicao: pilula no topo, no centro

@@ -92,8 +92,8 @@ Singleton {
         { type: "clock", group: "time", name: "Relógio", icon: "clock", desc: "Digital, flor com ponteiros, diário ou pixel; com frase opcional.",
           sizes: [[2, 1], [1, 1], [2, 2], [3, 1], [3, 2]], options: [
             { sec: "Estilo", key: "style", label: "Estilo", type: "seg", preview: true, def: "auto", options: [["auto", "Automático", "auto"], ["digital", "Digital", "clockDigital"], ["analog", "Flor", "flowerOutline"], ["daily", "Diário", "calendar"], ["pixel", "Pixel", "grid"]] },
-            { sec: "Hora e data", key: "seconds", label: "Segundos", icon: "timer", type: "switch", def: true },
-            { sec: "Hora e data", key: "date", label: "Mostrar a data", icon: "calendar", type: "switch", def: true },
+            { sec: "Hora e data", key: "seconds", label: "Segundos", icon: "timer", type: "switch", def: true, when: { style: ["auto", "digital", "analog"] } },
+            { sec: "Hora e data", key: "date", label: "Mostrar a data", icon: "calendar", type: "switch", def: true, when: { style: ["auto", "digital", "daily"] } },
             { sec: "Hora e data", key: "h12", label: "12 horas (AM/PM)", icon: "clockOutline", type: "switch", def: false },
             { sec: "Números", key: "vertical", label: "Hora em pé (horas sobre minutos)", icon: "alignVCenter", type: "switch", def: false, when: { style: ["auto", "digital"] } },
             { sec: "Números", key: "animate", label: "Números rolando ao trocar", icon: "animation", type: "switch", def: true, when: { style: ["auto", "digital", "pixel"] } },
@@ -103,8 +103,7 @@ Singleton {
             { sec: "Flor", key: "centerTime", label: "Horas no meio", icon: "numeric", desc: "Os números da hora no centro da flor, rolando ao trocar.", type: "switch", def: false, when: { style: "analog" } },
             { sec: "Flor", key: "hourMarks", label: "Disco com marcas das horas", icon: "dotsCircle", desc: "Um disco no meio com as 12 marcas.", type: "switch", def: false, when: { style: "analog" } },
             { sec: "Flor", key: "dateStyle", label: "Data no mostrador", type: "seg", preview: true, def: "bubble", options: [["bubble", "Bolha"], ["border", "Borda"], ["rect", "Etiqueta"], ["hide", "Sem"]], when: { style: "analog" } },
-            { sec: "Flor", key: "bodyFill", label: "Corpo da flor", type: "seg", def: "auto", options: [["auto", "Automático", "auto"], ["solid", "Cheio", "circleOutline"], ["glass", "Vidro", "glass"], ["none", "Só o contorno", "circleOutline"]], when: { style: "analog" } },
-            { sec: "Flor", key: "colorTrio", label: "Três cores (container, destaque, terciária)", icon: "palette", desc: "Corpo no container, marcas no secundário e ponteiros em duas cores, como no end4.", type: "switch", def: false, when: { style: "analog" } },
+            { sec: "Flor", key: "bodyFill", label: "Corpo da flor", type: "seg", def: "solid", options: [["solid", "Cheio", "circleOutline"], ["glass", "Vidro", "glass"], ["none", "Só o contorno", "circleOutline"]], when: { style: "analog" } },
             { sec: "Flor", key: "markNow", label: "Destacar a hora de agora no mostrador", icon: "clockOutline", type: "switch", def: false, when: { style: "analog", dial: ["dots", "lines"] } },
             { sec: "Flor", key: "rotate", label: "Flor girando devagar", icon: "rotate", type: "switch", def: false, when: { style: "analog" } },
             { sec: "Ponteiros", key: "hourHand", label: "Horas", type: "seg", preview: true, def: "fill", options: [["classic", "Clássico"], ["fill", "Cheio"], ["hollow", "Vazado"], ["hide", "Sem"]], when: { style: "analog" } },
@@ -114,13 +113,12 @@ Singleton {
             { sec: "Pixel", key: "orientation", label: "Orientação", icon: "swap_vertical", type: "seg", def: "auto", options: [["auto", "Automática", "auto"], ["vertical", "Vertical", "swap_vertical"], ["horizontal", "Horizontal", "swap_horizontal"]], when: { style: "pixel" } },
             { sec: "Pixel", key: "pixelSize", label: "Tamanho do pixel", icon: "grid", type: "slider", from: 3, to: 14, step: 1, suffix: " px", def: 7, when: { style: "pixel" } },
             { sec: "Frase", key: "quote", label: "Frase embaixo", icon: "quoteClose", type: "text", def: "" },
-            { sec: "Frase", key: "quoteLook", label: "Visual da frase", type: "seg", def: "auto", options: [["auto", "Automático", "auto"], ["plain", "Texto solto", "text"], ["pill", "Pílula", "quoteClose"]] },
+            { sec: "Frase", key: "quoteLook", label: "Visual da frase", type: "seg", def: "pill", options: [["pill", "Pílula", "quoteClose"], ["plain", "Texto solto", "text"]] },
             { sec: "Frase", key: "quoteFont", label: "Frase na fonte do relógio", icon: "font", type: "switch", def: true },
             { sec: "Tela de bloqueio", key: "lockStyle", label: "Estilo na tela de bloqueio", type: "seg", preview: true, previewAs: "style", def: "same", options: [["same", "O mesmo", "check"], ["digital", "Digital", "clockDigital"], ["analog", "Flor", "flowerOutline"], ["daily", "Diário", "calendar"], ["pixel", "Pixel", "grid"]], when: { lock: true } }
           ] },
         { type: "weather", group: "time", name: "Clima", icon: "sun", desc: "Agora e a previsão (Open-Meteo, sem chave).", sizes: [[2, 1], [1, 1], [3, 1], [2, 2], [3, 2], [1, 2], [1, 3]], options: [
-            { sec: "Mostrar", key: "show", label: "Conteúdo", type: "seg", preview: true, def: "auto", options: [["auto", "Conforme o tamanho", "auto"], ["now", "Só agora", "cloudSun"], ["tiles", "Blocos de detalhes", "view_grid"], ["hours", "Próximas horas", "clockOutline"], ["days", "Próximos dias", "calendarWeek"]] },
-            { sec: "Mostrar", key: "details", label: "Detalhes (sensação, vento, umidade)", icon: "info", type: "switch", def: true }
+            { sec: "Mostrar", key: "show", label: "Conteúdo", type: "seg", preview: true, def: "auto", options: [["auto", "Conforme o tamanho", "auto"], ["now", "Só agora", "cloudSun"], ["hours", "Próximas horas", "clockOutline"], ["days", "Próximos dias", "calendarWeek"]] }
           ] },
         { type: "world", group: "time", name: "Relógio mundial", icon: "web", desc: "Várias cidades ao mesmo tempo.", sizes: [[2, 1], [2, 2], [3, 1], [1, 2]], options: [
             { sec: "Cidades", key: "zones", label: "Fusos (um por linha: Região/Cidade; ou use a engrenagem do widget)", type: "list", def: ["America/Sao_Paulo", "Europe/London", "Asia/Tokyo", "America/New_York"] },
@@ -154,7 +152,7 @@ Singleton {
             { sec: "Detalhes", key: "gradient", label: "Degradê das barras", type: "seg", def: "vertical", options: [["vertical", "De baixo para cima", "alignVCenter"], ["intensity", "Pela intensidade", "pulse"], ["flat", "Cor única", "circleOutline"]], when: { vstyle: ["bars", "mirror", "dots"] } },
             { sec: "Detalhes", key: "capShape", label: "Pontas das barras", type: "seg", def: "round", options: [["round", "Redondas", "circleOutline"], ["square", "Retas", "image"]], when: { vstyle: ["bars", "mirror"] } },
             { sec: "Detalhes", key: "floor", label: "Reflexo no chão", icon: "wave2", type: "switch", def: false, when: { vstyle: "bars" } },
-            { sec: "Detalhes", key: "pulse", label: "Pulsar no grave", icon: "pulse", type: "switch", def: false },
+            { sec: "Detalhes", key: "pulse", label: "Pulsar no grave", icon: "pulse", type: "switch", def: false, when: { vstyle: ["bars", "mirror", "ring"] } },
             { sec: "Detalhes", key: "cover", label: "Capa no meio do anel", icon: "album", type: "switch", def: true, when: { vstyle: "ring" } },
             { sec: "Detalhes", key: "bandH", label: "Altura das faixas", icon: "alignVCenter", type: "slider", from: 30, to: 100, step: 5, suffix: " %", def: 100, when: { vstyle: ["bars", "mirror", "wave", "dots", "aurora"] } },
             { sec: "Detalhes", key: "dock", label: "Fixo embaixo, largura toda", icon: "alignVCenter", desc: "Cola o visualizador na base da tela, de ponta a ponta.", type: "switch", def: false },
@@ -163,7 +161,7 @@ Singleton {
         { type: "system", group: "system", name: "Sistema", icon: "chip", desc: "CPU, memória, disco, temperatura, GPU e rede.", sizes: [[2, 1], [1, 1], [2, 2], [3, 1], [1, 2], [1, 3]], options: [
             { sec: "Medidas", key: "metrics", label: "O que mostrar", type: "seg", def: "basic", options: [["basic", "CPU, RAM, disco", "chip"], ["hot", "CPU, temperatura, GPU", "thermo"], ["all", "Tudo", "dashboard"]] },
             { sec: "Visual", key: "vertical", label: "Empilhar na vertical", icon: "alignVCenter", type: "switch", def: false },
-            { sec: "Visual", key: "warn", label: "Avisar em vermelho acima de 85 %", icon: "bell", type: "switch", def: true },
+            { sec: "Visual", key: "warn", label: "Avisar em vermelho (acima de 85 %, ou bateria abaixo de 15 %)", icon: "bell", type: "switch", def: true },
             { sec: "Visual", key: "clickOpen", label: "Clicar abre o monitor de tarefas", icon: "chart", type: "switch", def: false }
           ] },
         { type: "user", group: "system", name: "Usuário", icon: "account", desc: "Sua foto, saudação e o computador.", sizes: [[2, 1], [3, 1], [1, 1], [2, 2], [1, 2], [2, 3]], options: [
@@ -184,7 +182,6 @@ Singleton {
             { sec: "Estilo", key: "header", label: "Cabeçalho", type: "seg", def: "title", options: [["title", "Título e +", "plus"], ["field", "Campo no topo", "pencil"], ["none", "Sem", "close"]], when: { look: "end4" } },
             { sec: "Estilo", key: "checkShape", label: "Marca de concluída", type: "seg", def: "circle", options: [["circle", "Círculo", "circleOutline"], ["square", "Quadrado", "checkbox"]], when: { look: "end4" } },
             { sec: "Lista", key: "doneStyle", label: "Concluídas", type: "seg", def: "strike", options: [["strike", "Riscadas", "minus"], ["fade", "Apagadas", "blur"], ["hide", "Escondidas", "eyeOff"]] },
-            { sec: "Lista", key: "hideDone", label: "Esconder as concluídas", icon: "eyeOff", type: "switch", def: false },
             { sec: "Lista", key: "progress", label: "Barra de progresso", icon: "progressCheck", type: "switch", def: true }
           ] },
         { type: "notes", group: "work", name: "Notas", icon: "pencil", desc: "Um bloco de notas que fica salvo.", sizes: [[2, 2], [2, 1], [3, 2], [1, 1]], options: [
@@ -208,7 +205,6 @@ Singleton {
             { sec: "Tempos", key: "sound", label: "Tocar um som ao terminar", icon: "volume", type: "switch", def: true, when: { notify: true } }
           ] },
         { type: "text", group: "deco", name: "Texto", icon: "compose", desc: "Uma frase, com a fonte e a cor que quiser.", sizes: [[3, 1], [2, 1], [4, 1], [2, 2], [4, 2]], options: [
-            { sec: "Estilo", key: "look", label: "Composição", type: "seg", preview: true, def: "auto", options: [["auto", "Atual", "auto"], ["end4", "Como o end4", "view_grid"]] },
             { sec: "Texto", key: "text", label: "Texto", desc: "Variáveis: {time} hora, {date} data, {battery} bateria.", type: "text", multiline: true, def: "Olá, mundo" },
             { sec: "Estilo", key: "fill", label: "Preenchimento", type: "seg", def: "solid", options: [["solid", "Cor do tom", "circleOutline"], ["accent", "Destaque", "palette"], ["gradient", "Degradê", "blur"]] },
             { sec: "Estilo", key: "outline", label: "Contorno", icon: "circleOutline", type: "switch", def: false },
@@ -236,7 +232,7 @@ Singleton {
             { sec: "Enquadramento", key: "panY", label: "Posição na vertical", icon: "swap_vertical", type: "slider", from: -100, to: 100, step: 5, suffix: " %", def: 0, when: { kind: ["photo", "card"], fit: "crop" } },
             { sec: "Enquadramento", key: "tilt", label: "Inclinação", icon: "rotate", desc: "Editando, a alça redonda em cima do widget gira arrastando.", type: "slider", from: -180, to: 180, step: 1, suffix: "°", def: 0, when: { kind: ["photo", "sticker"] } },
             { sec: "Forma", key: "size", label: "Tamanho livre", icon: "arrow_expand", desc: "0 usa o tamanho da grade; senão a foto fica quadrada com esse lado.", type: "slider", from: 0, to: 600, step: 10, suffix: " px", def: 0, when: { kind: "photo" } },
-            { sec: "Imagem", key: "caption", label: "Legenda", icon: "tag", type: "text", def: "", when: { kind: "card" } },
+            { sec: "Imagem", key: "caption", label: "Legenda", desc: "Na composição como o end4, ligue também \"Legenda sobre a foto\".", icon: "tag", type: "text", def: "", when: { kind: "card", look: ["auto", "end4", "polaroid"] } },
             { sec: "Adesivo", key: "outline", label: "Contorno branco", icon: "circleOutline", type: "slider", from: 0, to: 16, step: 1, suffix: " px", def: 8, when: { kind: "sticker" } },
             { sec: "Adesivo", key: "outlineColor", label: "Cor do contorno", type: "color", def: "#ffffff", when: { kind: "sticker" } }
           ] },
@@ -277,6 +273,7 @@ Singleton {
     function opt(w, key) {
         const o = (w && w.opts) || {}
         if (Settings.deskDropped.indexOf(key) >= 0) return undefined   // opcoes cortadas: o que sobrou salvo nao vale mais
+        if (w?.type === "todo" && key === "doneStyle" && o.hideDone === true) return "hide"
         if (o[key] !== undefined) return o[key]
         const d = defs[w ? w.type : ""] ?? defs[catalog[0].type]
         return d[key]
@@ -306,12 +303,23 @@ Singleton {
     function wantKeys(key, on) { if (!!keyWant[key] === on) return; const m = Object.assign({}, keyWant); m[key] = on; keyWant = m }
 
     function find(id) { return (Settings.desktopWidgets || []).find(w => w.id === id) ?? null }
-    function mutate(fn, key) {
-        snap(key)
+    function mutate(fn, key, quiet) {
+        if (!quiet) snap(key)
         const list = JSON.parse(JSON.stringify(Settings.desktopWidgets || []))
         fn(list)
         Settings.desktopWidgets = list
     }
+    // timers que sairam do layout (apagados, visual trocado, desfeito) param de contar: o estado deles em Timers some junto
+    property var timerIds: ({})
+    function syncTimers() {
+        const now = {}
+        for (const w of Settings.desktopWidgets || []) if (w.type === "timer") now[w.id] = true
+        for (const id in timerIds) if (!now[id]) Timers.forget(id)
+        timerIds = now
+    }
+    Connections { target: Settings; function onDesktopWidgetsChanged() { root.syncTimers() } }
+    Component.onCompleted: syncTimers()
+
     // ---------------- desfazer / refazer (so enquanto edita; ate 30 passos) ----------------
     // pilha de fotos de Settings.desktopWidgets; "key" junta mudancas seguidas da mesma opcao (arrastar um slider = 1 passo)
     property var undoS: []
@@ -437,10 +445,19 @@ Singleton {
     }
     function remove(id) { if (selected === id) selected = ""; selection = selection.filter(x => x !== id); mutate(l => { const i = l.findIndex(w => w.id === id); if (i >= 0) l.splice(i, 1) }) }
     function setPos(id, fx, fy) { mutate(l => { const w = l.find(x => x.id === id); if (w) { w.fx = fx; w.fy = fy; if (w.opts && w.opts.place && w.opts.place !== "free") w.opts.place = "free" } }) }
-    function setOpt(id, k, v) { mutate(l => { const w = l.find(x => x.id === id); if (w) { w.opts = w.opts || {}; w.opts[k] = v } }, "o:" + id + ":" + k) }
+    function setOpt(id, k, v) { mutate(l => { const w = l.find(x => x.id === id); if (w) { w.opts = w.opts || {}; if (w.type === "todo" && k === "doneStyle") delete w.opts.hideDone; w.opts[k] = v } }, "o:" + id + ":" + k) }
     // tamanho e lugar de uma vez (alca do canto); tamanhos quebrados so nos widgets "free" (imagem)
     function setGeom(id, c, r, fx, fy) { mutate(l => { const w = l.find(x => x.id === id); if (w) { const f = !!info(w.type).free; w.cols = Math.max(f ? 0.5 : 1, Math.min(6, c)); w.rows = Math.max(f ? 0.5 : 1, Math.min(5, r)); w.fx = fx; w.fy = fy; if (w.opts && w.opts.place && w.opts.place !== "free") w.opts.place = "free" } }) }
-    function setSize(id, c, r) { mutate(l => { const w = l.find(x => x.id === id); if (w) { w.cols = Math.max(1, Math.min(6, c)); w.rows = Math.max(1, Math.min(5, r)) } }) }
+    function setSize(id, c, r) {
+        mutate(l => {
+            const w = l.find(x => x.id === id)
+            if (!w) return
+            const p = posOf(w)
+            w.cols = Math.max(1, Math.min(6, c)); w.rows = Math.max(1, Math.min(5, r))
+            const f = freeNear(p.fx, p.fy, pxW(w.cols), pxH(w.rows), [id])
+            if (f.fx !== p.fx || f.fy !== p.fy) { w.fx = f.fx; w.fy = f.fy; if (w.opts && w.opts.place) w.opts.place = "free" }
+        })
+    }
     function cycleSize(id) {
         mutate(l => {
             const w = l.find(x => x.id === id)
@@ -453,7 +470,8 @@ Singleton {
             if (f.fx !== p.fx || f.fy !== p.fy) { if (w.opts && w.opts.place) w.opts.place = "free" }
         })
     }
-    function bringToFront(id) { mutate(l => { const i = l.findIndex(w => w.id === id); if (i >= 0 && i < l.length - 1) l.push(l.splice(i, 1)[0]) }) }
+    // quiet: a ordem das camadas muda sem entrar no desfazer (o arrasto que a causou ja tem o proprio passo)
+    function bringToFront(id, quiet) { mutate(l => { const i = l.findIndex(w => w.id === id); if (i >= 0 && i < l.length - 1) l.push(l.splice(i, 1)[0]) }, "front", quiet) }
     property string selected: ""          // widget com as opcoes abertas (inspetor na area de trabalho)
     property bool locked: Settings.desktopLocked   // trava o arrasto (salvo em Settings.desktopLocked)
     // selecao multipla (marquee / Ctrl+clique): ids; selected (inspetor) so quando e um
@@ -525,20 +543,20 @@ Singleton {
             { id: "b-clock", type: "clock", fx: 0.03, fy: 0.04, cols: 2, rows: 1, opts: { style: "digital" } },
             { id: "b-weather", type: "weather", fx: 0.03, fy: 0.28, cols: 2, rows: 1, opts: {} },
             { id: "b-media", type: "media", fx: 0.03, fy: 0.52, cols: 2, rows: 1, opts: {} },
-            { id: "b-system", type: "system", fx: 0.03, fy: 0.78, cols: 2, rows: 1, opts: { look: "bars" } }] } },
+            { id: "b-system", type: "system", fx: 0.03, fy: 0.78, cols: 2, rows: 1, opts: {} }] } },
         { name: "Centro", builtin: true, icon: "alignCenter", data: { desktopWidgets: [
             { id: "b-clock", type: "clock", fx: 0.5, fy: 0.22, cols: 3, rows: 1, opts: { style: "daily", variant: "morning" } },
             { id: "b-media", type: "media", fx: 0.5, fy: 0.62, cols: 3, rows: 1, opts: { lyrics: true } }] } },
         { name: "Flor", builtin: true, icon: "flower", data: { desktopWidgets: [
             { id: "b-clock", type: "clock", fx: 0.96, fy: 0.06, cols: 2, rows: 2, opts: { style: "analog", dial: "full", sides: 9 } },
-            { id: "b-weather", type: "weather", fx: 0.96, fy: 0.62, cols: 2, rows: 1, opts: { card: "glass" } },
-            { id: "b-user", type: "user", fx: 0.96, fy: 0.9, cols: 2, rows: 1, opts: { avatarShape: "flower", card: "glass" } }] } },
+            { id: "b-weather", type: "weather", fx: 0.96, fy: 0.62, cols: 2, rows: 1, opts: {} },
+            { id: "b-user", type: "user", fx: 0.96, fy: 0.9, cols: 2, rows: 1, opts: { avatarShape: "flower" } }] } },
         { name: "Foco", builtin: true, icon: "target", data: { desktopWidgets: [
             { id: "b-clock", type: "clock", fx: 0.5, fy: 0.08, cols: 3, rows: 1, opts: { style: "digital", seconds: false } },
             { id: "b-timer", type: "timer", fx: 0.3, fy: 0.55, cols: 2, rows: 2, opts: { mode: "pomodoro" } },
             { id: "b-todo", type: "todo", fx: 0.7, fy: 0.55, cols: 2, rows: 2, opts: {} }] } },
         { name: "Música", builtin: true, icon: "music", data: { desktopWidgets: [
-            { id: "b-media", type: "media", fx: 0.5, fy: 0.3, cols: 3, rows: 2, opts: { lyrics: true, artShape: "circle", spin: true } },
+            { id: "b-media", type: "media", fx: 0.5, fy: 0.3, cols: 3, rows: 2, opts: { lyrics: true } },
             { id: "b-visualizer", type: "visualizer", fx: 0.5, fy: 0.98, cols: 4, rows: 1, opts: { vstyle: "mirror" } }] } },
         { name: "Mesa", builtin: true, icon: "dashboard", data: { desktopWidgets: [
             { id: "b-user", type: "user", fx: 0.05, fy: 0.08, cols: 3, rows: 1, opts: {} },
@@ -547,14 +565,14 @@ Singleton {
             { id: "b-media", type: "media", fx: 0.5, fy: 0.92, cols: 2, rows: 2, opts: {} },
             { id: "b-calendar", type: "calendar", fx: 0.95, fy: 0.9, cols: 2, rows: 2, opts: {} }] } },
         { name: "end4", builtin: true, icon: "view_grid", data: { desktopWidgets: [
-            { id: "e4-user", type: "user", fx: 0.03, fy: 0.08, cols: 2, rows: 2, opts: { look: "end4", card: "frost" } },
-            { id: "e4-calendar", type: "calendar", fx: 0.03, fy: 0.92, cols: 2, rows: 2, opts: { look: "end4", card: "frost" } },
-            { id: "e4-timer", type: "timer", fx: 0.5, fy: 0.08, cols: 3, rows: 1, opts: { look: "end4", mode: "all", card: "frost" } },
-            { id: "e4-media", type: "media", fx: 0.5, fy: 0.94, cols: 3, rows: 1, opts: { look: "end4", card: "frost" } },
-            { id: "e4-clock", type: "clock", fx: 0.97, fy: 0.06, cols: 2, rows: 2, opts: { look: "end4", card: "frost" } },
-            { id: "e4-weather", type: "weather", fx: 0.97, fy: 0.5, cols: 2, rows: 1, opts: { look: "end4", card: "frost" } },
-            { id: "e4-todo", type: "todo", fx: 0.97, fy: 0.94, cols: 2, rows: 2, opts: { look: "end4", card: "frost" } }] } },
-        { name: "Limpo", builtin: true, icon: "broom", data: { desktopWidgets: [] } }
+            { id: "e4-user", type: "user", fx: 0.03, fy: 0.08, cols: 2, rows: 2, opts: { look: "end4" } },
+            { id: "e4-calendar", type: "calendar", fx: 0.03, fy: 0.92, cols: 2, rows: 2, opts: {} },
+            { id: "e4-timer", type: "timer", fx: 0.5, fy: 0.08, cols: 3, rows: 1, opts: { look: "end4", mode: "all" } },
+            { id: "e4-media", type: "media", fx: 0.5, fy: 0.94, cols: 3, rows: 1, opts: {} },
+            { id: "e4-clock", type: "clock", fx: 0.97, fy: 0.06, cols: 2, rows: 2, opts: {} },
+            { id: "e4-weather", type: "weather", fx: 0.97, fy: 0.5, cols: 2, rows: 1, opts: {} },
+            { id: "e4-todo", type: "todo", fx: 0.97, fy: 0.94, cols: 2, rows: 2, opts: { look: "end4" } }] } },
+        { name: "Vazio", builtin: true, icon: "broom", data: { desktopWidgets: [] } }
     ]
     readonly property var all: builtins.concat(Looks.list)
     property string lastApplied: ""

@@ -65,11 +65,11 @@ Item {
                     required property var modelData
                     readonly property bool on: g.curTab === modelData[0]
                     height: 32; width: tl.implicitWidth + 28; radius: 16
-                    color: on ? Theme.primaryContainer : (tbm.containsMouse ? Theme.track : "transparent")
+                    color: on ? Theme.cardHi : (tbm.containsMouse ? Theme.track : "transparent")
                     scale: tbm.pressed ? 0.97 : 1
                     Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                     Behavior on color { ColorAnimation { duration: 140 } }
-                    UiText { id: tl; anchors.centerIn: parent; text: modelData[1]; font.pixelSize: 13; font.weight: parent.on ? Font.Medium : Font.Normal; color: parent.on ? Theme.primaryContainerInk : tbm.containsMouse ? Theme.text : Theme.muted }
+                    UiText { id: tl; anchors.centerIn: parent; text: modelData[1]; font.pixelSize: 13; font.weight: parent.on ? Font.Medium : Font.Normal; color: parent.on ? Theme.text : tbm.containsMouse ? Theme.text : Theme.muted }
                     MouseArea { id: tbm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { g.tab = modelData[0]; gs.toTop() } }
                 }
             }

@@ -25,7 +25,7 @@ Item {
     // o selo do shell (forma + icone): o unico ponto de cor do cartao
     DwParts.Badge {
         anchors { right: tall || !strip ? parent.right : left.right; top: parent.top }
-        shape: host.badgeShape; icon: host.nowIcon; bg: host.acc
+        icon: host.nowIcon; bg: host.acc
         size: Math.round((c.tall ? 46 : c.tiny ? 28 : 36) * c.u)
     }
     Column {
@@ -50,21 +50,6 @@ Item {
             width: parent.width; elide: Text.ElideRight
             text: c.tiny ? Weather.place : c.tall ? c.line([c.range, "sensação " + host.t(c.n.feels)]) : c.line([Weather.place, c.range])
             color: host.dim; font.pixelSize: Math.round((c.tiny ? 11 : 12) * c.u); font.features: { "tnum": 1 }
-        }
-    }
-    // detalhes numa linha so (icone + valor), sem caixas
-    Row {
-        visible: c.tall && host.o("details") && c.height > 300   // 2x2 fica so com o essencial; detalhes a partir do 3x2
-        anchors { left: parent.left; top: left.bottom; topMargin: 12 * c.u }
-        spacing: 14 * c.u
-        Repeater {
-            model: [host.allMetrics[0], host.allMetrics[1], host.allMetrics[3]]
-            delegate: Row {
-                required property var modelData
-                spacing: 5 * c.u
-                UiIcon { anchors.verticalCenter: parent.verticalCenter; name: modelData[0]; size: Math.round(14 * c.u); color: host.dim }
-                UiText { anchors.verticalCenter: parent.verticalCenter; text: modelData[2]; color: host.sevColor(host.fg, modelData[3]); font.pixelSize: Math.round(12 * c.u); font.weight: Font.Medium; font.features: { "tnum": 1 } }
-            }
         }
     }
     // previsao: colunas soltas separadas so por espaco; um fio fino separa do "agora"

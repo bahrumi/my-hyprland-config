@@ -91,7 +91,7 @@ Variants {
             }
             if (anim.running) anim.complete()
             warmFrames = 0
-            if (shown === "" || Settings.wpTransition === "none" || Wallpaper.duration <= 0) {
+            if (shown === "" || Settings.wpTransition === "none" || Wallpaper.duration <= 0 || !stage.visible) {   // palco escondido (centralizado/mosaico): troca seca, sem decodificar nem animar a toa
                 incoming = ""
                 shown = path
                 return
@@ -131,7 +131,8 @@ Variants {
         }
 
         // ---- palco: wallpaper + transicoes. Recebe o desfoque/escurecimento e a paralaxe por workspace ----
-        readonly property var ws: Hyprland.focusedMonitor && Hyprland.focusedMonitor.activeWorkspace ? Hyprland.focusedMonitor.activeWorkspace : null
+        readonly property var mon: Hyprland.monitorFor(modelData)   // a tela desta janela (nao a focada)
+        readonly property var ws: mon && mon.activeWorkspace ? mon.activeWorkspace : null
         readonly property int wsCount: Math.max(2, Settings.overviewRows * Settings.overviewCols)
         readonly property real wsFrac: ws ? Math.max(0, Math.min(1, ((ws.id - 1) % wsCount) / (wsCount - 1))) : 0.5
         readonly property real px: Settings.wpWsParallax / 100      // zoom extra que da folga para o deslize
@@ -208,7 +209,7 @@ Variants {
             // transparente; a textura e compartilhada com a camada nova, entao a transicao comeca sem envio na hora)
             Image {
                 width: 1; height: 1; opacity: 0.01
-                source: Wallpaper.preload !== "" ? Wallpaper.stillUrl(Wallpaper.preload) : ""
+                source: Wallpaper.preload !== "" && stage.visible ? Wallpaper.stillUrl(Wallpaper.preload) : ""
                 sourceSize: Qt.size(win.width, win.height)
                 asynchronous: true
             }
@@ -345,7 +346,7 @@ Variants {
             // So existe com wallpaper de video: o player carrega o decodificador (ffmpeg, CUDA, Mesa) e custa ~150 MB
             Loader {
                 anchors.fill: parent
-                active: Wallpaper.isVideo(win.shown)
+                active: Wallpaper.isVideo(win.shown) && stage.visible   // o video so decodifica quando aparece
                 sourceComponent: Video {
                 id: vid
                 anchors.fill: parent
@@ -383,7 +384,7 @@ Variants {
                 scale: 1 + (cover / d - 1) * Math.min(1, win.cp)
                 anchors.centerIn: parent
                 shape: Settings.wpCenterShape; sides: Settings.wpCenterSides
-                source: Settings.wpMode === "centered" ? Wallpaper.stillUrl(Wallpaper.current) : ""
+                source: Settings.wpMode === "centered" ? Wallpaper.stillUrl(win.target) : ""
                 sourceSize: Qt.size(d * 1.5, d * 1.5)
                 RotationAnimation on spin { running: Settings.wpCenterSpin && centerImg.visible; from: 0; to: 360; duration: 120000; loops: Animation.Infinite }
             }
@@ -410,10 +411,10 @@ Variants {
                     if (Settings.wpMode !== "collage") return []
                     const out = rects.map(r => r.img)
                     let i = Wallpaper.indexOfCurrent()
-                    if (!out[0] && Wallpaper.current !== "") out[0] = Wallpaper.current   // a primeira vazia = o wallpaper atual
+                    if (!out[0] && win.target !== "") out[0] = win.target   // a primeira vazia = o wallpaper atual
                     for (let k = 0; k < out.length; k++) {
                         let guard = 0
-                        while (!out[k] && Wallpaper.files.length > 1 && guard++ < Wallpaper.files.length) { i = (i + 1) % Wallpaper.files.length; const p = Wallpaper.files[i].path; if (out.indexOf(p) < 0) out[k] = p }
+                        while (!out[k] && Wallpaper.baseFiles.length > 1 && guard++ < Wallpaper.baseFiles.length) { i = (i + 1) % Wallpaper.baseFiles.length; const p = Wallpaper.baseFiles[i].path; if (out.indexOf(p) < 0) out[k] = p }
                     }
                     return out
                 }

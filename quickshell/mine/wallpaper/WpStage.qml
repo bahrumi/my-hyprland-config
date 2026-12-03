@@ -20,9 +20,9 @@ Item {
     property int plays: 4               // trocas que ainda toca; depois para (sem quadros) ate trocar a escolha, passar o mouse ou clicar
     readonly property bool isShader: Wallpaper.shaderTransitions.indexOf(trans) >= 0
 
-    readonly property int fi: Wallpaper.files.findIndex(f => f.path === Wallpaper.current)
+    readonly property int fi: Wallpaper.baseFiles.findIndex(f => f.path === Wallpaper.current)
     readonly property string urlA: Wallpaper.current !== "" ? Wallpaper.stillUrl(Wallpaper.current) : ""
-    readonly property string urlB: Wallpaper.files.length > 1 ? Wallpaper.stillUrl(Wallpaper.files[(Math.max(0, fi) + 1) % Wallpaper.files.length].path) : urlA
+    readonly property string urlB: Wallpaper.baseFiles.length > 1 ? Wallpaper.stillUrl(Wallpaper.baseFiles[(Math.max(0, fi) + 1) % Wallpaper.baseFiles.length].path) : urlA
     readonly property string lowerUrl: fwd ? urlA : urlB
     readonly property string upperUrl: fwd ? urlB : urlA
 

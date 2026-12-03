@@ -33,19 +33,13 @@ Item {
     readonly property bool entryTop: cards && hdr === "field"
     property bool adding: false
     readonly property bool entryOn: !cards || hdr !== "title" || adding
-    readonly property real rowR: comp.innerRadius > 0 ? comp.innerRadius : 17
+    readonly property real rowR: 17
     readonly property string palette: o("rowPalette")
-    readonly property bool hideDone: o("hideDone") || o("doneStyle") === "hide"
+    readonly property bool hideDone: o("hideDone") === true || o("doneStyle") === "hide"   // hideDone: chave antiga (o switch saiu das opcoes)
     // cor da linha i: ciclo terciaria/secundaria/primaria (end4), uma so ou sem preenchimento
-    function rowRole(i) {
-        if (comp.innerRole && comp.innerRole !== "auto") return comp.innerRole
-        if (palette === "primary") return "primaryContainer"
-        if (palette === "tertiary") return "tertiaryContainer"
-        if (palette === "none") return "none"
-        return ["tertiaryContainer", "secondaryContainer", "primaryContainer"][i % 3]
-    }
-    function rowFill(i) { const r = rowRole(i); if (r === "none") return Qt.rgba(w.fg.r, w.fg.g, w.fg.b, 0.08); const c = Theme.role(r); return Qt.rgba(c.r, c.g, c.b, comp.innerAlpha > 0 ? comp.innerAlpha : 1) }
-    function rowInk(i) { const r = rowRole(i); return r === "none" ? w.fg : Theme.role(U.inkRole(r)) }
+    function rowRole(i) { return U.rowRole(palette, i, ["tertiaryContainer", "secondaryContainer", "primaryContainer"]) }
+    function rowFill(i) { const r = rowRole(i); return U.rowFill(r, Theme.role(r), w.fg) }
+    function rowInk(i) { const r = rowRole(i); return U.rowInk(r, Theme.role(U.inkRole(r)), w.fg) }
 
     readonly property var items: opts.items ?? []
     readonly property int doneCount: items.filter(i => i.done).length

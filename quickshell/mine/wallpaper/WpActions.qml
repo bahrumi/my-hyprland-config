@@ -44,7 +44,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 8
                 UiButton { text: "Cancelar"; onClicked: Wallpaper.delPath = "" }
-                UiButton { text: "Excluir"; kind: "danger"; onClicked: { const p = Wallpaper.delPath; Wallpaper.delPath = ""; Wallpaper.trash(p) } }
+                UiButton { text: "Mover para a lixeira"; kind: "danger"; onClicked: { const p = Wallpaper.delPath; Wallpaper.delPath = ""; Wallpaper.trash(p) } }
             }
         }
     }

@@ -7,12 +7,13 @@ function inkRole(r) {
               secondaryContainer: "onSecondaryContainer", tertiaryContainer: "onTertiaryContainer", error: "onError" })[r] || "text"
 }
 
-function innerRole(comp, fallback) {
-    return comp.innerRole && comp.innerRole !== "auto" ? comp.innerRole : fallback
+// saudacao pela hora (Relogio e Usuario)
+function greet(h) { return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite" }
+
+// linhas em cartoes coloridos (Notas e Tarefas): papel da cor da linha i pela opcao rowPalette (cycle = a ordem do ciclo),
+// e a cor do fundo/do texto dela (c = a cor do papel, ja resolvida pelo Theme; "none" = sem cor: um veu do texto)
+function rowRole(palette, i, cycle) {
+    return palette === "primary" ? "primaryContainer" : palette === "tertiary" ? "tertiaryContainer" : palette === "none" ? "none" : cycle[i % cycle.length]
 }
-function innerAlpha(comp, fallback) {
-    return comp.innerAlpha > 0 ? comp.innerAlpha : fallback
-}
-function innerRadius(comp, fallback) {
-    return comp.innerRadius > 0 ? comp.innerRadius : fallback
-}
+function rowFill(role, c, fg) { return role === "none" ? Qt.rgba(fg.r, fg.g, fg.b, 0.08) : c }
+function rowInk(role, c, fg) { return role === "none" ? fg : c }

@@ -37,7 +37,7 @@ Item {
     readonly property bool tiny: cols === 1 && rows === 1
     readonly property real pad: -1
     readonly property real u: Math.max(0.75, Math.min(1.25, Math.min(width / DeskState.pxW(cols), height / DeskState.pxH(rows))))
-    readonly property color acc: w.comp.accent !== undefined ? w.comp.accent : w.ac
+    readonly property color acc: w.ac
     CalmMedia { anchors.fill: parent; host: w }
     readonly property string artist: p ? (p.trackArtist || p.identity || "") : ""
     readonly property string title: p ? (p.trackTitle || "") : ""

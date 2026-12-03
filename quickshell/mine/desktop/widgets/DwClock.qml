@@ -4,6 +4,7 @@
 import Quickshell
 import Quickshell.Services.UPower
 import QtQuick
+import "dwparts.js" as U
 import qs.config
 import qs.desktop
 import qs.services
@@ -43,12 +44,10 @@ Item {
     readonly property string ss: String(clk.date.getSeconds()).padStart(2, "0")
     readonly property string ampm: clk.date.getHours() < 12 ? "AM" : "PM"
     readonly property string dateText: DateTime.long(clk.date)
-    readonly property string greet: { const h = clk.date.getHours(); return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite" }
+    readonly property string greet: U.greet(clk.date.getHours())
 
     readonly property real bodyH: height - quoteH
     // composicao "end4" liga as tres cores e o corpo cheio da flor; as opcoes soltas valem sozinhas no "atual"
-    readonly property bool e4: true   // uma composicao so: a do end4 (flor em tres cores, frase em pilula)
-    readonly property bool trio: e4 || o("colorTrio")
     property bool locked: false            // o DeskView avisa quando este relogio esta na tela de bloqueio
     // linha de status: so na tela de bloqueio
     Row {
@@ -123,11 +122,10 @@ Item {
         property color tint: w.fg
         property string fam: w.fontFam
         property int wt: Font.Bold
-        property string prev: ch
         property real k: 1
         width: Math.max(cur.implicitWidth, old.implicitWidth); height: cur.implicitHeight * 0.92
         clip: true
-        onChChanged: { if (w.o("animate") && w.style !== "pixel" && !still) { prev = old.text; k = 0; rollA.restart() } else old.text = ch }
+        onChChanged: { if (w.o("animate") && w.style !== "pixel" && !still) { k = 0; rollA.restart() } else old.text = ch }
         NumberAnimation { id: rollA; target: rl; property: "k"; from: 0; to: 1; duration: 420; easing.type: Easing.OutCubic; onFinished: old.text = rl.ch }
         UiText { id: old; text: rl.ch; y: -rl.k * rl.height * 0.9; opacity: 1 - rl.k; color: rl.tint; font.family: rl.fam; font.pixelSize: rl.size; font.weight: rl.wt; font.features: { "tnum": 1 }; visible: rl.k < 1 }
         UiText { id: cur; text: rl.ch; y: (1 - rl.k) * rl.height * 0.9; opacity: rl.k; color: rl.tint; font.family: rl.fam; font.pixelSize: rl.size; font.weight: rl.wt; font.features: { "tnum": 1 } }
@@ -140,11 +138,11 @@ Item {
         width: parent.width; height: w.bodyH
         readonly property real d: Math.min(width, height) * Math.min(1, 0.9 * w.sc + 0.1)
         // como no relogio do end4: a flor no tom suave, marcas no texto sobre ele, horas no destaque, minutos na companheira
-        readonly property string fill: { const f = w.o("bodyFill"); return f === "auto" ? (w.trio ? "solid" : "mine") : f }
-        readonly property color body: fill === "solid" ? w.cont : fill === "glass" ? Qt.rgba(w.cont.r, w.cont.g, w.cont.b, 0.5) : fill === "none" ? "transparent" : (w.bare ? w.cont : Qt.rgba(w.ac.r, w.ac.g, w.ac.b, 0.14))
+        readonly property string fill: { const f = w.o("bodyFill"); return f === "auto" ? "solid" : f }
+        readonly property color body: fill === "solid" ? w.cont : fill === "glass" ? Qt.rgba(w.cont.r, w.cont.g, w.cont.b, 0.5) : fill === "none" ? "transparent" : w.cont
         // as marcas: no trio o secundario misturado 15 % com o container; a cor de info: destaque misturado 55 % com o container
-        readonly property color ink: w.trio ? Qt.tint(Theme.secondary, Qt.rgba(w.cont.r, w.cont.g, w.cont.b, 0.15)) : (w.bare ? w.contInk : Qt.tint(w.ac, Qt.rgba(1, 1, 1, 0.35)))
-        readonly property color info: w.trio ? Qt.tint(w.ac, Qt.rgba(w.cont.r, w.cont.g, w.cont.b, 0.55)) : w.ac
+        readonly property color ink: Qt.tint(Theme.secondary, Qt.rgba(w.cont.r, w.cont.g, w.cont.b, 0.15))
+        readonly property color info: Qt.tint(w.ac, Qt.rgba(w.cont.r, w.cont.g, w.cont.b, 0.55))
         Item {
             id: face
             width: an.d; height: an.d
@@ -205,7 +203,7 @@ Item {
                 anchors.centerIn: parent
                 Rectangle {
                     anchors.fill: parent; radius: width / 2
-                    color: w.trio ? an.info : an.ink
+                    color: an.info
                     Repeater {
                         model: 12
                         Item {
@@ -531,7 +529,7 @@ Item {
 
     // ================= frase =================
     // digital: texto solto; flor e pixel: pilula com aspas (como o chip do end4)
-    readonly property bool quoteChip: o("quoteLook") === "pill" || o("quoteLook") === "auto" ? true : o("quoteLook") === "plain" ? false : (style === "analog" || style === "pixel")
+    readonly property bool quoteChip: o("quoteLook") !== "plain"   // pilula (o padrao; "auto" era o valor antigo)
     Rectangle {
         visible: w.quote !== "" && w.quoteChip
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }

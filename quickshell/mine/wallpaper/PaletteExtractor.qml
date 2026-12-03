@@ -15,7 +15,9 @@ Item {
     readonly property string seed: Settings.themeSeed
     readonly property string py: Quickshell.env("HOME") + "/.local/share/quickshell-mine/venv/bin/python"
     readonly property string script: Quickshell.shellPath("scripts/material.py")
-    property bool pyOk: true   // falhou uma vez: usa so a reserva
+    property bool pyOk: true   // falhou 3 vezes seguidas (venv/biblioteca ausente): usa so a reserva
+    property int pyFails: 0    // uma imagem ruim sozinha nao desliga o Python pela sessao toda
+    function pyFail() { if (++pyFails >= 3) pyOk = false; fallback() }
     property var cache: ({})   // caminho -> { h1, s1, h2, h3, s2, s3 }
     property var memo: ({})    // wallpaper|modo|estilo -> papeis do Material (resultado do script)
     property string runKey: ""
@@ -97,12 +99,12 @@ Item {
             onStreamFinished: {
                 // saida vazia = execucao interrompida por uma mais nova (troca rapida de wallpaper/modo): so ignora
                 if (text.trim() === "") return
-                try { const m = JSON.parse(text); root.memo[root.runKey] = m; root.apply(m) }
-                catch (e) { console.warn("paleta: saida invalida do material.py, usando a reserva: " + e); root.pyOk = false; root.fallback() }
+                try { const m = JSON.parse(text); root.memo[root.runKey] = m; root.pyFails = 0; root.apply(m) }
+                catch (e) { console.warn("paleta: saida invalida do material.py, usando a reserva: " + e); root.pyFail() }
             }
         }
         // 9/15 = morto de proposito ao reiniciar (nao e falha)
-        onExited: code => { if (code !== 0 && code !== 9 && code !== 15) { console.warn("paleta: material.py saiu com " + code + ", usando a reserva"); root.pyOk = false; root.fallback() } }
+        onExited: code => { if (code !== 0 && code !== 9 && code !== 15) { console.warn("paleta: material.py saiu com " + code + ", usando a reserva"); root.pyFail() } }
     }
 
     // ---- cor ----

@@ -29,7 +29,7 @@ Item {
     property rect deskRect: Qt.rect(0, 0, 0, 0)   // lugar do cartao na area (para a capa mostrar o pedaco do wallpaper de tras)
     function o(k) { return DeskState.opt({ type: "user", opts: w.opts }, k) }
     SystemClock { id: clk; precision: SystemClock.Minutes }
-    readonly property string greet: { const h = clk.date.getHours(); return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite" }
+    readonly property string greet: U.greet(clk.date.getHours())
     property string up: ""
     property int upD: 0
     property int upH: 0
@@ -165,7 +165,7 @@ Item {
                 x: 18 * bx.u; y: bx.boxY
                 width: Math.min(240 * bx.u, bx.width - 36 * bx.u)
                 height: pc.implicitHeight + 32 * bx.u
-                role: U.innerRole(w.comp, "primaryContainer"); alpha: U.innerAlpha(w.comp, 1); radius: U.innerRadius(w.comp, 23) * bx.u
+                role: "primaryContainer"; radius: 23 * bx.u
                 Column {
                     id: pc
                     x: 16 * bx.u; y: 16 * bx.u

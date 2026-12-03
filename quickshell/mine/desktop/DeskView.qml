@@ -117,8 +117,8 @@ Item {
         visible: view.editable && DeskState.dragging !== "" && DeskState.ghost.width > 0
         x: DeskState.ghost.x; y: DeskState.ghost.y; width: DeskState.ghost.width; height: DeskState.ghost.height
         radius: 22
-        color: Qt.rgba(1, 1, 1, 0.10)
-        border.width: 1.5; border.color: Qt.rgba(1, 1, 1, 0.45)
+        color: Theme.tint(0.12)
+        border.width: 1.5; border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.6)   // acento: a celula-destino tambem aparece sobre wallpaper claro
         Behavior on x { enabled: visible; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
         Behavior on y { enabled: visible; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
     }
@@ -212,9 +212,8 @@ Item {
             readonly property color cardBase: fam ? pal.cont : Theme.bg
             readonly property real cardA: Settings.desktopCard / 100
             readonly property real cardR: Math.min(22, Math.min(width, height) * 0.2)
-            // o que o conteudo recebe do cartao (caixas internas, selos e destaque seguem o tema)
-            readonly property var compo: ({ innerRole: "auto", innerAlpha: 0, innerRadius: 0, badgeShape: "auto", accentRole: "auto", accent: ac, third: pal.third,
-                cardBase: Qt.rgba(cardBase.r, cardBase.g, cardBase.b, 1), radius: cardR, scrim: 0 })
+            // o que o conteudo recebe do cartao (cor de base e raio dele)
+            readonly property var compo: ({ cardBase: Qt.rgba(cardBase.r, cardBase.g, cardBase.b, 1), radius: cardR })
 
             // cartao e vidro: sombra opcional por baixo (pagina Aparencia > Sombras e brilhos)
             RectangularShadow {
@@ -294,8 +293,9 @@ Item {
                     asynchronous: true   // varios widgets novos (preset, inicio) entram em quadros seguidos em vez de travar
                     onLoaded: card.feed()
                     // sem fundo: sombra suave para ler em cima de qualquer wallpaper
-                    // (menos nos que tem fundo proprio, como o relogio flor: a sombra virava uma copia da forma por baixo)
-                    layer.enabled: card.bare && Settings.desktopShadow && !(content.item && content.item.ownBackground)
+                    // (menos nos que tem fundo proprio, como o relogio flor: a sombra virava uma copia da forma por baixo, e nos que
+                    // desligaram a sombra nas opcoes, como o Texto: noShadow)
+                    layer.enabled: card.bare && Settings.desktopShadow && !(content.item && (content.item.ownBackground || content.item.noShadow))
                     layer.effect: MultiEffect { shadowEnabled: true; shadowColor: DeskState.shadowColor(card.light); shadowBlur: DeskState.shadowBlur(card.light); shadowVerticalOffset: DeskState.shadowOffset(card.light); blurMax: 32 }
                 }
             }
@@ -347,8 +347,6 @@ Item {
             property bool didDrag: false
             function dragStart(ctrl) {
                 if (DeskState.locked) return
-                const l = Settings.desktopWidgets || []
-                if (l.length && l[l.length - 1].id !== wid) DeskState.bringToFront(wid)   // traz para a frente ao pressionar
                 if (DeskState.editing && !ctrl && !DeskState.inSel(wid)) DeskState.selection = [wid]
                 DeskState.ghost = Qt.rect(card.bx, card.by, card.width, card.height)   // antes de aparecer: nao desliza do arrasto anterior
                 card.moving = true; DeskState.dragging = wid; DeskState.gdx = 0; DeskState.gdy = 0
@@ -357,7 +355,12 @@ Item {
             property var tgt: null
             function dragMove(dx, dy) {
                 if (!card.moving) return
-                if (Math.abs(dx) + Math.abs(dy) > 4) didDrag = true
+                if (!didDrag && Math.abs(dx) + Math.abs(dy) > 4) {
+                    didDrag = true
+                    // so passa para a frente quando o arrasto comeca de verdade (um clique de selecao nao grava nada nem entra no desfazer)
+                    const l = Settings.desktopWidgets || []
+                    if (l.length && l[l.length - 1].id !== wid) DeskState.bringToFront(wid, true)
+                }
                 const a = view.area
                 const nx = Math.max(a.x, Math.min(a.x + a.width - card.width, card.bx + dx))
                 const ny = Math.max(a.y, Math.min(a.y + a.height - card.height, card.by + dy))
@@ -496,6 +499,7 @@ Item {
                             card.pvC = 0; card.pvR = 0
                             return
                         }
+                        if (card.dw < 0 || card.dh < 0) { card.resizing = false; return }   // clicou na alca sem arrastar: o tamanho nao muda
                         const a = view.area, c = cellsW(card.dw), r = cellsH(card.dh)
                         const t = DeskState.snapIn(a, x0, y0, card.dw, card.dh), f = DeskState.freeNear(t.fx, t.fy, card.dw, card.dh, [card.wid])
                         DeskState.setGeom(card.wid, Math.round(c * 100) / 100, Math.round(r * 100) / 100, f.fx, f.fy)

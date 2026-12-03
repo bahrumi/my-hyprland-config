@@ -44,10 +44,9 @@ Item {
     property color coverCol: w.ac
     property color coverCol2: w.ac2
     property color coverCol3: w.ac
-    readonly property bool oneAcc: !!comp.accentRole && comp.accentRole !== "auto" && comp.accentRole !== "mix"
-    readonly property color c1: o("colors") === "mono" ? w.fg : o("colors") === "cover" ? coverCol : oneAcc ? comp.accent : w.ac
-    readonly property color c2: o("colors") === "mono" ? w.fg : o("colors") === "cover" ? coverCol2 : oneAcc ? comp.accent : w.ac2
-    readonly property color c3: o("colors") === "mono" ? w.fg : o("colors") === "cover" ? coverCol3 : oneAcc ? comp.accent : Qt.tint(w.ac, Qt.rgba(w.ac2.r, w.ac2.g, w.ac2.b, 0.5))
+    readonly property color c1: o("colors") === "mono" ? w.fg : o("colors") === "cover" ? coverCol : w.ac
+    readonly property color c2: o("colors") === "mono" ? w.fg : o("colors") === "cover" ? coverCol2 : w.ac2
+    readonly property color c3: o("colors") === "mono" ? w.fg : o("colors") === "cover" ? coverCol3 : Qt.tint(w.ac, Qt.rgba(w.ac2.r, w.ac2.g, w.ac2.b, 0.5))
     // pontas que caem (peaks) e pulso do grave
     property var peaks: []
     property real bass: 0
@@ -176,25 +175,7 @@ Item {
             const flat = gr === "flat" && (st === "bars" || st === "mirror" || st === "dots")
             const lo = w.o("colors") === "theme" ? w.cont : Qt.tint(w.c1, Qt.rgba(0, 0, 0, 0.5))
             c.fillStyle = flat ? w.c1 : grad; c.strokeStyle = grad
-            if (st === "bars" || st === "mirror") {
-                const bw = W / n, base = refl ? H * 0.82 : H
-                for (let i = 0; i < n; i++) {
-                    const h = Math.max(2, v[i] * (st === "mirror" ? H / 2 : base) * (w.o("pulse") ? 1 + 0.12 * w.bass : 1))
-                    const ww = bw * 0.7, x = i * bw + (bw - ww) / 2, r = sq ? 1 : Math.min(ww / 2, 6)
-                    const y = st === "mirror" ? H / 2 - h : base - h, hh = st === "mirror" ? h * 2 : h
-                    if (gr === "intensity") c.fillStyle = Qt.tint(lo, Qt.rgba(w.c1.r, w.c1.g, w.c1.b, Math.min(1, v[i] * 1.2)))
-                    c.beginPath(); c.roundedRect(x, y, ww, hh, r, r); c.fill()
-                    if (refl) {
-                        // reflexo no chao: a barra de novo, de ponta-cabeca, curta e fraca
-                        const rh = Math.min(h * 0.35, H - base - 2)
-                        if (rh > 1) { c.globalAlpha = 0.16; c.beginPath(); c.roundedRect(x, base + 2, ww, rh, r, r); c.fill(); c.globalAlpha = 1 }
-                    }
-                    if (w.o("peaks") && st === "bars" && w.peaks[i] !== undefined) {
-                        const py = base - Math.max(2, w.peaks[i] * base) - 5
-                        c.beginPath(); c.roundedRect(x, Math.max(0, py), ww, 3, 1.5, 1.5); c.fill()
-                    }
-                }
-            } else if (st === "wave") {
+            if (st === "wave") {
                 c.lineWidth = 3; c.lineJoin = "round"
                 c.beginPath()
                 for (let i = 0; i < n; i++) { const x = i / (n - 1) * W, y = H - v[i] * H * 0.9 - 2; i ? c.lineTo(x, y) : c.moveTo(x, y) }

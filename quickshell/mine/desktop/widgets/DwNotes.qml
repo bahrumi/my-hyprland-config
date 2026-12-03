@@ -29,17 +29,10 @@ Item {
     readonly property string lk: { const l = o("look"); return l === "end4" ? "cards" : l === "lines" ? "lines" : "auto" }
     readonly property bool cards: lk === "cards"
     readonly property real pad: cards ? 14 : -1       // o DeskView usa como margem do conteudo (-1 = a padrao)
-    readonly property real rowR: comp.innerRadius > 0 ? comp.innerRadius : 17
-    function rowRole(i) {
-        if (comp.innerRole && comp.innerRole !== "auto") return comp.innerRole
-        const p = o("rowPalette")
-        if (p === "primary") return "primaryContainer"
-        if (p === "tertiary") return "tertiaryContainer"
-        if (p === "none") return "none"
-        return ["primaryContainer", "secondaryContainer", "tertiaryContainer"][i % 3]
-    }
-    function rowFill(i) { const r = rowRole(i); if (r === "none") return Qt.rgba(w.fg.r, w.fg.g, w.fg.b, 0.08); const c = Theme.role(r); return Qt.rgba(c.r, c.g, c.b, comp.innerAlpha > 0 ? comp.innerAlpha : 1) }
-    function rowInk(i) { const r = rowRole(i); return r === "none" ? w.fg : Theme.role(U.inkRole(r)) }
+    readonly property real rowR: 17
+    function rowRole(i) { return U.rowRole(o("rowPalette"), i, ["primaryContainer", "secondaryContainer", "tertiaryContainer"]) }
+    function rowFill(i) { const r = rowRole(i); return U.rowFill(r, Theme.role(r), w.fg) }
+    function rowInk(i) { const r = rowRole(i); return U.rowInk(r, Theme.role(U.inkRole(r)), w.fg) }
 
     readonly property var notes: {
         const l = Settings.list(opts.notes).map(n => ({ id: n.id, text: n.text ?? "" }))
@@ -61,9 +54,11 @@ Item {
         flipTo(() => { cur = id })
     }
     function closeEditor() {
-        if (!single && cur !== "") {   // nota nova que ficou vazia nao fica na lista
-            const n = notes.find(x => x.id === cur)
-            if (!n || n.text === "") save(notes.filter(x => x.id !== cur))
+        if (!single && cur !== "") {
+            // o que acabou de ser digitado (o salvamento atrasado ainda nao rodou) vale: nota vazia nao fica na lista, o resto grava ja
+            const id = cur, n = notes.find(x => x.id === id)
+            if (ed.text === "") save(notes.filter(x => x.id !== id))
+            else if (!n || n.text !== ed.text) setText(id, ed.text)
         }
         flipTo(() => { cur = "" })
     }
@@ -145,7 +140,6 @@ Item {
                 required property var modelData
                 required property int index
                 width: lv.width; height: w.cards ? 55 : w.lk === "lines" ? 40 : 48
-                readonly property color tone: index % 3 === 0 ? w.ac : index % 3 === 1 ? w.ac2 : w.contInk
                 readonly property color ink: w.cards ? w.rowInk(index) : w.fg
                 readonly property var lines: row.modelData.text.split("\n").filter(l => l.trim() !== "")
                 // end4: arrastar mostra o tile de erro por baixo
@@ -213,7 +207,7 @@ Item {
                 Component.onCompleted: load()
                 onTextChanged: if (activeFocus) saveT.restart()
                 // a area de trabalho so recebe teclado quando um campo pede (mouse em cima ou escrevendo)
-                onActiveFocusChanged: { DeskState.wantKeys("notes-f-" + w.wid, activeFocus); if (!activeFocus && w.shown !== "") w.setText(w.shown, text) }
+                onActiveFocusChanged: { DeskState.wantKeys("notes-f-" + w.wid, activeFocus); if (!activeFocus && w.shown !== "") { const n = w.notes.find(x => x.id === w.shown); if ((n ? n.text : "") !== text) w.setText(w.shown, text) } }
                 Keys.onEscapePressed: ed.focus = false
                 onCursorRectangleChanged: { if (cursorRectangle.y + cursorRectangle.height > fl.contentY + fl.height) fl.contentY = cursorRectangle.y + cursorRectangle.height - fl.height }
             }
