@@ -147,7 +147,13 @@ FloatingWindow {
     }
     onNativeWindowChanged: applyFrame()
     onOwnBarChanged: applyFrame()
-    function toggleMax(): void { maximized = !maximized }
+    // com a barra propria (modo tradicional), quem sabe se a janela esta maximizada e o plugin da Minebar, como no botao dela: o
+    // estado do Qt fica trocado (a janela nova ja nasce "maximizada" para ele), e alternar por ele pedia restaurar uma janela
+    // normal, pedido que o plugin ignora; a janela maximizada nunca voltava ao tamanho de antes
+    function toggleMax(): void {
+        if (ownBar) Quickshell.execDetached(["hyprctl", "eval", "hl.plugin.minebars.maximize()"])
+        else maximized = !maximized
+    }
     Component.onCompleted: {
         const s = start !== "" ? start.replace(/^file:\/\//, "").replace(/\/+$/, "") || "/" : Places.home
         go(s, false)
