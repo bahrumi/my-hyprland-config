@@ -31,7 +31,7 @@ Column {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 3; width: 24; height: 24; radius: 12
                     color: it.modelData === "" ? "transparent" : ThemeColors.of(it.modelData)
-                    border.width: it.modelData === "" ? 1.5 : 1; border.color: it.modelData === "" ? Theme.muted : Qt.rgba(1, 1, 1, 0.15)
+                    border.width: it.modelData === "" ? 1.5 : 1; border.color: it.modelData === "" ? Theme.muted : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.2)
                     Rectangle { visible: it.modelData === ""; anchors.centerIn: parent; width: parent.width * 0.8; height: 1.5; rotation: -45; color: Theme.muted }
                     Rectangle { anchors.fill: parent; anchors.margins: -4; radius: width / 2; color: "transparent"; border.width: 2; border.color: it.sel ? Theme.accent : (rm.containsMouse ? Theme.border : "transparent") }
                 }
@@ -39,7 +39,7 @@ Column {
                     anchors { horizontalCenter: parent.horizontalCenter; top: dot.bottom; topMargin: 6 }
                     width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
                     text: it.modelData === "" ? "Nenhuma" : (it.info ? it.info.label : it.modelData)
-                    color: it.sel ? Theme.text : Theme.muted; font.pixelSize: 10
+                    color: it.sel ? Theme.text : Theme.muted; font.pixelSize: 11
                 }
                 MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: rr.picked(it.modelData) }
             }

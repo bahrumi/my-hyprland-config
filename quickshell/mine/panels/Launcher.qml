@@ -45,6 +45,7 @@ Scope {
         const i = base.findIndex(x => x.appId === expandId)
         if (i < 0 || !base[i].dact) return base
         const out = base.slice(0, i + 1)
+        out.push({ name: base[i].fav ? "Tirar dos favoritos" : "Favoritar", desc: base[i].name, glyph: "sparkle", sub: true, keep: true, act: () => root.toggleFav(base[i].appId) })
         for (const a of base[i].dact) out.push({ name: a.name, desc: base[i].name, icon: a.icon || base[i].icon, sub: true, act: () => a.execute() })
         return out.concat(base.slice(i + 1))
     }
@@ -240,7 +241,7 @@ Scope {
     function pinClip(t) { const l = arr(Settings.launcherClipPins).slice(), i = l.indexOf(t); if (i >= 0) l.splice(i, 1); else l.unshift(t); Settings.launcherClipPins = l }
     function clipItems(q) {
         const w = norm(q).trim(), pins = arr(Settings.launcherClipPins)
-        const pinned = pins.filter(t => w === "" || norm(t).includes(w)).map(t => ({ name: t.replace(/\s+/g, " ").slice(0, 160), desc: "Fixado · clique direito solta", glyph: "tag",
+        const pinned = pins.filter(t => w === "" || norm(t).includes(w)).map(t => ({ name: Settings.launcherClipHide ? "•".repeat(Math.min(24, t.length)) : t.replace(/\s+/g, " ").slice(0, 160), desc: "Fixado · clique direito solta", glyph: "tag",
             act: () => { Quickshell.clipboardText = t }, alt: () => root.pinClip(t), altHint: "soltar" }))
         const hist = clips.filter(c => w === "" || norm(c.text).includes(w)).slice(0, 80).map(c => {
             const img = c.img !== "" || /^\[\[ binary data/.test(c.text)
@@ -369,7 +370,7 @@ Scope {
             && !!root.settingsRef && !root.settingsRef.indexing && !root.settingsRef.index.length
         onTriggered: root.settingsRef.buildIndex()
     }
-    function run(it) { if (!it) return; Settings.launcherOpen = false; it.act() }
+    function run(it) { if (!it) return; if (!it.keep) Settings.launcherOpen = false; it.act() }
     function launch(e, asTerminal) {
         if (!e) return
         const u = Object.assign({}, Settings.launcherUsage ?? {})
@@ -584,14 +585,6 @@ Scope {
                                 radius: Math.max(8, Settings.launcherRadius - 8)
                                 color: cur && !Settings.glass ? Theme.cardHi : "transparent"
                                 Frost { anchors.fill: parent; visible: row.cur && Settings.glass; radius: row.radius; sheen: 0.6; upper: Theme.frostPillTop; lower: Theme.frostPillBot }
-                                Rectangle {
-                                    visible: row.cur
-                                    anchors { left: parent.left; leftMargin: 5; verticalCenter: parent.verticalCenter }
-                                    width: 3
-                                    height: Math.min(22, row.height / 2)
-                                    radius: 2
-                                    color: Theme.accent
-                                }
                                 Item {
                                     id: ico
                                     anchors { left: parent.left; leftMargin: 18; verticalCenter: parent.verticalCenter }

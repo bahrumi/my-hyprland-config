@@ -111,11 +111,12 @@ Item {
     implicitHeight: vertical ? Math.max(26, w) + badgesLen : 26
 
     // bolinhas dos outros modos
-    Row {
+    Grid {
         id: badges
         visible: root.others.length > 0
-        x: root.vertical ? 0 : Math.max(26, root.w) + 4
-        y: root.vertical ? Math.max(26, root.w) + 4 : 0
+        columns: root.vertical ? 1 : 99
+        x: root.vertical ? 2 : Math.max(26, root.w) + 4
+        y: root.vertical ? Math.max(26, root.w) + 4 : 2
         spacing: 2
         Repeater {
             model: root.others
@@ -123,7 +124,6 @@ Item {
                 id: bd
                 required property string modelData
                 width: 22; height: 22; radius: 11
-                y: root.vertical ? 0 : 2
                 color: bdm.containsMouse ? Qt.rgba(root.ac.r, root.ac.g, root.ac.b, 0.3) : Qt.rgba(root.ac.r, root.ac.g, root.ac.b, 0.14)
                 UiIcon { anchors.centerIn: parent; name: root.badgeIcon[bd.modelData] ?? "dot"; size: 12; color: bd.modelData === "rec" ? Theme.danger : root.ac }
                 MouseArea { id: bdm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.forceIdle = false; root.forced = bd.modelData } }
@@ -204,7 +204,7 @@ Item {
                 visible: root.idleKind !== "dot"
                 anchors.verticalCenter: parent.verticalCenter
                 text: ir.wx ? (Weather.ready && isFinite(Weather.now.temp) ? Math.round(Weather.now.temp) + "°" : "—")
-                    : root.vertical ? Qt.formatDateTime(clk.date, "HH\nmm")
+                    : root.vertical ? Qt.formatDateTime(clk.date, Settings.clock24 ? "HH\nmm" : "h\nmm")
                     : root.idleKind === "window" ? (parent.tl ? parent.tl.title : "").slice(0, 48) : DateTime.formatted(clk.date, root.opts.format || "HH:mm")
                 color: root.fg; font.pixelSize: 13; font.weight: Font.DemiBold; font.features: { "tnum": 1 }
             }

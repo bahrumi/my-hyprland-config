@@ -56,7 +56,7 @@ Scope {
             Connections { target: root; function onOpenChanged() { kB.enabled = root.open; win.k = root.open ? 1 : 0; if (!root.open) { win.tipWr = null; win.dragAddr = ""; win.dropWs = -1 } } }
             Behavior on k { id: kB; MotionAnim { use: "home" } }
 
-            readonly property var mon: Hyprland.focusedMonitor
+            readonly property var mon: Hyprland.monitors.values.find(m => screen && m.name === screen.name) ?? Hyprland.focusedMonitor   // a janela fica na tela principal: mostra os workspaces dela
             readonly property real mw: mon && mon.width ? mon.width : width
             readonly property real mh: mon && mon.height ? mon.height : height
             readonly property int cols: Settings.overviewCols
@@ -68,8 +68,12 @@ Scope {
             readonly property real cardH: cardW * mh / mw
             readonly property real sc: cardW / mw
             readonly property int activeWs: mon && mon.activeWorkspace ? mon.activeWorkspace.id : 1
-            readonly property int base: Math.floor((activeWs - 1) / (cols * rows)) * cols * rows   // pagina de workspaces que contem o atual
+            // com mais de uma tela os workspaces andam de 10 em 10 por tela (como na barra); a pagina e a que contem o atual
+            readonly property int grp: Quickshell.screens.length > 1 ? Math.floor((activeWs - 1) / 10) * 10 : 0
+            readonly property int base: grp + Math.floor((activeWs - grp - 1) / (cols * rows)) * cols * rows
             readonly property var wins: Hyprland.toplevels.values.filter(t => t.lastIpcObject && t.lastIpcObject.workspace && t.lastIpcObject.mapped !== false)
+            // o fundo e escurecido: no tema claro o destaque e escuro demais para ler sobre ele
+            readonly property color accOnDark: Settings.themeOn && Settings.themeModeEff === "light" ? Qt.lighter(Theme.accent, 1.6) : Theme.accent
             property string dragAddr: ""
             property int dropWs: -1
             property var tipWr: null     // janela sob o mouse (dica com titulo e classe)
@@ -105,7 +109,7 @@ Scope {
                         radius: 14
                         color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.82)
                         border.width: cur || win.dropWs === wsId ? 2 : 1
-                        border.color: win.dropWs === wsId ? Theme.accent : cur ? Theme.tint(0.8) : Theme.border
+                        border.color: win.dropWs === wsId ? win.accOnDark : cur ? Theme.tint(0.8) : Theme.border
                         clip: true
                         // wallpaper de fundo de cada workspace
                         RoundImage {
@@ -115,7 +119,7 @@ Scope {
                             dim: 0.35
                             opacity: 0.85
                         }
-                        UiText { anchors { left: parent.left; top: parent.top; margins: 8 } text: ws.wsId; color: ws.cur ? Theme.accent : Qt.rgba(1, 1, 1, 0.7); font.pixelSize: 13; font.weight: Font.Bold; z: 5 }
+                        UiText { anchors { left: parent.left; top: parent.top; margins: 8 } text: ws.wsId; color: ws.cur ? win.accOnDark : Qt.rgba(1, 1, 1, 0.7); font.pixelSize: 13; font.weight: Font.Bold; z: 5 }
                         MouseArea { anchors.fill: parent; onClicked: root.goWs(ws.wsId) }
                         Repeater {
                             model: root.open ? ws.mine : []
@@ -129,7 +133,7 @@ Scope {
                                 width: Math.max(20, (o.size ? o.size[0] : 100) * win.sc); height: Math.max(14, (o.size ? o.size[1] : 60) * win.sc)
                                 radius: 6
                                 color: Theme.card
-                                border.width: wm.containsMouse ? 2 : 1; border.color: wm.containsMouse ? Theme.accent : Qt.rgba(1, 1, 1, 0.18)
+                                border.width: wm.containsMouse ? 2 : 1; border.color: wm.containsMouse ? win.accOnDark : Qt.rgba(1, 1, 1, 0.18)
                                 clip: true
                                 z: dm.drag.active ? 100 : 1
                                 ScreencopyView {

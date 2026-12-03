@@ -192,6 +192,7 @@ Scope {
                         }
                         Loader {
                             id: ld
+                            active: it.shownNow   // fechado e nao fixado: nada carrega nem roda (sistema, GIF, mixer)
                             x: 12; y: root.open ? 40 : 12
                             sourceComponent: ({ notes: notesC, image: imageC, recorder: recC, mixer: mixC, resources: resC, fps: fpsC })[it.modelData.type] ?? null
                             // painel aberto ou fixada clicavel: os controles funcionam
@@ -218,6 +219,7 @@ Scope {
                 onLoadFailed: if (!te.activeFocus) te.text = Settings.overlayNotes
             }
             Timer { id: deb; interval: 500; onTriggered: { nf.setText(te.text); nt.stat = "Salvo" } }
+            Component.onDestruction: if (deb.running) nf.setText(te.text)   // fechou antes dos 500 ms: nao perde o fim da nota
             TextEdit {
                 id: te
                 anchors { left: parent.left; right: parent.right; top: parent.top; bottom: sl.top; bottomMargin: 4 }

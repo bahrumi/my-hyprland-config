@@ -27,15 +27,20 @@ Scope {
     Behavior on k { MotionAnim { use: "popups"; out: root.k > 0.5 && !root.pop } }
     onPopChanged: { if (pop) { shown = pop; k = 1 } else k = 0 }
     onKChanged: if (k <= 0.001 && !pop) shown = null
+    // tela onde o cartao aparece: a da barra que pediu (pop.screen), senao a da barra sob o mouse; fica na ultima enquanto some
+    property var popScreen: Quickshell.screens[0]
+    function pickScreen() { const sc = shown ? (shown.screen ?? BarState.hoverScreen) : null; if (sc && sc !== popScreen) popScreen = sc }
+    Connections { target: BarState; function onHoverScreenChanged() { root.pickScreen() } }
     // o cartao de recursos precisa dos dados do SysInfo enquanto esta aberto
     property bool usingInfo: false
     onShownChanged: {
+        pickScreen()
         const need = !!shown && shown.kind === "resources"
         if (need && !usingInfo) { SysInfo.use(); usingInfo = true }
         else if (!need && usingInfo) { SysInfo.release(); usingInfo = false }
     }
     // icones da bandeja que estao no cartao de mais icones
-    readonly property var trayIds: Settings.list(Settings.trayHidden).concat(Settings.list(shown && shown.opts ? shown.opts.hidden : []))
+    readonly property var trayIds: Settings.list(Settings.trayHidden)
     readonly property var trayItems: SystemTray.items.values.filter(m => trayIds.indexOf(m.id) >= 0)
     readonly property int trayN: trayItems.length
     function menuH(items) { let h = 16; for (const it of (items || [])) h += it.sep ? 9 : it.header ? 26 : it.wsrow ? 44 : 32; return h }
@@ -57,7 +62,7 @@ Scope {
 
         PanelWindow {
 
-            screen: Quickshell.screens[0]   // tela principal: a moldura que abre este painel fica nela (sem isso nasceria na tela em foco)
+            screen: root.popScreen   // a tela da barra que abriu o cartao (telas extras tambem tem barra)
             id: win
             // sempre mapeada (mapear trava a interface por 40-60 ms): parada fica com 1x1 px num canto, cresce ao abrir
             // encolher tambem custa ~25 ms: so depois de um tempo parada, quando nada mais esta animando
@@ -484,7 +489,7 @@ Scope {
                         set: (k, v) => ms.put(k, v)
                         isShown: d => BarModules.shown(ms.mod, d)
                     }
-                    UiButton { icon: "restore"; text: "Voltar ao padrão"; kind: "ghost"
+                    UiButton { icon: "restore"; text: "Voltar ao padrão da pílula"; kind: "ghost"
                         onClicked: Settings.mutate(b => { const m = Settings.sectionsOf(b[ms.rq.bar])[ms.rq.sec].modules[ms.rq.mod]; for (const k of ["group", "bgRole", "bgAlpha", "bgPad", "bgRadius", "bgBorder"]) delete m[k] }) }
                 }
             }
@@ -589,17 +594,14 @@ Scope {
         Column {
             id: privCol
             spacing: 8
-            readonly property var streams: Pipewire.nodes.values.filter(n => n.type === PwNodeType.AudioInStream || n.type === PwNodeType.VideoSource)
-            PwObjectTracker { objects: privCol.streams }
-            function appOf(n) { const p = n.properties || {}; return p["application.name"] || p["node.name"] || n.name || "?" }
             UiText { text: "Em uso agora"; color: Theme.text; font.pixelSize: 14; font.weight: Font.Bold }
             Repeater {
-                model: parent.streams.filter(n => !/cava|quickshell|pavucontrol|peak|monitor/i.test(parent.appOf(n)))
+                model: Privacy.all
                 delegate: Row {
                     required property var modelData
                     spacing: 8
                     UiIcon { name: modelData.type === PwNodeType.VideoSource ? "monitor" : "mic"; size: 15; color: Theme.danger }
-                    UiText { text: parent.parent.appOf(modelData); color: Theme.text; font.pixelSize: 12 }
+                    UiText { text: Privacy.appOf(modelData) || "?"; color: Theme.text; font.pixelSize: 12 }
                 }
             }
         }

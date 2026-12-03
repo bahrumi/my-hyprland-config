@@ -24,7 +24,7 @@ PanelWindow {
     // mouse na borda deste lado (faixa fina em todo o lado, opcao "Revelar encostando em qualquer ponto da borda")
     readonly property bool edgeHot: autoHide && Settings.barEdgeReveal && !!BarState.edgeHover[side]
     // um popup aberto a partir desta barra (previews de janelas do dock, menus) segura a barra escondida-automatica aberta
-    readonly property bool popHold: autoHide && !!BarState.pop && BarState.pop.bar === modelData && ["windows", "appmenu", "modstyle"].indexOf(BarState.pop.kind) >= 0
+    readonly property bool popHold: autoHide && !!BarState.pop && BarState.pop.bar === modelData && (!BarState.pop.screen || BarState.pop.screen === win.screen) && ["windows", "appmenu", "modstyle"].indexOf(BarState.pop.kind) >= 0
     readonly property bool hot: hovering || edgeHot || popHold
     property bool armed: false      // mouse parado na borda pelo tempo de Settings.showDelay (0 = na hora)
     // barsOpen: o comando "bar close" (IPC) esconde todas as barras, com ou sem autoHide
@@ -102,7 +102,7 @@ PanelWindow {
 
     Item {
         anchors.fill: parent
-        HoverHandler { onHoveredChanged: win.hovering = hovered }
+        HoverHandler { onHoveredChanged: { win.hovering = hovered; if (hovered) BarState.hoverScreen = win.screen } }
 
         // parte visivel da barra (cresce da borda): os modulos so aparecem dentro dela e acompanham a curva (inclusive overshoot)
         Item {
@@ -201,9 +201,9 @@ PanelWindow {
                         Rectangle {
                             visible: parent.hot && !sec.vert
                             anchors { left: parent.left; bottom: parent.top; bottomMargin: -height / 2 }
-                            width: dl.implicitWidth + 8; height: 13; radius: 4
+                            width: dl.implicitWidth + 8; height: 16; radius: 4
                             color: Settings.accent
-                            UiText { id: dl; anchors.centerIn: parent; text: sec.cfg.name || ("Seção " + (sec.index + 1)); color: Theme.accentText; font.pixelSize: 8; font.weight: Font.Bold }
+                            UiText { id: dl; anchors.centerIn: parent; text: sec.cfg.name || ("Seção " + (sec.index + 1)); color: Theme.accentText; font.pixelSize: 11; font.weight: Font.Bold }
                         }
                     }
 
@@ -268,7 +268,7 @@ PanelWindow {
                                 // botao direito: editor de estilo do modulo (BarPopup "modstyle"); modulos que ja usam o botao direito pedem Shift
                                 function openStyle() {
                                     const q = cw.mapToItem(null, 0, 0)
-                                    const req = { kind: "modstyle", side: win.side, type: cw.m.type, bar: win.modelData, sec: sec.index, mod: cw.index, opts: ({}),
+                                    const req = { kind: "modstyle", side: win.side, type: cw.m.type, bar: win.modelData, sec: sec.index, mod: cw.index, opts: ({}), screen: win.screen,
                                                   rect: { x: q.x + win.margins.left, y: q.y + win.margins.top, w: cw.width, h: cw.height } }
                                     BarState.popPending = req
                                     BarState.pop = req

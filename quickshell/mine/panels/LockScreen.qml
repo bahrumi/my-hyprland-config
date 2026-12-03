@@ -6,7 +6,6 @@
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import Quickshell.Services.Pam
 import Quickshell.Services.Mpris
 import QtQuick
@@ -16,7 +15,6 @@ import qs.desktop
 import qs.desktop.widgets
 import qs.services
 import qs.ui
-import qs.wallpaper
 
 Scope {
     id: root
@@ -29,10 +27,13 @@ Scope {
     property bool caps: false
     property bool ctrlHeld: false       // Ctrl segurado: Enter desbloqueia e depois mantem o PC acordado (como no end4)
     property bool inhibitAfter: false
-    property string layoutName: ""      // layout atual do teclado (chip na tela)
     property string targetAction: ""    // reboot | poweroff pedido na tela de bloqueio: roda depois da senha certa
     property int focusTick: 0           // sobe para devolver o foco ao campo de senha (lock focus)
     readonly property int leaveMs: 520
+    // o fundo e sempre escuro: no tema claro o destaque e o erro sao cores escuras, entao clareiam para ler sobre ele
+    readonly property bool lightTheme: Settings.themeOn && Settings.themeModeEff === "light"
+    readonly property color accOnDark: lightTheme ? Qt.lighter(Theme.accent, 1.6) : Theme.accent
+    readonly property color dngOnDark: lightTheme ? Qt.lighter(Theme.danger, 1.8) : Theme.danger
 
     // o bloqueio de verdade: so termina quando "locked" volta a falso
     WlSessionLock {
@@ -168,16 +169,9 @@ Scope {
         pam.start()
     }
 
-    // layout do teclado: uma leitura ao abrir e outra a cada troca (evento activelayout); nada roda com a tela desbloqueada
+    // layout do teclado (servico Kbd): so e lido enquanto a tela esta bloqueada
     readonly property bool lockOn: Power.locked || preview
-    function layoutCode(n) { const m = { "Portuguese (Brazil)": "BR", "English (US)": "US", "English (intl., with AltGr dead keys)": "US-intl" }; return m[n] ?? n.slice(0, 3).toUpperCase() }
-    Process {
-        id: devProc
-        command: ["hyprctl", "devices", "-j"]
-        stdout: StdioCollector { onStreamFinished: { try { const k = JSON.parse(text).keyboards; root.layoutName = (k.find(x => x.main) ?? k[0]).active_keymap || "" } catch (e) {} } }
-    }
-    onLockOnChanged: if (lockOn) devProc.running = true
-    Connections { target: Hyprland; enabled: root.lockOn; function onRawEvent(ev) { if (ev.name === "activelayout") { devProc.running = false; devProc.running = true } } }
+    onLockOnChanged: if (lockOn) Kbd.use(); else Kbd.release()
 
     // caps lock (le o LED do teclado enquanto bloqueado)
     Process {
@@ -213,37 +207,8 @@ Scope {
         // fundo preto por baixo do wallpaper (cobre tudo mesmo se a imagem ainda nao carregou)
         Rectangle { anchors.fill: parent; color: "black"; opacity: Math.min(1, v.p * 3) }
 
-        // wallpaper desfocado e escurecido
-        Image {
-            id: wp
-            anchors.fill: parent
-            source: Settings.lockWallpaper !== "" ? Wallpaper.stillUrl(Settings.lockWallpaper) : (Wallpaper.current !== "" ? Wallpaper.stillUrl(Wallpaper.current) : "")
-            sourceSize: Qt.size(Math.round(width / 4), Math.round(height / 4))   // menor = desfoque mais forte e mais barato
-            fillMode: Image.PreserveAspectCrop
-            visible: false
-        }
-        MultiEffect {
-            anchors.fill: parent
-            source: wp
-            autoPaddingEnabled: false
-            blurEnabled: Settings.lockBlur > 0
-            blurMax: 64
-            // entra focando para desfocado; ao sair, volta a ficar nitido enquanto some
-            blur: Settings.lockBlur / 100 * (0.25 + 0.75 * Math.min(1, v.pBg)) * (1 - 0.6 * v.q)
-            scale: 1.06 - 0.06 * v.pBg + 0.04 * v.q
-            opacity: v.pBg
-        }
-        Rectangle { anchors.fill: parent; color: "black"; opacity: Settings.lockDim / 100 * Math.min(1, v.pBg) }
-        Rectangle {   // vinheta (o texto fica legivel em qualquer wallpaper)
-            anchors.fill: parent
-            opacity: Math.min(1, v.pBg)
-            gradient: Gradient {
-                GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.22) }
-                GradientStop { position: 0.35; color: "transparent" }
-                GradientStop { position: 0.6; color: "transparent" }
-                GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.5) }
-            }
-        }
+        // wallpaper desfocado e escurecido, com vinheta (entra focando; ao sair, volta a ficar nitido enquanto some)
+        LockBackdrop { anchors.fill: parent; progress: v.pBg; leave: v.q }
 
         // ---- widgets marcados "mostrar tambem na tela de bloqueio" (mesma posicao da area de trabalho) ----
         DeskView {
@@ -271,7 +236,7 @@ Scope {
                 height: Settings.lockClock === "analog" ? 360 : 240
                 cols: Settings.lockClock === "analog" ? 2 : 3; rows: Settings.lockClock === "analog" ? 2 : 1
                 bare: true
-                fg: "white"; dim: Qt.rgba(1, 1, 1, 0.75); ac: Qt.lighter(Theme.accent, 1.15)
+                fg: "white"; dim: Qt.rgba(1, 1, 1, 0.75); ac: Qt.lighter(root.accOnDark, 1.15)
                 ac2: Theme.tertiary; cont: Theme.primaryContainer; contInk: Theme.primaryContainerInk
                 opts: ({ style: Settings.lockClock, seconds: Settings.lockSeconds, dial: "dots", variant: "morning" })
             }
@@ -310,7 +275,7 @@ Scope {
                 Rectangle {
                     anchors.centerIn: parent
                     width: parent.width + 26; height: width; radius: width / 2
-                    color: root.error !== "" ? Theme.danger : Theme.accent
+                    color: root.error !== "" ? root.dngOnDark : root.accOnDark
                     opacity: root.leaving ? 0.35 : 0.16
                     Behavior on opacity { NumberAnimation { duration: 250 } }
                     Behavior on color { ColorAnimation { duration: 200 } }
@@ -320,7 +285,7 @@ Scope {
                 Avatar {
                     id: av
                     size: 108; ring: 3
-                    ringColor: root.error !== "" ? Theme.danger : Theme.accent
+                    ringColor: root.error !== "" ? root.dngOnDark : root.accOnDark
                     Behavior on ringColor { ColorAnimation { duration: 200 } }
                     scale: (0.85 + 0.15 * Math.min(1, v.pBox)) * (root.leaving ? 1.06 : 1)
                     Behavior on scale { enabled: root.leaving; NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
@@ -356,7 +321,7 @@ Scope {
                     width: parent.width; height: parent.height; radius: height / 2
                     color: Qt.rgba(1, 1, 1, input.activeFocus ? 0.14 : 0.09)
                     border.width: 1.5
-                    border.color: root.error !== "" ? Theme.danger : (root.leaving ? Theme.accent : (input.activeFocus ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.85) : Qt.rgba(1, 1, 1, 0.16)))
+                    border.color: root.error !== "" ? root.dngOnDark : (root.leaving ? root.accOnDark : (input.activeFocus ? Qt.rgba(root.accOnDark.r, root.accOnDark.g, root.accOnDark.b, 0.85) : Qt.rgba(1, 1, 1, 0.16)))
                     Behavior on border.color { ColorAnimation { duration: 180 } }
                     Behavior on color { ColorAnimation { duration: 180 } }
                     // brilho leve na borda de cima (vidro)
@@ -373,7 +338,7 @@ Scope {
                         id: lockIco
                         anchors { left: parent.left; leftMargin: 20; verticalCenter: parent.verticalCenter }
                         name: root.leaving ? "unlock" : "lock"; size: 19
-                        color: root.leaving ? Theme.accent : Qt.rgba(1, 1, 1, 0.7)
+                        color: root.leaving ? root.accOnDark : Qt.rgba(1, 1, 1, 0.7)
                         Behavior on color { ColorAnimation { duration: 180 } }
                     }
 
@@ -419,7 +384,7 @@ Scope {
                             delegate: Item {
                                 required property int index
                                 readonly property bool on: index < root.pw.length
-                                readonly property color color: root.leaving ? Theme.accent : "white"
+                                readonly property color color: root.leaving ? root.accOnDark : "white"
                                 visible: on || scale > 0.02
                                 width: Settings.lockChars === "shapes" ? 15 : 10; height: width
                                 // cada letra uma forma (flor, estrela, circulo, quadrado arredondado...), girada um pouco
@@ -466,13 +431,13 @@ Scope {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 440; height: 22
                 Rectangle {   // layout do teclado
-                    visible: root.layoutName !== ""
+                    visible: Kbd.layout !== ""
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     width: lc.implicitWidth + 26; height: 22; radius: 11
                     color: Qt.rgba(1, 1, 1, 0.1)
                     Row { anchors.centerIn: parent; spacing: 5
                         UiIcon { name: "keyboard"; size: 13; color: Qt.rgba(1, 1, 1, 0.75); anchors.verticalCenter: parent.verticalCenter }
-                        UiText { id: lc; text: root.layoutCode(root.layoutName); color: Qt.rgba(1, 1, 1, 0.8); font.pixelSize: 11; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter } }
+                        UiText { id: lc; text: Kbd.code(Kbd.layout); color: Qt.rgba(1, 1, 1, 0.8); font.pixelSize: 11; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter } }
                 }
                 Row {
                     anchors.centerIn: parent
@@ -486,7 +451,7 @@ Scope {
                         wrapMode: Text.WordWrap
                         horizontalAlignment: Text.AlignHCenter
                         text: root.error !== "" ? root.error : (root.caps ? "Caps Lock está ativado" : "")
-                        color: root.error !== "" ? Qt.lighter(Theme.danger, 1.2) : Qt.rgba(1, 1, 1, 0.8)
+                        color: root.error !== "" ? (root.lightTheme ? root.dngOnDark : Qt.lighter(Theme.danger, 1.2)) : Qt.rgba(1, 1, 1, 0.8)
                         font.pixelSize: 13; font.weight: Font.Medium
                     }
                 }

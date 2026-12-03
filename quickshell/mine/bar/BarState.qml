@@ -15,6 +15,8 @@ Singleton {
     // pop = { kind, opts, side, rect: {x, y, w, h} na tela }; aparece depois de um tempo parado em cima e some ao sair
     // (a menos que o mouse va para o proprio cartao)
     property var pop: null
+    // tela da barra onde o mouse esta (o cartao nasce nessa tela; pedidos sem "screen" usam esta)
+    property var hoverScreen: null
     property var popPending: null
     property bool popHover: false
     Timer { id: popShowT; interval: Settings.barPopupDelay; onTriggered: bs.pop = bs.popPending }
@@ -33,9 +35,9 @@ Singleton {
     function popLeave() { popShowT.stop(); popHideT.restart() }
     onPopHoverChanged: { if (!popHover) popHideT.restart(); else { popHideT.stop(); popKeepT.stop() } }
     // dica de texto (kind "tip"): qualquer modulo/botao chama tipEnter(texto, lado, retangulo na tela) ao passar o mouse e popLeave() ao sair
-    function tipEnter(text, side, rect) {
+    function tipEnter(text, side, rect, screen) {
         if (!text) return
-        popEnter({ kind: "tip", text: text, side: side, rect: rect, opts: ({}) })
+        popEnter({ kind: "tip", text: text, side: side, rect: rect, screen: screen ?? null, opts: ({}) })
     }
     // mostrar / esconder todas as barras (IPC "bar"; nao e salvo)
     property bool barsOpen: true

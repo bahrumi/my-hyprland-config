@@ -1,6 +1,6 @@
 // Modulo de workspaces com varios estilos. Opcoes (em "opts"):
 //   style: numbers | dots | pills | squares | bars | ring | icons | roman | kanji | custom | glyphs | bridge (pilula que viaja)
-//   size (px), spacing (px), anim (ms), count (0 = so os que existem), onlyOccupied (esconde vazios),
+//   size (px), spacing (px), count (0 = so os que existem), onlyOccupied (esconde vazios),
 //   symbols ("a b c ..." para "custom"), activeColor (#rrggbb; vazio = cor do texto), wrap (a roda volta do ultimo ao primeiro; padrao ligado)
 //   paged (grupos de 'count', ex.: 1-10, 11-20), showNumbers (hold = pontos viram numeros com Super; always; never), appIcons (+ mono),
 //   glyphs (nomes de icones por workspace, para o estilo glyphs), hoverWins (cartao com os icones das janelas ao passar o mouse; padrao ligado)

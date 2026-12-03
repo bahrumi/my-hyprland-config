@@ -4,7 +4,6 @@ pragma Singleton
 
 import Quickshell
 import QtQuick
-import qs.panels
 
 Singleton {
     readonly property var popup: { "key": "popup", "label": "Detalhes ao passar o mouse", "type": "switch", "def": true }
@@ -49,8 +48,8 @@ Singleton {
         aiusage: [{ key: "alwaysVisible", label: "Mostrar mesmo sem dados do Claude Code neste PC", icon: "eye", type: "switch", def: false }, popup],
         avatar: [popup], livewall: [],
         battery: [{ key: "style", label: "Estilo", icon: "battery", type: "seg", def: "bar", options: [["bar", "Barra"], ["ios", "iOS"], ["macos", "macOS"], ["windows", "Windows"], ["ring", "Anel"], ["icon", "Ícone"], ["number", "Número"]] },
-                  { key: "showPercentage", label: "Mostrar a porcentagem", type: "switch", def: true },
-                  { key: "showCharging", label: "Raio ao carregar", type: "switch", def: true }, popup],
+                  { key: "showPercentage", label: "Mostrar a porcentagem", type: "switch", def: true, when: { style: ["bar", "ios", "macos", "ring"] } },
+                  { key: "showCharging", label: "Raio ao carregar", type: "switch", def: true, when: { style: ["bar", "ios", "macos", "windows", "ring"] } }, popup],
         bluetooth: [popup], sysicons: [],
         weather: [popup], netspeed: [popup], gpu: [popup], temp: [popup], updates: [popup], privacy: [popup],
         cpu: [popup], memory: [popup], volume: [popup],
@@ -81,7 +80,8 @@ Singleton {
     function value(mod, key) { const d = schema(mod.type).find(x => x.key === key); return mod[key] !== undefined ? mod[key] : (d ? d.def : undefined) }
     function shown(mod, d) {
         if (!d.when) return true
-        for (const k in d.when) if (value(mod, k) !== d.when[k]) return false
+        // when: { chave: valor } ou { chave: [valores] } (qualquer um da lista)
+        for (const k in d.when) { const w = d.when[k], v = value(mod, k); if (Array.isArray(w) ? w.indexOf(v) < 0 : v !== w) return false }
         return true
     }
 }

@@ -94,7 +94,6 @@ Singleton {
     property alias glintShift: adapter.glintShift
     property alias glintThick: adapter.glintThick
     property alias frameXray: adapter.frameXray   // vidro da moldura e dos paineis desfoca so o wallpaper (cache do Hyprland): leve
-    property alias visAllScreens: adapter.visAllScreens
     property alias frameElastic: adapter.frameElastic   // quanto a moldura estica quando um painel anda, 0-100
     property alias frameSdf: adapter.frameSdf           // moldura desenhada na GPU (campos de distancia); false = desenho antigo (Shape)
     // ---- animacao de mostrar/esconder as barras (curva de bezier cubica: x1,y1,x2,y2 em centesimos) ----
@@ -901,7 +900,6 @@ Singleton {
             property int roundness: 100
             property bool roundCustom: false
             property bool frameXray: true
-            property bool visAllScreens: false
             property int frameElastic: 60
             property int animDuration: 260
             property int animX1: 5

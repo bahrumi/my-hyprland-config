@@ -18,7 +18,8 @@ MeterView {
     icon: audio && audio.muted ? "volumeOff" : "volume"
     col: opts.color ? opts.color : (Settings.themeOn ? ThemeColors.primary : Settings.textColor)   // sem cor escolhida: destaque do tema (se ligado)
     segments: opts.segments ?? 8
-    value: audio && !audio.muted ? Math.min(1, audio.volume) : 0
+    readonly property real lim: Settings.volGuard ? Settings.volMax / 100 : 1   // teto de Configuracoes > Som (a roda nao passa dele)
+    value: audio && !audio.muted ? Math.min(1, audio.volume / Math.max(1, lim)) : 0
     dim: !!(audio && audio.muted)
     valueText: audio ? (audio.muted ? "mudo" : Math.round(audio.volume * 100) + "%") : "—"
 
@@ -40,7 +41,7 @@ MeterView {
         onWheel: w => {
             if (!root.audio) return
             const st = (root.opts.step ?? 5) / 100
-            root.audio.volume = Math.max(0, Math.min(1, root.audio.volume + (w.angleDelta.y > 0 ? st : -st)))
+            root.audio.volume = Math.max(0, Math.min(root.lim, root.audio.volume + (w.angleDelta.y > 0 ? st : -st)))
         }
     }
 }

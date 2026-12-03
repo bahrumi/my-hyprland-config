@@ -2,8 +2,6 @@
 // utils (capturar, cor, microfone, gravar, wallpaper, tema, perfil de energia), caffeine, visualizer, divisor. Nas barras laterais cada um fica compacto (icone em cima
 // do valor). Clique e roda fazem a acao natural de cada um (ver comentarios).
 import Quickshell
-import Quickshell.Io
-import Quickshell.Hyprland
 import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
@@ -44,12 +42,13 @@ Item {
         property real textMax: 0     // largura maxima do texto em px (0 = sem limite)
         property real textMin: 0
         property bool nav: false     // aceita os botoes voltar / avancar do mouse
+        property bool allButtons: false   // direito e meio tambem sao do modulo (senao passam para o editor de estilo da barra)
         signal clicked(var mouse)
         signal wheel(int dy)
         readonly property bool hovered: ma.containsMouse
         scale: ma.pressed ? 0.97 : 1
         Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-        implicitWidth: root.vertical ? Math.max(ic.implicitWidth, tx.width) : ic.implicitWidth + (tx.text !== "" ? tx.width + 6 : 0)
+        implicitWidth: root.vertical ? Math.max(ic.implicitWidth, tx.text !== "" ? tx.width : 0) : ic.implicitWidth + (tx.text !== "" ? tx.width + 6 : 0)
         implicitHeight: root.vertical ? ic.implicitHeight + (tx.text !== "" ? tx.implicitHeight + 2 : 0) : Math.max(ic.implicitHeight, tx.implicitHeight)
         // fundo de passar o mouse: pilula suave atras do botao
         Rectangle {
@@ -82,7 +81,7 @@ Item {
             width: ch.textMax > 0 ? Math.max(ch.textMin, Math.min(implicitWidth, ch.textMax)) : implicitWidth; elide: Text.ElideRight
             x: root.vertical ? (ch.width - width) / 2 : (ic.visible ? ic.width + 6 : 0); y: root.vertical ? ic.height + 2 : (ch.height - height) / 2 }
         MouseArea { id: ma; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-            acceptedButtons: ch.nav ? Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton : Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+            acceptedButtons: ch.nav ? Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton : (ch.allButtons ? Qt.LeftButton | Qt.RightButton | Qt.MiddleButton : Qt.LeftButton)
             onClicked: m => { if (!root.hasPop) BarState.popLeave(); ch.clicked(m) }; onWheel: w => ch.wheel(w.angleDelta.y) }
         TipHover { text: root.hasPop ? "" : ch.tip; side: root.side; origin: root.origin }
     }
@@ -174,6 +173,7 @@ Item {
     // atualizacoes (checkupdates + AUR): clique atualiza num terminal (avisa ao terminar), direito verifica agora; gira enquanto verifica.
     // Fica vermelho a partir de "updStrong" e destacado a partir de "updWarn" (Sessao > Sistema)
     Component { id: updC; Chip {
+        allButtons: true
         readonly property int count: SystemGuard.updates   // checkupdates fica no SystemGuard (uma vez so para todo o shell)
         readonly property bool strong: Settings.updStrong > 0 && count >= Settings.updStrong
         visible: SystemGuard.checking || count > 0
@@ -181,7 +181,7 @@ Item {
         spin: SystemGuard.checking
         text: count < 0 ? "…" : String(count)
         tint: strong ? Theme.danger : root.fg
-        hot: !strong && (Settings.updWarn > 0 ? count >= Settings.updWarn : count > 50)
+        hot: !strong && Settings.updWarn > 0 && count >= Settings.updWarn
         onClicked: m => {
             if (m.button === Qt.RightButton) { SystemGuard.checkUpdates(); Quickshell.execDetached(["notify-send", "-a", "Atualizações", "-i", "system-software-update", "Atualizações", "Procurando atualizações…"]) }
             else SystemGuard.runUpdate()
@@ -189,14 +189,10 @@ Item {
     } }
     // layout do teclado: clique troca para o proximo
     Component { id: kbC; Chip {
-        id: kb
-        property string layout: ""
+        Component.onCompleted: Kbd.use(); Component.onDestruction: Kbd.release()
         icon: "keyboard"
-        tip: "Layout do teclado: " + layout + " (clique troca)"
-        text: { const m = { "Portuguese (Brazil)": "BR", "English (US)": "US", "English (intl., with AltGr dead keys)": "US-intl" }; return m[layout] ?? layout.slice(0, 3).toUpperCase() }
-        Process { id: dv; command: ["hyprctl", "devices", "-j"]; stdout: StdioCollector { onStreamFinished: { try { const k = JSON.parse(text).keyboards; kb.layout = (k.find(x => x.main) ?? k[0]).active_keymap } catch (e) {} } } }
-        Component.onCompleted: dv.running = true
-        Connections { target: Hyprland; function onRawEvent(ev) { if (ev.name === "activelayout") { dv.running = false; dv.running = true } } }
+        tip: "Layout do teclado: " + Kbd.layout + " (clique troca)"
+        text: Kbd.code(Kbd.layout)
         onClicked: Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "next"])
     } }
     // gravando: so aparece durante a gravacao; clique para
@@ -211,6 +207,7 @@ Item {
     // notificacoes: sino (com nao perturbe); clique liga/desliga o nao perturbe, direito limpa.
     // Opcao "badge": count (numero ao lado, padrao) | dot (so um pontinho no sino)
     Component { id: notifC; Chip {
+        allButtons: true
         readonly property bool useDot: root.opts.badge === "dot"
         readonly property int n: !Settings.notifDnd && BarState.notifLive > 0 ? BarState.notifLive : NotifHistory.unread   // ao vivo, senao as nao lidas
         icon: Settings.notifDnd ? "bellOff" : (BarState.notifLive > 0 ? "bellRing" : "bell")
@@ -237,6 +234,7 @@ Item {
     } }
     // bluetooth: icone pelo estado; mostra o nome/carga do aparelho conectado; clique abre a aba Bluetooth do Inicio, direito liga/desliga
     Component { id: btC; Chip {
+        allButtons: true
         readonly property var ad: Bluetooth.defaultAdapter
         readonly property var conn: ad ? ad.devices.values.filter(d => d.connected) : []
         visible: !!ad
@@ -333,30 +331,24 @@ Item {
     // privacidade: aparece quando um app usa o microfone ou compartilha a tela (nos do PipeWire); o visualizador (cava)
     // e o proprio shell nao contam. Passar o mouse diz quem esta usando (detalhes da barra).
     Component { id: privC; Row {
-        id: pv
         spacing: 6
-        readonly property var streams: Pipewire.nodes.values.filter(n => n.type === PwNodeType.AudioInStream || n.type === PwNodeType.VideoSource)
-        PwObjectTracker { objects: pv.streams }
-        function appOf(n) { const p = n.properties || {}; return p["application.name"] || p["node.name"] || n.name || "" }
-        readonly property var mic: streams.filter(n => n.type === PwNodeType.AudioInStream && !/cava|quickshell|pavucontrol|peak|monitor/i.test(appOf(n)))
-        readonly property var screen: streams.filter(n => n.type === PwNodeType.VideoSource && /xdpw|portal|screen|cast/i.test(appOf(n) + " " + (n.description || "")))
-        visible: mic.length > 0 || screen.length > 0
-        Chip { visible: pv.mic.length > 0; icon: "mic"; tint: Theme.danger; text: ""}
-        Chip { visible: pv.screen.length > 0; icon: "monitor"; tint: Theme.danger; text: ""}
+        visible: Privacy.active
+        Chip { visible: Privacy.mic.length > 0; icon: "mic"; tint: Theme.danger; text: ""}
+        Chip { visible: Privacy.share.length > 0; icon: "monitor"; tint: Theme.danger; text: ""}
     } }
     // mini visualizador (cava): esmaece quando nada esta tocando (opcao dimIdle, padrao ligada).
     // Alturas em passos de 1 px: um quadro do cava que nao muda nenhum pixel nem chega a GPU (a barra nao redesenha nem o Hyprland
-    // recompoe). So na tela principal, a nao ser que Settings.visAllScreens: cada tela a mais dobrava o custo (shell e Hyprland)
+    // recompoe). So na tela principal: cada tela a mais dobrava o custo (shell e Hyprland). O cava so roda com o modulo a vista
     Component { id: visC; Item {
         id: vis
         readonly property var scr: QsWindow.window ? QsWindow.window.screen : null   // tela da barra (o Window do Qt vem sem tela na camada)
-        readonly property bool here: Settings.visAllScreens || !scr || scr.name === Quickshell.screens[0].name
+        readonly property bool here: !scr || scr.name === Quickshell.screens[0]?.name
         readonly property int n: Math.min(32, root.opts.bars ?? 10)
         readonly property bool playing: Mpris.players.values.some(p => p.isPlaying)
         property var lv: []
         property string key: ""
         Connections {
-            target: vis.here ? Cava : null
+            target: vis.wantCava ? Cava : null
             function onValuesChanged() {
                 const v = Cava.values, out = []
                 for (let i = 0; i < vis.n; ++i) out.push(v.length ? Math.round(v[Math.floor(i * v.length / vis.n)] * 16) : 0)
@@ -364,9 +356,15 @@ Item {
                 if (k !== vis.key) { vis.key = k; vis.lv = out }
             }
         }
-        onHereChanged: if (here) Cava.use(); else Cava.release()
-        Component.onCompleted: if (here) Cava.use()
-        Component.onDestruction: if (here) Cava.release()
+        readonly property bool wantCava: here && visible   // barra escondida ou modulo fora da tela: o cava para
+        property bool usingCava: false
+        function syncCava() {
+            if (wantCava && !usingCava) { Cava.use(); usingCava = true }
+            else if (!wantCava && usingCava) { Cava.release(); usingCava = false }
+        }
+        onWantCavaChanged: syncCava()
+        Component.onCompleted: syncCava()
+        Component.onDestruction: if (usingCava) Cava.release()
         implicitWidth: root.vertical ? 18 : n * 4
         implicitHeight: root.vertical ? n * 4 : 18
         visible: Cava.available && here
@@ -403,7 +401,7 @@ Item {
     Component { id: divC; Item {
         readonly property string st: root.opts.style ?? "rect"
         readonly property real sp: root.opts.spacing ?? 8
-        readonly property real along: st === "space" ? sp : (st === "dot" ? dotT.implicitWidth + sp : 1 + sp)
+        readonly property real along: st === "space" ? sp : (st === "dot" ? (root.vertical ? dotT.implicitHeight : dotT.implicitWidth) + sp : 1 + sp)
         implicitWidth: root.vertical ? 18 : along
         implicitHeight: root.vertical ? along : 18
         Rectangle {

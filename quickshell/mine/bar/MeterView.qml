@@ -25,7 +25,7 @@ Item {
     property bool dim: false            // ex.: volume mudo
     property bool present: true         // false: o medidor some e nao ocupa lugar (ex.: swap em PC sem swap)
 
-    readonly property color tint: warn && value * 100 > warnAt ? Theme.danger : (warn && value * 100 > warnAt - 20 ? (Settings.themeOn ? ThemeColors.tertiary : "#e0af68") : col)
+    readonly property color tint: warn && value * 100 > warnAt ? Theme.danger : (warn && value * 100 > warnAt - 20 ? Theme.tertiary : col)
     readonly property bool graphic: display !== "text"
     readonly property bool round: display === "ring" || display === "disc"
     readonly property real dia: Math.max(14, Math.min(h, vertical ? 26 : 40))
@@ -50,7 +50,7 @@ Item {
         UiText {
             visible: m.label !== ""
             text: m.label
-            color: Settings.textColor; font.pixelSize: m.vertical ? 9 : 14
+            color: Settings.textColor; font.pixelSize: m.vertical ? 11 : 14
             font.weight: m.vertical ? Font.DemiBold : Font.Normal
             font.letterSpacing: m.vertical ? 0.5 : 0
             opacity: m.graphic ? 0.7 : 1

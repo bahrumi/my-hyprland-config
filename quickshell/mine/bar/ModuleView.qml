@@ -27,7 +27,7 @@ Item {
         onHoveredChanged: {
             if (!hovered) { BarState.popLeave(); return }
             const p = root.mapToItem(null, 0, 0)
-            BarState.popEnter({ kind: root.popKind, opts: root.opts, side: root.side, type: root.type,
+            BarState.popEnter({ kind: root.popKind, opts: root.opts, side: root.side, type: root.type, screen: QsWindow.window ? QsWindow.window.screen : null,
                                 rect: { x: p.x + root.origin.x, y: p.y + root.origin.y, w: root.width, h: root.height } })
         }
     }

@@ -17,13 +17,16 @@ Item {
     readonly property color col: opts.color ? opts.color : (Settings.themeOn ? ThemeColors.primary : Settings.textColor)
     readonly property real len: opts.width ?? 90
     readonly property real thick: Math.max(4, Math.min(14, (opts.height ?? 6)))
-    readonly property real vol: audio ? Math.min(1, audio.volume) : 0
+    readonly property real lim: Settings.volGuard ? Settings.volMax / 100 : 1              // teto de Configuracoes > Som
+    readonly property real cap: Math.max(1, lim)                   // o que a barra cheia representa
+    readonly property real vol: audio ? Math.min(1, audio.volume / cap) : 0   // 0..1 na barra
     readonly property bool muted: !!(audio && audio.muted)
     readonly property real shownVol: muted ? 0 : vol
     readonly property real iconS: 18
     readonly property real step: (opts.step ?? 5) / 100
 
-    function setVol(v) { if (audio) { audio.volume = Math.max(0, Math.min(1, v)); if (audio.muted && v > 0) audio.muted = false } }
+    // v = posicao na barra (0..1)
+    function setVol(v) { if (audio) { audio.volume = Math.max(0, Math.min(lim, v * cap)); if (audio.muted && v > 0) audio.muted = false } }
 
     implicitWidth: vertical ? Math.max(iconS, 16) : iconS + 8 + len + (opts.showValue ? 34 : 0)
     implicitHeight: vertical ? iconS + 8 + len : Math.max(iconS, 16)
@@ -107,14 +110,14 @@ Item {
             }
             onPressed: m => at(m.x, m.y)
             onPositionChanged: m => { if (pressed) at(m.x, m.y) }
-            onWheel: w => root.setVol(root.vol + (w.angleDelta.y > 0 ? root.step : -root.step))
+            onWheel: w => root.setVol(root.vol + (w.angleDelta.y > 0 ? root.step : -root.step) / root.cap)
         }
     }
     // roda do mouse tambem no icone e no valor
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
-        onWheel: w => root.setVol(root.vol + (w.angleDelta.y > 0 ? root.step : -root.step))
+        onWheel: w => root.setVol(root.vol + (w.angleDelta.y > 0 ? root.step : -root.step) / root.cap)
         z: -1
     }
 
@@ -122,7 +125,7 @@ Item {
         visible: !!root.opts.showValue
         x: root.vertical ? (root.width - width) / 2 : track.x + track.width + 6
         y: root.vertical ? track.y + track.height + 2 : (root.height - height) / 2
-        text: root.audio ? (root.muted ? "mudo" : Math.round(root.vol * 100) + "%") : "—"
+        text: root.audio ? (root.muted ? "mudo" : Math.round(root.audio.volume * 100) + "%") : "—"
         color: Settings.textColor; font.pixelSize: 12
     }
 }

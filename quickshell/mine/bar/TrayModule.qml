@@ -22,7 +22,7 @@ Grid {
     spacing: opts.spacing ?? 8
     columns: vertical ? 1 : 99
 
-    readonly property var hiddenIds: Settings.list(opts.hidden).concat(Settings.list(Settings.trayHidden))
+    readonly property var hiddenIds: Settings.list(Settings.trayHidden)
     readonly property var hiddenItems: SystemTray.items.values.filter(m => hiddenIds.indexOf(m.id) >= 0)
     Repeater {
         model: SystemTray.items

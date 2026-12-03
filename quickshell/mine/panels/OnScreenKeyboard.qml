@@ -20,7 +20,11 @@ Scope {
         else { Ydotool.releaseAll(); closeT.restart() }
     }
     Timer { id: closeT; interval: 320; onTriggered: root.alive = false }
-    Component.onCompleted: if (Settings.oskPinned) open = true
+    // fixado: reabre ao subir, mas so depois do settings.json carregar (antes disso a opcao ainda esta no padrao)
+    property bool pinChecked: false
+    function checkPinned() { if (pinChecked || !Settings.loaded) return; pinChecked = true; if (Settings.oskPinned) open = true }
+    Component.onCompleted: checkPinned()
+    Connections { target: Settings; function onLoadedChanged() { root.checkPinned() } }
     IpcHandler {
         target: "osk"
         function toggle(): void { root.open = !root.open }

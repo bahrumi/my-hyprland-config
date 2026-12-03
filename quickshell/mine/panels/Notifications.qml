@@ -57,8 +57,16 @@ Scope {
         bodyHyperlinksSupported: true
         bodyImagesSupported: true
         persistenceSupported: true
-        onNotification: n => { n.tracked = true; if (!n.transient) NotifHistory.add(n); if (!Settings.notifDnd) SystemGuard.sound("notif") }
+        onNotification: n => {
+            n.tracked = true
+            if (!n.transient) NotifHistory.add(n)
+            // avisos desligados: o historico guarda, mas nada os expiraria (os cartoes e seus tempos nao existem), entao fecha ja, sem som
+            if (!Settings.notifOn) { n.expire(); return }
+            if (!Settings.notifDnd) SystemGuard.sound("notif")
+        }
     }
+    // desligar os avisos fecha os que estavam na tela
+    Connections { target: Settings; function onNotifOnChanged() { if (!Settings.notifOn) for (const n of server.trackedNotifications.values.slice()) n.expire() } }
 
     // ---- tamanho do bloco (a moldura acoplada cresce ate ele) ----
     readonly property real stackLen: shownCount > 0 ? (vert ? shownCount * cardH + (shownCount - 1) * gap : shownCount * cardW + (shownCount - 1) * gap) + 20 : 0
@@ -93,7 +101,7 @@ Scope {
             visible: want
             // so o bloco recebe o mouse; o resto da tela fica livre
             readonly property int focusMode: 0
-            readonly property Region inputRegion: root.alive ? blockHit : null
+            readonly property Region inputRegion: want ? blockHit : null
             Region { id: blockHit; item: hit }
             Component.onCompleted: FrameHost.add(win)
             Component.onDestruction: FrameHost.remove(win)

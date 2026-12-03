@@ -56,7 +56,7 @@ Scope {
         color: src === "pacman" ? Theme.tint(0.16) : src === "aur" ? Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, 0.16) : Theme.track
         border.width: src === "local" ? 1 : 0; border.color: Theme.border
         UiIcon { visible: bd.icon !== ""; x: 6; anchors.verticalCenter: parent.verticalCenter; name: bd.icon; size: 12; color: Theme.accent }
-        UiText { id: bt; anchors.centerIn: parent; anchors.horizontalCenterOffset: bd.icon !== "" ? 7 : 0; text: bd.label; font.pixelSize: 10; font.weight: Font.Bold
+        UiText { id: bt; anchors.centerIn: parent; anchors.horizontalCenterOffset: bd.icon !== "" ? 7 : 0; text: bd.label; font.pixelSize: 11; font.weight: Font.Bold
             color: bd.src === "pacman" ? Theme.accent : bd.src === "aur" ? Theme.danger : Theme.muted }
     }
     // caixa de confirmacao vermelha
@@ -80,11 +80,13 @@ Scope {
     }
     // linha de rotulo/valor dos detalhes
     component KV: Row {
+        id: kvr
         property string k
         property string v
         spacing: SetK.lg
-        UiText { width: 110; text: parent.k; color: Theme.muted; font.pixelSize: SetK.fDesc }
-        UiText { width: 560; text: parent.v; color: Theme.text; font.pixelSize: SetK.fDesc; wrapMode: Text.WordWrap }
+        width: parent ? parent.width : 686
+        UiText { width: 110; text: kvr.k; color: Theme.muted; font.pixelSize: SetK.fDesc }
+        UiText { width: Math.max(80, Math.min(560, kvr.width - 110 - kvr.spacing)); text: kvr.v; color: Theme.text; font.pixelSize: SetK.fDesc; wrapMode: Text.WordWrap }
     }
 
     Component {
@@ -130,7 +132,7 @@ Scope {
                                 anchors { right: parent.right; rightMargin: SetK.md; verticalCenter: parent.verticalCenter }
                                 width: Math.max(20, ub.implicitWidth + 10); height: 18; radius: 9
                                 color: Theme.accent
-                                UiText { id: ub; anchors.centerIn: parent; text: SystemGuard.updates; font.pixelSize: 10; font.weight: Font.Bold; color: Theme.accentText; font.features: { "tnum": 1 } }
+                                UiText { id: ub; anchors.centerIn: parent; text: SystemGuard.updates; font.pixelSize: 11; font.weight: Font.Bold; color: Theme.accentText; font.features: { "tnum": 1 } }
                             }
                         }
                     }
@@ -258,7 +260,7 @@ Scope {
                             readonly property var a: d.modelData
                             width: det.width; spacing: SetK.sm; topPadding: SetK.xs; bottomPadding: SetK.sm
                             Column {
-                                x: 8 + 32 + SetK.md; spacing: 2
+                                x: 8 + 32 + SetK.md; spacing: 2; width: parent.width - x - SetK.sm
                                 KV { k: "Pacote"; v: dc.a.pkg || "não é de um pacote (instalado à mão)" }
                                 KV { visible: dc.a.version !== ""; k: "Versão"; v: dc.a.version }
                                 KV { visible: dc.a.size > 0 || !!dc.a.sizeText; k: "Tamanho"; v: dc.a.size > 0 ? root.fmtSize(dc.a.size) : (dc.a.sizeText || "") }
@@ -380,7 +382,7 @@ Scope {
                             readonly property var a: d.modelData
                             width: det.width; spacing: SetK.sm; topPadding: SetK.xs; bottomPadding: SetK.sm
                             Column {
-                                x: SetK.md; spacing: 2
+                                x: SetK.md; spacing: 2; width: parent.width - x - SetK.sm
                                 KV { k: "Descrição"; v: dc.a.desc || "—" }
                                 KV { k: "Versão"; v: dc.a.version }
                                 KV { k: "Tamanho"; v: root.fmtSize(dc.a.size) }

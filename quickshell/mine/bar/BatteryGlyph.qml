@@ -16,7 +16,7 @@ Item {
     property color col: Settings.textColor
     property real s: 16                       // altura base
     // cor do preenchimento: vermelho critico, ambar baixo, verde carregando, senao a cor do texto
-    readonly property color fillCol: critical ? Theme.danger : low ? "#e6a23c" : charging ? "#5fbf6a" : col
+    readonly property color fillCol: critical ? Theme.danger : low ? Theme.tertiary : charging ? Settings.accent : col
     readonly property string txt: Math.round(pct * 100) + (style === "number" ? "%" : "")
 
     implicitWidth: style === "icon" ? ic.implicitWidth : style === "number" ? nt.implicitWidth
@@ -66,8 +66,8 @@ Item {
             visible: (g.style === "bar" || g.style === "ios") && g.showPct && !(g.showBolt && g.charging)
             anchors.centerIn: parent
             text: g.txt; font.pixelSize: g.s * 0.6; font.weight: Font.Bold; font.features: { "tnum": 1 }
-            color: g.style === "bar" ? Settings.barColor : Settings.barColor
-            style: Text.Outline; styleColor: Qt.rgba(g.col.r, g.col.g, g.col.b, 0.35)
+            color: g.pct > 0.5 ? Settings.barColor : g.col   // sobre o preenchimento (barColor) ou sobre o vazio (cor do texto)
+            style: g.pct > 0.5 ? Text.Outline : Text.Normal; styleColor: Qt.rgba(g.col.r, g.col.g, g.col.b, 0.35)
         }
         UiIcon {
             visible: g.showBolt && g.charging && g.horiz

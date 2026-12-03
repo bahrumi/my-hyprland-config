@@ -6,15 +6,15 @@ import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 import QtQuick.Shapes
-import QtQuick.Effects
 import qs.config
 import qs.services
 import qs.ui
-import qs.wallpaper
 
 Scope {
     id: root
     readonly property bool open: Power.menuOpen
+    // o fundo e sempre escuro: no tema claro o destaque e escuro demais para o contorno da escolha e o anel da contagem
+    readonly property bool lightTheme: Settings.themeOn && Settings.themeModeEff === "light"
     property bool alive: false
     onOpenChanged: {
         if (open) { SystemGuard.refreshWarnings(); closeTimer.stop(); Settings.launcherOpen = false; Settings.wpPickerOpen = false; Settings.homeOpen = false; alive = true }
@@ -81,41 +81,12 @@ Scope {
             // escurecido e com vinheta; fechando, faz o caminho de volta. Mesmo desfoque/escurecimento do bloqueio (Settings.lock*).
             // A imagem fica carregada (a janela vive mapeada) e o tamanho vem da tela, nao da janela: abrir nao recarrega nada
             readonly property real pBg: Math.max(0, Math.min(1, p * 1.6))
-            Image {
-                id: wp
-                anchors.fill: parent
-                source: Settings.lockWallpaper !== "" ? Wallpaper.stillUrl(Settings.lockWallpaper) : (Wallpaper.current !== "" ? Wallpaper.stillUrl(Wallpaper.current) : "")
-                sourceSize: Qt.size(Math.round((win.screen?.width ?? 1920) / 4), Math.round((win.screen?.height ?? 1080) / 4))
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                visible: false
-            }
-            MultiEffect {
-                anchors.fill: parent
-                source: wp
-                autoPaddingEnabled: false
-                blurEnabled: Settings.lockBlur > 0
-                blurMax: 64
-                blur: Settings.lockBlur / 100 * (0.25 + 0.75 * win.pBg)
-                scale: 1.06 - 0.06 * win.pBg
-                opacity: win.pBg
-            }
-            Rectangle {   // vinheta (texto legivel em qualquer wallpaper)
-                anchors.fill: parent
-                opacity: win.pBg
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.22) }
-                    GradientStop { position: 0.35; color: "transparent" }
-                    GradientStop { position: 0.6; color: "transparent" }
-                    GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.5) }
-                }
-            }
-            // escurece; clique fora fecha (ou cancela a contagem)
+            LockBackdrop { anchors.fill: parent; progress: win.pBg; asyncLoad: true; basis: Qt.size(win.screen?.width ?? 1920, win.screen?.height ?? 1080) }
+            // clique fora fecha (ou cancela a contagem)
             Rectangle {
                 id: catcher
                 anchors.fill: parent
-                color: "black"
-                opacity: Settings.lockDim / 100 * win.pBg
+                color: "transparent"
                 MouseArea { anchors.fill: parent; onClicked: { if (win.pending !== "") win.pending = ""; else Power.menuOpen = false } }
             }
 
@@ -182,6 +153,7 @@ Scope {
                                 readonly property bool waiting: win.pending === modelData.id
                                 readonly property bool danger: modelData.id === "poweroff"
                                 readonly property color tone: danger ? Theme.danger : Theme.accent
+                                readonly property color ringTone: root.lightTheme ? Qt.lighter(tone, 1.7) : tone
                                 width: 124; height: 140
 
                                 // entrada em cascata: cada botao entra um pouco depois do anterior, com a mesma curva
@@ -198,10 +170,10 @@ Scope {
                                     scale: (cm.pressed ? 0.96 : 1) * (0.9 + 0.1 * cell.k)
                                     Behavior on y { enabled: cell.k >= 1; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                                     radius: 26
-                                    color: cell.waiting ? Qt.rgba(cell.tone.r, cell.tone.g, cell.tone.b, 0.28)
+                                    color: cell.waiting ? Qt.rgba(cell.ringTone.r, cell.ringTone.g, cell.ringTone.b, 0.28)
                                         : (cell.cur || cm.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.07))
                                     border.width: cell.cur || cell.waiting ? 2 : 0
-                                    border.color: cell.tone
+                                    border.color: cell.ringTone
                                     GlassRim { anchors.fill: parent; z: 100; visible: !cell.cur && !cell.waiting && strength > 0.01; radius: parent.radius }
                                     Behavior on color { ColorAnimation { duration: 140 } }
 
@@ -233,7 +205,7 @@ Scope {
                                                 PathAngleArc { centerX: ringC.width / 2; centerY: ringC.height / 2; radiusX: ringC.rr; radiusY: ringC.rr; startAngle: 0; sweepAngle: 360 }
                                             }
                                             ShapePath {
-                                                strokeColor: cell.tone; strokeWidth: 3; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                                                strokeColor: cell.ringTone; strokeWidth: 3; fillColor: "transparent"; capStyle: ShapePath.RoundCap
                                                 PathAngleArc { centerX: ringC.width / 2; centerY: ringC.height / 2; radiusX: ringC.rr; radiusY: ringC.rr; startAngle: -90; sweepAngle: 360 * (1 - ringC.v) }
                                             }
                                         }

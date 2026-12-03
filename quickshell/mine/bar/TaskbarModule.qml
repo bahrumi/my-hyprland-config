@@ -234,7 +234,7 @@ Item {
                 readonly property bool sepBefore: !!root.opts.separator && index === root.pinnedIds.length && index > 0
                 readonly property real gapBefore: sepBefore ? 12 : 0
                 // centro sem ampliacao (estavel: nao depende do tamanho dos vizinhos ja ampliados)
-                readonly property real nominal: (root.opts.appsButton ? root.isz + 8 + root.gap : 0) + index * (root.isz + 8 + root.gap) + (root.opts.separator && index >= root.pinnedIds.length && root.pinnedIds.length > 0 ? 12 : 0) + (root.isz + 8) / 2
+                readonly property real nominal: (root.opts.appsButton ? root.isz + 8 + root.gap + (root.opts.separator ? 1.5 + root.gap : 0) : 0) + index * (root.isz + 8 + root.gap) + (root.opts.separator && index >= root.pinnedIds.length && root.pinnedIds.length > 0 ? 12 : 0) + (root.isz + 8) / 2
                 readonly property real s: root.scaleAt(nominal)
                 // a celula nao cresce com a ampliacao (so o icone): o dock mudava de largura, a barra o recentralizava,
                 // o mouse "andava" em relacao a ele e a ampliacao tremia
@@ -261,7 +261,7 @@ Item {
                     width: root.isz + 8; height: root.isz + 8
                     Rectangle {
                         anchors.fill: parent; radius: 9
-                        color: app.focused ? Qt.rgba(Settings.accent.r, Settings.accent.g, Settings.accent.b, 0.22) : (am.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent")
+                        color: app.focused ? Qt.rgba(Settings.accent.r, Settings.accent.g, Settings.accent.b, 0.22) : (am.containsMouse ? Qt.rgba(Settings.textColor.r, Settings.textColor.g, Settings.textColor.b, 0.12) : "transparent")
                         Behavior on color { ColorAnimation { duration: 140 } }
                     }
                     Image {
