@@ -123,6 +123,7 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 - **Reprodução:** 35 mudanças rápidas por IPC em `liquidWindowDistort` e `liquidBlur`: o shell continuou de pé. Não reproduziu.
 - **Suspeito principal:** o Quickshell 0.3.2-1 do extra foi compilado com o Qt 6.12.0 e o sistema está no 6.12.1 desde 30/11; o próprio qs avisa que isso deve causar travamentos. O Arch ainda não publicou a recompilação.
 - **Mudança:** `~/.local/bin/mine-shell` (backup `.bak-20261207`, espelho `bin/mine-shell`) guarda o log da execução anterior em `~/.local/state/quickshell-mine/shell.log.1`. Na próxima queda, ler esse arquivo.
+- **Quickshell recompilado (09:09):** o usuário compilou o 0.3.2-1 do PKGBUILD oficial com o Qt 6.12.1 (`~/dev/quickshell-pkg`). O git.outfoxxed.me dava erro 500, então a fonte foi trocada para o espelho `github.com/quickshell-mirror/quickshell` no commit da tag v0.3.2 (`4f508be`). O aviso do Qt sumiu do log e o smoke passou. Veio junto o `quickshell-debug` (205 MB de símbolos, úteis num backtrace). Quando o Arch publicar um pkgrel novo, o `pacman -Syu` substitui o local.
 
 ### 2026-12-07, Claude — vidro do compositor: linha preta, mais distorção, desfoque leve
 
