@@ -108,8 +108,17 @@ uniform float contourReachPx;       // onde o campo acaba; os efeitos da borda s
 in vec2 v_texcoord;
 layout(location = 0) out vec4 fragColor;
 
+#ifdef MINE_MESH
+in vec2 v_sampleUV; // mine, lampada magica: onde este ponto da malha esta na amostra (a tela de verdade, nao a caixa)
+#endif
+
 vec2 toTexUV(vec2 wuv) {
+#ifdef MINE_MESH
+    // o deslocamento na caixa do vidro (refracao, lente) vira deslocamento na amostra a partir do ponto da tela
+    return v_sampleUV + (wuv - v_texcoord) * texUVScale;
+#else
     return wuv * texUVScale + texUVOffset;
+#endif
 }
 
 vec4 sampleBlurred(vec2 wuv) {
@@ -425,6 +434,24 @@ void main() {
         source.insert(END + 1, std::string(layer ? "#define MINE_LAYER 1\n" : "") + (contour ? "#define MINE_CONTOUR 1\n" : ""));
         return source;
     }
+
+    // mine: o vertice da malha da lampada magica. pos: 0..1 na caixa de saida; texcoord: o ponto da caixa do vidro de onde ele veio;
+    // sampleUV: o ponto da amostra (o fundo de verdade) sob ele
+    inline constexpr const char* MESH_VERT = R"GLSL(
+#version 300 es
+precision highp float;
+uniform mat3 proj;
+in vec2 pos;
+in vec2 texcoord;
+in vec2 sampleUV;
+out vec2 v_texcoord;
+out vec2 v_sampleUV;
+void main() {
+    gl_Position = vec4(proj * vec3(pos, 1.0), 1.0);
+    v_texcoord  = texcoord;
+    v_sampleUV  = sampleUV;
+}
+)GLSL";
 
     inline constexpr const char* BLUR = R"GLSL(
 #version 300 es

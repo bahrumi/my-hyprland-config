@@ -149,7 +149,9 @@ namespace GlassCore {
         bool                                                tried = false, ok = false;
         SP<CShader>                                         glass, blur;
         SGlassLoc                                           loc;
-        SGlassProgram                                       layerProgram, contourProgram;
+        SGlassProgram                                       layerProgram, contourProgram, meshProgram;
+        GLint                                               meshProj = -1, meshTex = -1;
+        GLuint                                              meshVao = 0, meshVbo = 0;
         GLint                                               blurDirection = -1, blurRadius = -1, blurValid = -1;
         SP<Render::IFramebuffer>                            blurTemp;
 
@@ -274,6 +276,43 @@ namespace GlassCore {
 #define X(n) prog.loc.n = glGetUniformLocation(P, #n);
         GLASS_UNIFORMS(X)
 #undef X
+        prog.ok = true;
+        return &prog;
+    }
+
+    // a malha da lampada magica: vertice proprio (MESH_VERT) e o vidro com MINE_MESH, compilados no primeiro uso
+    SGlassProgram* meshProgram() {
+        auto& prog = S.meshProgram;
+        if (prog.tried)
+            return prog.ok ? &prog : nullptr;
+        prog.tried  = true;
+        prog.shader = makeShared<CShader>();
+        std::string frag{GlassShaders::GLASS};
+        frag.insert(frag.find('\n', frag.find("#version")) + 1, "#define MINE_MESH 1\n");
+        if (!prog.shader->createProgram(GlassShaders::MESH_VERT, frag, true)) {
+            HyprlandAPI::addNotification(PHANDLE, "[minebars] o shader do vidro da lampada magica nao compilou; ela fica sem vidro", CHyprColor{1.0, 0.6, 0.2, 1.0},
+                                         8000);
+            return nullptr;
+        }
+        const auto P = prog.shader->program();
+#define X(n) prog.loc.n = glGetUniformLocation(P, #n);
+        GLASS_UNIFORMS(X)
+#undef X
+        S.meshProj = glGetUniformLocation(P, "proj");
+        S.meshTex  = glGetUniformLocation(P, "tex");
+        const GLint ATTRS[3] = {glGetAttribLocation(P, "pos"), glGetAttribLocation(P, "texcoord"), glGetAttribLocation(P, "sampleUV")};
+        glGenVertexArrays(1, &S.meshVao);
+        glGenBuffers(1, &S.meshVbo);
+        glBindVertexArray(S.meshVao);
+        g_pHyprOpenGL->bindArrayBuffer(S.meshVbo);
+        for (int i = 0; i < 3; ++i) {
+            if (ATTRS[i] < 0)
+                continue;
+            glEnableVertexAttribArray(ATTRS[i]);
+            glVertexAttribPointer(ATTRS[i], 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), rc<void*>(sc<uintptr_t>(i * 2 * sizeof(float))));
+        }
+        glBindVertexArray(0);
+        g_pHyprOpenGL->bindArrayBuffer(0);
         prog.ok = true;
         return &prog;
     }
@@ -437,41 +476,10 @@ namespace GlassCore {
         return (c & 0xFF) / 255.0F;
     }
 
-    void applyGlass(Render::CRenderContext& ctx, const SP<Render::IFramebuffer>& sample, const SP<Render::IFramebuffer>& target, const CBox& box, float alpha,
-                    float radius, float roundingPower, const Glass::SSampleMap& map, float monitorScale, bool dark, const SLayerMask* mask,
-                    const std::array<float, 4>* barInset, const CBox* clip) {
-        // antes de qualquer ligacao do GL: compilar uma variante religa o VAO
-        SGlassProgram* prog = mask ? layerProgram(mask->contourTex != 0) : nullptr;
-        if (mask && mask->contourTex && !prog)
-            prog = layerProgram(false); // sem o contorno: a camada fica com o retangulo
-        if (mask && !prog)
-            return;
-        const auto& L       = prog ? prog->loc : S.loc;
-        const auto& T       = dark ? DARK : LIGHT;
-        const bool  CONTOUR = prog == &S.contourProgram;
-
-        Mat3x3 glMatrix = g_pHyprRenderer->projectBoxToTarget(ctx, box);
-        glMatrix.transpose();
-
-        g_pHyprOpenGL->bindFramebuffer(GL_FRAMEBUFFER, fbId(target));
-        g_pHyprOpenGL->setActiveTexture(GL_TEXTURE0);
-        sample->getTexture()->bind();
-
-        // camadas: o desenho delas na unidade 1 e o campo do contorno na 3 (como no original)
-        if (mask) {
-            g_pHyprOpenGL->setActiveTexture(GL_TEXTURE1);
-            glBindTexture(GL_TEXTURE_2D, mask->tex);
-            if (CONTOUR) {
-                g_pHyprOpenGL->setActiveTexture(GL_TEXTURE3);
-                glBindTexture(GL_TEXTURE_2D, mask->contourTex);
-            }
-            g_pHyprOpenGL->setActiveTexture(GL_TEXTURE0);
-        }
-
-        auto shader = g_pHyprOpenGL->useShader(prog ? prog->shader : S.glass);
-        shader->setUniformMatrix3fv(SHADER_PROJ, 1, GL_FALSE, glMatrix.getMatrix());
-        shader->setUniformInt(SHADER_TEX, 0);
-
+    // os uniformes do vidro: a caixa, as camadas (mask) e a malha da lampada magica
+    void glassUniforms(const SGlassLoc& L, bool CONTOUR, const SLayerMask* mask, const CBox& box, float alpha, float radius, float roundingPower,
+                       const Glass::SSampleMap& map, float monitorScale, bool dark, const std::array<float, 4>* barInset) {
+        const auto& T = dark ? DARK : LIGHT;
         // um rounding_power de regra passa do limite [2, 10] do Hyprland; <= 0 e NaN no SDF
         const float POWER  = std::max(roundingPower, 1.0F);
         // com contorno a borda e medida contra um cartao (contourReferencePx), nao contra a camada
@@ -535,6 +543,44 @@ namespace GlassCore {
                 glUniform1f(L.contourReachPx, mask->contourReachPx);
             }
         }
+
+    }
+
+    void applyGlass(Render::CRenderContext& ctx, const SP<Render::IFramebuffer>& sample, const SP<Render::IFramebuffer>& target, const CBox& box, float alpha,
+                    float radius, float roundingPower, const Glass::SSampleMap& map, float monitorScale, bool dark, const SLayerMask* mask,
+                    const std::array<float, 4>* barInset, const CBox* clip) {
+        // antes de qualquer ligacao do GL: compilar uma variante religa o VAO
+        SGlassProgram* prog = mask ? layerProgram(mask->contourTex != 0) : nullptr;
+        if (mask && mask->contourTex && !prog)
+            prog = layerProgram(false); // sem o contorno: a camada fica com o retangulo
+        if (mask && !prog)
+            return;
+        const auto& L       = prog ? prog->loc : S.loc;
+        const bool  CONTOUR = prog == &S.contourProgram;
+
+        Mat3x3 glMatrix = g_pHyprRenderer->projectBoxToTarget(ctx, box);
+        glMatrix.transpose();
+
+        g_pHyprOpenGL->bindFramebuffer(GL_FRAMEBUFFER, fbId(target));
+        g_pHyprOpenGL->setActiveTexture(GL_TEXTURE0);
+        sample->getTexture()->bind();
+
+        // camadas: o desenho delas na unidade 1 e o campo do contorno na 3 (como no original)
+        if (mask) {
+            g_pHyprOpenGL->setActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, mask->tex);
+            if (CONTOUR) {
+                g_pHyprOpenGL->setActiveTexture(GL_TEXTURE3);
+                glBindTexture(GL_TEXTURE_2D, mask->contourTex);
+            }
+            g_pHyprOpenGL->setActiveTexture(GL_TEXTURE0);
+        }
+
+        auto shader = g_pHyprOpenGL->useShader(prog ? prog->shader : S.glass);
+        shader->setUniformMatrix3fv(SHADER_PROJ, 1, GL_FALSE, glMatrix.getMatrix());
+        shader->setUniformInt(SHADER_TEX, 0);
+
+        glassUniforms(L, CONTOUR, mask, box, alpha, radius, roundingPower, map, monitorScale, dark, barInset);
 
         glBindVertexArray(shader->getUniformLocation(SHADER_SHADER_VAO));
 
@@ -888,7 +934,12 @@ void Glass::exit() {
         S.glass->destroy();
     if (S.blur)
         S.blur->destroy();
-    for (auto* prog : {&S.layerProgram, &S.contourProgram}) {
+    if (S.meshVao)
+        glDeleteVertexArrays(1, &S.meshVao);
+    if (S.meshVbo)
+        glDeleteBuffers(1, &S.meshVbo);
+    S.meshVao = S.meshVbo = 0;
+    for (auto* prog : {&S.layerProgram, &S.contourProgram, &S.meshProgram}) {
         if (prog->shader)
             prog->shader->destroy();
         *prog = {};
@@ -1020,13 +1071,10 @@ void CMineGlass::draw(Render::CRenderContext& ctx, PHLMONITOR monitor, const flo
     }
     if (foreign(ctx))
         return;
-    // a lampada magica encolhe a janela ate a dock: o vidro vai no passe redirecionado dela (o quadro que o transformador deforma),
-    // com a amostra guardada, congelada no comeco da animacao. Sem amostra, fica sem vidro ate a animacao acabar
-    if (Genie::active(W)) {
-        if (m_hasCache && m_sample)
-            Render::IHyprRenderer::currentPass(ctx).add(makeUnique<CMineGlassPassElement>(CMineGlassPassElement::SData{.deco = m_self, .a = a, .frozen = true}));
+    // a lampada magica encolhe a janela ate a dock: o proprio transformador desenha o vidro na malha, com o fundo de verdade
+    // (Glass::meshGlass). Aqui, no passe redirecionado (o quadro que ele deforma), nada: a amostra iria junto com a janela
+    if (Genie::active(W))
         return;
-    }
 
     CMineGlassPassElement::SData data{m_self, a};
     // so o quadro do proprio monitor tem copias repetidas da janela (flutuante sobre tela cheia): so a ultima desenha
@@ -1166,6 +1214,70 @@ void CMineGlass::renderFrozen(Render::CRenderContext& ctx, PHLMONITOR monitor) {
     const auto INSET = barInsetOf(W, monitor->m_scale);
     applyGlass(ctx, m_sample, TARGET, box, alpha, W->presentation().rounding() * monitor->m_scale, W->presentation().roundingPower(), m_map, monitor->m_scale,
                g_pGlobalState->config.glassTheme->value() != "light", nullptr, &INSET);
+}
+
+// a malha da lampada magica: o fundo sob a caixa de saida inteira (o quadro principal ja tem tudo que esta atras da janela), desfocado,
+// e o vidro desenhado nos triangulos da malha. Cada ponto le a amostra onde ele esta na tela e calcula a borda na caixa do vidro de onde
+// veio: o wallpaper fica parado e so a forma do vidro anda e deforma
+void CMineGlass::renderMesh(Render::CRenderContext& ctx, PHLMONITOR monitor, const SP<Render::IFramebuffer>& target, const CBox& outBox, const CBox& localBox,
+                            const std::vector<Glass::SMeshVertex>& verts, float alpha) {
+    const auto W      = m_window.lock();
+    const auto SOURCE = ctx.m_data.mainFB;
+    if (!W || !monitor || !target || !SOURCE || verts.empty() || outBox.w < 1 || outBox.h < 1 || !compileShaders())
+        return;
+    auto* prog = meshProgram(); // antes de qualquer ligacao do GL: compilar religa o VAO
+    if (!prog)
+        return;
+    const auto GB = glassBox(monitor);
+    if (!GB || GB->w < 1 || GB->h < 1)
+        return;
+
+    sampleBackground(m_meshSample, SOURCE, outBox, m_meshMap);
+    blurBackground(m_meshSample, target, m_meshMap); // termina com target ligado, viewport dele e blend ligado
+    if (!m_meshSample || !m_meshSample->getTexture())
+        return;
+
+    const auto&        M = m_meshMap;
+    std::vector<float> data;
+    data.reserve(verts.size() * 6);
+    for (const auto& v : verts) {
+        data.push_back(v.x);
+        data.push_back(v.y);
+        data.push_back(sc<float>((v.gx - GB->x) / GB->w));
+        data.push_back(sc<float>((v.gy - GB->y) / GB->h));
+        data.push_back(sc<float>(v.x * M.uvScale.x + M.uvOffset.x));
+        data.push_back(sc<float>(v.y * M.uvScale.y + M.uvOffset.y));
+    }
+
+    Mat3x3 glMatrix = g_pHyprRenderer->projectBoxToTarget(ctx, localBox);
+    glMatrix.transpose();
+    g_pHyprOpenGL->bindFramebuffer(GL_FRAMEBUFFER, fbId(target));
+    g_pHyprOpenGL->setActiveTexture(GL_TEXTURE0);
+    m_meshSample->getTexture()->bind();
+    auto shader = g_pHyprOpenGL->useShader(prog->shader);
+    glUniformMatrix3fv(S.meshProj, 1, GL_FALSE, glMatrix.getMatrix().data());
+    glUniform1i(S.meshTex, 0);
+    const auto INSET = barInsetOf(W, monitor->m_scale);
+    glassUniforms(prog->loc, false, nullptr, *GB, alpha, W->presentation().rounding() * monitor->m_scale, W->presentation().roundingPower(), M, monitor->m_scale,
+                  g_pGlobalState->config.glassTheme->value() != "light", &INSET);
+    // um deslocamento na caixa do vidro, em px dela, vira o mesmo deslocamento em px na amostra
+    glUniform2f(prog->loc.texUVScale, sc<float>(GB->w / outBox.w * M.uvScale.x), sc<float>(GB->h / outBox.h * M.uvScale.y));
+
+    glBindVertexArray(S.meshVao);
+    g_pHyprOpenGL->bindArrayBuffer(S.meshVbo);
+    glBufferData(GL_ARRAY_BUFFER, sc<GLsizeiptr>(data.size() * sizeof(float)), data.data(), GL_STREAM_DRAW);
+    g_pHyprOpenGL->scissor(ctx, nullptr);
+    glDrawArrays(GL_TRIANGLES, 0, sc<GLsizei>(verts.size()));
+    glBindVertexArray(0);
+    g_pHyprOpenGL->bindArrayBuffer(0);
+}
+
+void Glass::meshGlass(Render::CRenderContext& ctx, PHLWINDOW window, const SP<Render::IFramebuffer>& target, const CBox& outBox, const CBox& localBox,
+                      const std::vector<SMeshVertex>& verts, float alpha) {
+    if (!window || !wanted(window))
+        return;
+    if (const auto G = glassOf(window))
+        G->renderMesh(ctx, window->m_monitor.lock(), target, outBox, localBox, verts, alpha);
 }
 
 // a posicao e o tamanho de verdade (o draw ve a geometria que quem chama substituir)

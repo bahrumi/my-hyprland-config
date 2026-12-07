@@ -36,6 +36,7 @@
 
 #include <chrono>
 #include <optional>
+#include <vector>
 
 namespace Glass {
     // folga amostrada em volta da caixa: a refracao da borda e o desfoque puxam o que esta fora dela
@@ -59,6 +60,14 @@ namespace Glass {
     void exit(); // ouvintes, shaders e buffers compartilhados, no PLUGIN_EXIT
     // o vidro vale para a janela agora (chave ligada, sem a tag mine_noglass, translucida, fora de tela cheia)
     bool wanted(PHLWINDOW window);
+    // um vertice da malha da lampada magica: x, y de 0 a 1 na caixa de saida; gx, gy o ponto da janela de onde ele veio (px do monitor)
+    struct SMeshVertex {
+        float x, y, gx, gy;
+    };
+    // a lampada magica: o vidro na malha deformada, desenhado em target (o quadro de trabalho dela, ja ligado) antes da janela, lendo o
+    // fundo de verdade do quadro principal. outBox: a caixa de saida em px do monitor; localBox: a mesma caixa dentro de target
+    void meshGlass(Render::CRenderContext& ctx, PHLWINDOW window, const SP<Render::IFramebuffer>& target, const CBox& outBox, const CBox& localBox,
+                   const std::vector<SMeshVertex>& verts, float alpha);
 }
 
 class CMineGlass : public IHyprWindowDecoration {
@@ -80,6 +89,9 @@ class CMineGlass : public IHyprWindowDecoration {
     void                               renderPass(Render::CRenderContext& ctx, PHLMONITOR monitor, float a);
     // dentro do quadro que a lampada magica deforma ou da foto do fechamento: a amostra guardada, sem amostrar de novo
     void                               renderFrozen(Render::CRenderContext& ctx, PHLMONITOR monitor);
+    // a malha da lampada magica (Glass::meshGlass)
+    void                               renderMesh(Render::CRenderContext& ctx, PHLMONITOR monitor, const SP<Render::IFramebuffer>& target, const CBox& outBox,
+                                                  const CBox& localBox, const std::vector<Glass::SMeshVertex>& verts, float alpha);
     // a amostra guardada nao serve neste quadro (puro: chamado do needsLiveBlur e do renderPass)
     bool                               wantsResample(Render::CRenderContext& ctx, PHLMONITOR monitor, const CBox& box) const;
     // caixa do vidro (janela e barra), em pixels do monitor
@@ -99,6 +111,8 @@ class CMineGlass : public IHyprWindowDecoration {
     PHLWINDOWREF                                         m_window;
     SP<Render::IFramebuffer>                             m_sample;
     Glass::SSampleMap                                    m_map;
+    SP<Render::IFramebuffer>                             m_meshSample; // o fundo sob a lampada magica, amostrado a cada quadro
+    Glass::SSampleMap                                    m_meshMap;
     bool                                                 m_hasCache = false;
     bool                                                 m_dirty    = false;
     bool                                                 m_noBlur   = false; // no_blur posto por nos

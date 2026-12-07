@@ -1,5 +1,6 @@
 #include "genie.hpp"
 #include "globals.hpp"
+#include "glass.hpp"
 
 #include <hyprland/src/Compositor.hpp>
 #include <hyprland/src/desktop/view/window/Window.hpp>
@@ -162,11 +163,20 @@ namespace {
         rd.fbSize = CANVAS.size();
         g_pHyprRenderer->setProjectionType(ctx, RPT_EXPORT);
         g_pHyprRenderer->draw(ctx, CClearPassElement::SClearData{CHyprColor(0, 0, 0, 0)});
+        const float ALPHA = sc<float>(1.0 - 0.6 * smooth(0.8, 1.0, P)); // o fio final some no icone
+        // o vidro por baixo, na mesma malha, lendo o fundo de verdade (o wallpaper fica parado; so a forma anda)
+        if (const auto W = m_window.lock(); W && Glass::wanted(W)) {
+            std::vector<Glass::SMeshVertex> glassVerts;
+            glassVerts.reserve(verts.size());
+            for (const auto& v : verts)
+                glassVerts.push_back({v.x, v.y, sc<float>(v.u * TEXSIZE.x + in.box.x), sc<float>(v.v * TEXSIZE.y + in.box.y)});
+            Glass::meshGlass(ctx, W, OUT, OUTBOX, LOCAL, glassVerts, ALPHA);
+        }
         GL::g_pHyprOpenGL->renderTextureMesh(ctx, TEX, LOCAL, verts,
                                              GL::CHyprOpenGLImpl::STextureRenderData{
                                                  .damage   = &rd.damage,
-                                                 .a        = sc<float>(1.0 - 0.6 * smooth(0.8, 1.0, P)), // o fio final some no icone
-                                                 .allowDim = false,                                      // a janela ja veio escurecida
+                                                 .a        = ALPHA,
+                                                 .allowDim = false, // a janela ja veio escurecida
                                              });
         return {.framebuffer = OUT, .box = CANVAS};
     }
