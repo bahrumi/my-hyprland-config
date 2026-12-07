@@ -66,7 +66,7 @@ using namespace Render::GL;
 // mine: o nucleo do vidro (sem nome antes): glassCore.hpp expoe parte dele ao vidro das camadas
 namespace GlassCore {
     // ---- preset "pomme" (BuiltInPresets.hpp do hyprglass) ----
-    constexpr float BLUR_STRENGTH       = 2.0F;   // o padrao do hyprglass: o do pomme (1.0) deixava texto de tras legivel (2.6 x 4 passes ficou pior)
+    constexpr float BLUR_STRENGTH       = 1.0F;   // o do pomme: um veu leve, a distorcao aparece (2.0 borrava demais, 2.6 x 4 ficou pior; sem nenhum, cru)
     constexpr int   BLUR_ITERATIONS     = 3;
     constexpr float REFRACTION_STRENGTH = 2.0F;
     constexpr float REFRACTION_FLOW     = 1.0F;
@@ -87,6 +87,9 @@ namespace GlassCore {
     constexpr float EDGE_THICKNESS      = 0.024F;
     constexpr float LENS_DISTORTION     = 0.0F;
     constexpr float NOISE_STRENGTH      = 0.0F; // o padrao global
+    // mine: atras do corpo das janelas a refracao vai mais longe e mais forte (pedido do usuario); as barras ficam com o pomme
+    constexpr float BODY_REFRACTION_BOOST = 1.6F;
+    constexpr float BODY_BEZEL_BOOST      = 2.2F;
 
     struct STone {
         float    brightness, contrast, saturation, vibrancy, vibrancyDarkness, adaptiveDim, adaptiveBoost;
@@ -110,7 +113,7 @@ namespace GlassCore {
             X(saturation) X(vibrancy) X(vibrancyDarkness) X(adaptiveDim) X(adaptiveBoost) X(roundingPower) X(invRoundingPower) X(refractionFlow) X(refractionSpread)    \
                 X(fresnelTint) X(bevelStrength) X(bevelSize) X(monitorScale) X(fresnelColor) X(fresnelColorAlpha) X(bevelColor) X(bevelColorAlpha) X(bevelTint)        \
                     X(bevelAngle) X(bevelShadow) X(specularAngle) X(maskTex) X(maskUVOffset) X(maskUVScale) X(maskAlphaThreshold) X(maskCoverage)    \
-                        X(contourTex) X(contourUVScale) X(contourReferencePx) X(contourReachPx)
+                        X(contourTex) X(contourUVScale) X(contourReferencePx) X(contourReachPx) X(validUV) X(barInsetPx) X(bodyBoost)
 
     struct SGlassLoc {
 #define X(n) GLint n = -1;
@@ -134,7 +137,7 @@ namespace GlassCore {
         SP<CShader>                                         glass, blur;
         SGlassLoc                                           loc;
         SGlassProgram                                       layerProgram, contourProgram;
-        GLint                                               blurDirection = -1, blurRadius = -1;
+        GLint                                               blurDirection = -1, blurRadius = -1, blurValid = -1;
         SP<Render::IFramebuffer>                            blurTemp;
 
         std::vector<WP<CMineGlass>>                         decos;
@@ -235,6 +238,7 @@ namespace GlassCore {
 #undef X
         S.blurDirection = glGetUniformLocation(S.blur->program(), "direction");
         S.blurRadius    = glGetUniformLocation(S.blur->program(), "blurRadius");
+        S.blurValid     = glGetUniformLocation(S.blur->program(), "validUV");
         S.ok            = true;
         return true;
     }
@@ -345,6 +349,9 @@ namespace GlassCore {
             clamped = true;
         }
         out = MAP;
+        // a refracao e o desfoque leem so dentro disto: o resto fica preto e virava uma linha escura na borda das camadas
+        out.validMin = {(dstX0 + 0.5) / MAP.width, (dstY0 + 0.5) / MAP.height};
+        out.validMax = {(dstX1 - 0.5) / MAP.width, (dstY1 - 0.5) / MAP.height};
 
         // o corte do dano do passe vaza para ca e cortaria a copia
         g_pHyprOpenGL->setCapStatus(GL_SCISSOR_TEST, false);
@@ -362,7 +369,7 @@ namespace GlassCore {
     }
 
     // gaussiano em 2 passes (horizontal e vertical) por iteracao, ida e volta com o buffer compartilhado
-    void blurBackground(const SP<Render::IFramebuffer>& sample, const SP<Render::IFramebuffer>& caller) {
+    void blurBackground(const SP<Render::IFramebuffer>& sample, const SP<Render::IFramebuffer>& caller, const Glass::SSampleMap& map) {
         const int W = sc<int>(sample->m_size.x), H = sc<int>(sample->m_size.y);
         if (!S.blurTemp)
             S.blurTemp = g_pHyprRenderer->createFB("minebars-glass-blur");
@@ -384,6 +391,7 @@ namespace GlassCore {
         shader->setUniformMatrix3fv(SHADER_PROJ, 1, GL_FALSE, FULLSCREEN);
         shader->setUniformInt(SHADER_TEX, 0);
         glUniform1f(S.blurRadius, BLUR_RADIUS);
+        glUniform4f(S.blurValid, map.validMin.x, map.validMin.y, map.validMax.x, map.validMax.y);
         glBindVertexArray(shader->getUniformLocation(SHADER_SHADER_VAO));
         g_pHyprOpenGL->setViewport(0, 0, W, H);
         g_pHyprOpenGL->setActiveTexture(GL_TEXTURE0);
@@ -416,7 +424,8 @@ namespace GlassCore {
     }
 
     void applyGlass(Render::CRenderContext& ctx, const SP<Render::IFramebuffer>& sample, const SP<Render::IFramebuffer>& target, const CBox& box, float alpha,
-                    float radius, float roundingPower, const Glass::SSampleMap& map, float monitorScale, bool dark, const SLayerMask* mask) {
+                    float radius, float roundingPower, const Glass::SSampleMap& map, float monitorScale, bool dark, const SLayerMask* mask,
+                    const std::array<float, 4>* barInset) {
         // antes de qualquer ligacao do GL: compilar uma variante religa o VAO
         SGlassProgram* prog = mask ? layerProgram(mask->contourTex != 0) : nullptr;
         if (mask && mask->contourTex && !prog)
@@ -493,6 +502,12 @@ namespace GlassCore {
         glUniform1f(L.tintAlpha, alphaOf(T.tint));
         glUniform2f(L.texUVOffset, map.uvOffset.x, map.uvOffset.y);
         glUniform2f(L.texUVScale, map.uvScale.x, map.uvScale.y);
+        glUniform4f(L.validUV, map.validMin.x, map.validMin.y, map.validMax.x, map.validMax.y);
+        // janelas: a distorcao do corpo cresce; a faixa das barras (o que a decoracao reserva) fica como era
+        const std::array<float, 4> NOBAR = {0.F, 0.F, 0.F, 0.F};
+        const auto&                INSET = barInset ? *barInset : NOBAR;
+        glUniform4f(L.barInsetPx, INSET[0], INSET[1], INSET[2], INSET[3]);
+        glUniform2f(L.bodyBoost, barInset ? BODY_REFRACTION_BOOST : 1.F, barInset ? BODY_BEZEL_BOOST : 1.F);
         if (mask) {
             glUniform1i(L.maskTex, 1);
             glUniform2f(L.maskUVOffset, mask->uvOffset.x, mask->uvOffset.y);
@@ -925,6 +940,12 @@ std::string CMineGlass::getDisplayName() {
     return "MineGlass";
 }
 
+// o que as decoracoes (a barra) reservam em volta da janela, em px do monitor: topo, direita, base, esquerda
+static std::array<float, 4> barInsetOf(const PHLWINDOW& w, float scale) {
+    const auto EXT = g_pDecorationPositioner->getWindowDecorationReserved(w);
+    return {sc<float>(EXT.topLeft.y * scale), sc<float>(EXT.bottomRight.x * scale), sc<float>(EXT.bottomRight.y * scale), sc<float>(EXT.topLeft.x * scale)};
+}
+
 std::optional<CBox> CMineGlass::glassBox(PHLMONITOR monitor) const {
     const auto W = m_window.lock();
     if (!W || !monitor)
@@ -1053,7 +1074,7 @@ void CMineGlass::renderPass(Render::CRenderContext& ctx, PHLMONITOR monitor, flo
     if (wantsResample(ctx, monitor, BOX)) {
         if (sampleCovered(BOX, SOURCE, ctx.m_data.damage)) {
             sampleBackground(m_sample, SOURCE, BOX, m_map);
-            blurBackground(m_sample, SOURCE);
+            blurBackground(m_sample, SOURCE, m_map);
             m_hasCache     = true;
             m_cacheMonitor = monitor->m_id;
             m_cacheGen     = generationOf(monitor);
@@ -1067,8 +1088,9 @@ void CMineGlass::renderPass(Render::CRenderContext& ctx, PHLMONITOR monitor, flo
     }
 
     const float RADIUS = Fullscreen::controller()->getFullscreenModes(W).internal == Fullscreen::FSMODE_FULLSCREEN ? 0.F : W->presentation().rounding() * monitor->m_scale;
+    const auto INSET = barInsetOf(W, monitor->m_scale);
     applyGlass(ctx, m_sample, SOURCE, BOX, alpha, RADIUS, W->presentation().roundingPower(), m_map, monitor->m_scale,
-               g_pGlobalState->config.glassTheme->value() != "light");
+               g_pGlobalState->config.glassTheme->value() != "light", nullptr, &INSET);
 }
 
 // tambem a foto do fechamento: um buffer do tamanho do monitor, sem translacao (renderModif vazio), a caixa vale como esta.
@@ -1092,8 +1114,9 @@ void CMineGlass::renderFrozen(Render::CRenderContext& ctx, PHLMONITOR monitor) {
     float alpha = W->presentation().alpha().getTotalWithout(Desktop::View::WINDOW_ALPHA_ACTIVE);
     if (const auto WS = W->m_workspace; WS && !(W->m_state & Desktop::View::WINDOW_STATE_PINNED))
         alpha *= WS->m_alpha->value();
+    const auto INSET = barInsetOf(W, monitor->m_scale);
     applyGlass(ctx, m_sample, TARGET, box, alpha, W->presentation().rounding() * monitor->m_scale, W->presentation().roundingPower(), m_map, monitor->m_scale,
-               g_pGlobalState->config.glassTheme->value() != "light");
+               g_pGlobalState->config.glassTheme->value() != "light", nullptr, &INSET);
 }
 
 // a posicao e o tamanho de verdade (o draw ve a geometria que quem chama substituir)

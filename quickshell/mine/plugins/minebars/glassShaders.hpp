@@ -86,6 +86,9 @@ uniform float bevelTint;
 uniform float bevelAngle;
 uniform float bevelShadow;
 uniform float specularAngle;
+uniform vec4 validUV;      // mine: a parte da amostra com pixels (fora dela, perto da borda da tela, e preto)
+uniform vec4 barInsetPx;   // mine, janelas: topo, direita, base, esquerda reservados pela barra (px da caixa)
+uniform vec2 bodyBoost;    // mine, janelas: x multiplica a refracao e y a largura da borda que refrata, fora da faixa da barra
 
 #ifdef MINE_LAYER
 uniform sampler2D maskTex;     // a camada desenhada num buffer do tamanho do monitor: o alfa e a mascara
@@ -110,7 +113,7 @@ vec2 toTexUV(vec2 wuv) {
 }
 
 vec4 sampleBlurred(vec2 wuv) {
-    return texture(tex, clamp(toTexUV(wuv), 0.001, 0.999));
+    return texture(tex, clamp(toTexUV(wuv), validUV.xy, validUV.zw));
 }
 
 // hash12 from "Hash without Sine" (Dave Hoskins)
@@ -250,13 +253,28 @@ void main() {
     vec2  posPx         = (glassUV - 0.5) * fullSize;
 #endif
 
+    // mine: o corpo das janelas refrata mais longe e mais forte; a faixa da barra (e as camadas) fica com o pomme
+    float bodyZone = 0.0;
+#ifndef MINE_CONTOUR
+    if (bodyBoost.x != 1.0 || bodyBoost.y != 1.0) {
+        vec2  p = glassUV * fullSize;
+        float d = 1e6;
+        if (barInsetPx.x > 0.0) d = min(d, p.y - barInsetPx.x);
+        if (barInsetPx.y > 0.0) d = min(d, fullSize.x - barInsetPx.y - p.x);
+        if (barInsetPx.z > 0.0) d = min(d, fullSize.y - barInsetPx.z - p.y);
+        if (barInsetPx.w > 0.0) d = min(d, p.x - barInsetPx.w);
+        bodyZone = smoothstep(0.0, 8.0, d);
+    }
+#endif
+    float lensProximity = bodyZone > 0.0 ? min(exp(bevelSdf * invBezelWidthPx / mix(1.0, bodyBoost.y, bodyZone)), 1.0) : edgeProximity;
+
     // edge refraction: the sampling UV moves inward at the edges, like the curved edge of a thick slab
-    float refractionPx = refractionStrength * 50.0;
-    float lensFalloff  = edgeProximity;
+    float refractionPx = refractionStrength * 50.0 * mix(1.0, bodyBoost.x, bodyZone);
+    float lensFalloff  = lensProximity;
     if (refractionSpread < 0.999) {
         float depth      = -bevelSdf;
         float tailWindow = 1.0 - smoothstep(1.5 * bezelWidthPx, 3.0 * bezelWidthPx, depth);
-        lensFalloff      = mix(edgeProximity * tailWindow, edgeProximity, refractionSpread);
+        lensFalloff      = mix(lensProximity * tailWindow, lensProximity, refractionSpread);
     }
     float refractionMag = lensFalloff * refractionPx;
     vec2  dir           = inwardDir;
@@ -415,6 +433,7 @@ precision highp float;
 uniform sampler2D tex;
 uniform vec2 direction;   // (1/width, 0) horizontal, (0, 1/height) vertical
 uniform float blurRadius; // kernel radius in pixels
+uniform vec4 validUV;     // mine: so a parte com pixels entra no desfoque (o resto e preto)
 
 in vec2 v_texcoord;
 layout(location = 0) out vec4 fragColor;
@@ -425,7 +444,7 @@ void main() {
     int   samples   = min(int(ceil(blurRadius)), 8);
 
     float w0          = 1.0;
-    vec4  result      = clamp(texture(tex, v_texcoord), 0.0, 1.0) * w0;
+    vec4  result      = clamp(texture(tex, clamp(v_texcoord, validUV.xy, validUV.zw)), 0.0, 1.0) * w0;
     float totalWeight = w0;
 
     // linear sampling: one bilinear fetch for each pair of taps
@@ -438,8 +457,8 @@ void main() {
         if (wSum < 0.0001) continue;
 
         float offset = (x1 * w1 + x2 * w2) / wSum;
-        result += clamp(texture(tex, v_texcoord + direction * offset), 0.0, 1.0) * wSum;
-        result += clamp(texture(tex, v_texcoord - direction * offset), 0.0, 1.0) * wSum;
+        result += clamp(texture(tex, clamp(v_texcoord + direction * offset, validUV.xy, validUV.zw)), 0.0, 1.0) * wSum;
+        result += clamp(texture(tex, clamp(v_texcoord - direction * offset, validUV.xy, validUV.zw)), 0.0, 1.0) * wSum;
         totalWeight += 2.0 * wSum;
     }
 

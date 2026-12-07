@@ -798,7 +798,7 @@ namespace {
                     return;
             } else if (CHANGED) {
                 sampleBackground(m_sample, xr ? SNAPSHOT : SOURCE, *BOX, m_map);
-                blurBackground(m_sample, SOURCE);
+                blurBackground(m_sample, SOURCE, m_map);
                 m_hasCache     = true;
                 m_cacheXray    = xr;
                 m_cacheMonitor = m->m_id;

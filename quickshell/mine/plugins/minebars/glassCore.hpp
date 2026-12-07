@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <array>
 #include "glass.hpp"
 
 #include <GLES3/gl32.h>
@@ -57,10 +58,11 @@ namespace GlassCore {
     // todo pixel que a amostra de box le esta no dano
     bool              sampleCovered(const CBox& box, const SP<Render::IFramebuffer>& fb, const CRegion& damage);
     void              sampleBackground(SP<Render::IFramebuffer>& sample, const SP<Render::IFramebuffer>& source, const CBox& box, Glass::SSampleMap& out);
-    void              blurBackground(const SP<Render::IFramebuffer>& sample, const SP<Render::IFramebuffer>& caller);
+    void              blurBackground(const SP<Render::IFramebuffer>& sample, const SP<Render::IFramebuffer>& caller, const Glass::SSampleMap& map);
     // com mask: o vidro de camada, com o desenho dela por cima no mesmo passe
     void              applyGlass(Render::CRenderContext& ctx, const SP<Render::IFramebuffer>& sample, const SP<Render::IFramebuffer>& target, const CBox& box, float alpha,
-                                 float radius, float roundingPower, const Glass::SSampleMap& map, float monitorScale, bool dark, const SLayerMask* mask = nullptr);
+                                 float radius, float roundingPower, const Glass::SSampleMap& map, float monitorScale, bool dark, const SLayerMask* mask = nullptr,
+                                 const std::array<float, 4>* barInset = nullptr); // janelas: topo, direita, base, esquerda reservados (px)
     uint64_t          generationOf(const PHLMONITOR& m);
     bool              anyWorkspaceAnimating(const PHLMONITOR& m);
     void              deferResample(std::chrono::steady_clock::time_point deadline);

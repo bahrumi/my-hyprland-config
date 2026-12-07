@@ -117,6 +117,13 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-12-07, Claude — vidro do compositor: linha preta, mais distorção, desfoque leve
+
+- **Linha preta na borda das camadas (barra esquerda):** a refração do pomme puxa a amostra até 100 px para dentro (`refractionStrength × 50`); na barra da esquerda isso caía fora da tela, onde a amostra é limpa para preto (`clamped` em `sampleBackground`). Agora o mapa da amostra guarda a área com pixels (`validMin/validMax`) e o shader do vidro e o do desfoque prendem a leitura nela (uniform `validUV`). Medido por captura da região da barra: a linha de ~27 de brilho sumiu.
+- **Distorção maior atrás das janelas (pedido do usuário):** só no corpo da janela a refração ficou 1,6× mais forte e a borda que refrata 2,2× mais larga (`BODY_REFRACTION_BOOST`, `BODY_BEZEL_BOOST`). A faixa da barra de título (o que a decoração reserva, uniform `barInsetPx`) e as camadas ficam com o pomme; a transição tem 8 px abaixo da barra. A iluminação (fresnel, brilho, sombra) continua com a borda original: só a lente mudou.
+- **Desfoque:** o usuário testou sem desfoque (só distorção, amostra em resolução cheia) e pediu um desfoque leve. Ficou `BLUR_STRENGTH 1.0` × 3 passadas em meia resolução (≈ metade do sigma do 2.0 anterior).
+- **Os parâmetros do vidro são `constexpr` em `glass.cpp`:** cada ajuste recompila o plugin (~15 s pelo `load.sh`) e pede reiniciar o shell para reaplicar as chaves. Só `glass_enabled`, `glass_theme` e `glass_layers` são chaves. Próximo passo proposto: expor desfoque, refração e brilho como chaves `plugin:minebars:glass_*`.
+
 ### 2026-12-03, Claude — limpeza por etapas depois da auditoria
 
 - **Auditoria:** 6 agentes (Sonnet) leram o shell inteiro por pastas e listaram ~200 itens (bugs, opções sem efeito, design, código morto). Implementação dividida por dono de pasta.

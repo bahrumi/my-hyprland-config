@@ -50,6 +50,8 @@ namespace Glass {
         float    scaleX = 1, scaleY = 1;
         Vector2D uvOffset{0.0, 0.0};
         Vector2D uvScale{1.0, 1.0};
+        // mine: a parte da amostra com pixels (UV da amostra); fora dela, perto da borda da tela, e preto
+        Vector2D validMin{0.0, 0.0}, validMax{1.0, 1.0};
     };
 
     void init(); // eventos da cena, no PLUGIN_INIT
