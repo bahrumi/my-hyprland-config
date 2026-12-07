@@ -25,6 +25,7 @@
 // OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "glass.hpp"
+#include "glassCore.hpp"
 #include "glassShaders.hpp"
 #include "genie.hpp"
 
@@ -62,7 +63,8 @@
 
 using namespace Render::GL;
 
-namespace {
+// mine: o nucleo do vidro (sem nome antes): glassCore.hpp expoe parte dele ao vidro das camadas
+namespace GlassCore {
     // ---- preset "pomme" (BuiltInPresets.hpp do hyprglass) ----
     constexpr float BLUR_STRENGTH       = 2.0F;   // o padrao do hyprglass: o do pomme (1.0) deixava texto de tras legivel (2.6 x 4 passes ficou pior)
     constexpr int   BLUR_ITERATIONS     = 3;
@@ -107,7 +109,8 @@ namespace {
         X(specularStrength) X(glassOpacity) X(edgeThickness) X(invBezelWidthPx) X(tintColor) X(tintAlpha) X(lensDistortion) X(lensMaxPx) X(brightness) X(contrast)      \
             X(saturation) X(vibrancy) X(vibrancyDarkness) X(adaptiveDim) X(adaptiveBoost) X(roundingPower) X(invRoundingPower) X(refractionFlow) X(refractionSpread)    \
                 X(fresnelTint) X(bevelStrength) X(bevelSize) X(monitorScale) X(fresnelColor) X(fresnelColorAlpha) X(bevelColor) X(bevelColorAlpha) X(bevelTint)        \
-                    X(bevelAngle) X(bevelShadow) X(specularAngle)
+                    X(bevelAngle) X(bevelShadow) X(specularAngle) X(maskTex) X(maskUVOffset) X(maskUVScale) X(maskAlphaThreshold) X(maskCoverage)    \
+                        X(contourTex) X(contourUVScale) X(contourReferencePx) X(contourReachPx)
 
     struct SGlassLoc {
 #define X(n) GLint n = -1;
@@ -119,10 +122,18 @@ namespace {
         CHyprSignalListener commit, destroy;
     };
 
+    // um programa do vidro: o das janelas, o de camada (mascara) ou o de camada com contorno
+    struct SGlassProgram {
+        SP<CShader> shader;
+        SGlassLoc   loc;
+        bool        tried = false, ok = false;
+    };
+
     struct SState {
         bool                                                tried = false, ok = false;
         SP<CShader>                                         glass, blur;
         SGlassLoc                                           loc;
+        SGlassProgram                                       layerProgram, contourProgram;
         GLint                                               blurDirection = -1, blurRadius = -1;
         SP<Render::IFramebuffer>                            blurTemp;
 
@@ -193,6 +204,10 @@ namespace {
     }
 
     // um desenho que nao e o quadro do proprio monitor: copia de tela, foto da janela, captura de workspace (RenderGuards.hpp)
+    bool darkTheme() {
+        return g_pGlobalState->config.glassTheme->value() != "light";
+    }
+
     bool foreign(Render::CRenderContext& ctx) {
         if (ctx.m_renderingCapture || ctx.m_renderingSnapshot)
             return true;
@@ -222,6 +237,27 @@ namespace {
         S.blurRadius    = glGetUniformLocation(S.blur->program(), "blurRadius");
         S.ok            = true;
         return true;
+    }
+
+    // as variantes de camada, compiladas no primeiro uso (ShaderManager::glassProgram do original); uma que falha nao e tentada de novo
+    SGlassProgram* layerProgram(bool contour) {
+        auto& prog = contour ? S.contourProgram : S.layerProgram;
+        if (prog.tried)
+            return prog.ok ? &prog : nullptr;
+        prog.tried  = true;
+        prog.shader = makeShared<CShader>();
+        if (!prog.shader->createProgram(g_pHyprOpenGL->m_shaders->TEXVERTSRC, GlassShaders::variant(GlassShaders::GLASS, true, contour), true)) {
+            HyprlandAPI::addNotification(PHANDLE, contour ? "[minebars] o shader do contorno do vidro nao compilou; as camadas ficam com o retangulo" :
+                                                            "[minebars] o shader do vidro das camadas nao compilou; as camadas ficam sem vidro",
+                                         CHyprColor{1.0, 0.6, 0.2, 1.0}, 8000);
+            return nullptr;
+        }
+        const auto P = prog.shader->program();
+#define X(n) prog.loc.n = glGetUniformLocation(P, #n);
+        GLASS_UNIFORMS(X)
+#undef X
+        prog.ok = true;
+        return &prog;
     }
 
     // ---- GlassRenderer ----
@@ -257,15 +293,21 @@ namespace {
     }
 
     // todo pixel que a amostra le foi redesenhado neste quadro (fora do dano o quadro ainda tem o quadro anterior, com o proprio vidro)
-    bool sampleCovered(const CBox& box, const SP<Render::IFramebuffer>& fb, const CRegion& damage) {
+    bool damageCovers(const CBox& box, const SP<Render::IFramebuffer>& fb, const CRegion& damage) {
         if (!fb)
             return false;
-        const auto   MAP = sampleMapFor(box, fb->m_size, 1);
-        const double X1 = std::max<double>(MAP.readX0, 0.0), Y1 = std::max<double>(MAP.readY0, 0.0);
-        const double X2 = std::min<double>(MAP.readX1, fb->m_size.x), Y2 = std::min<double>(MAP.readY1, fb->m_size.y);
+        const double X1 = std::max(box.x, 0.0), Y1 = std::max(box.y, 0.0);
+        const double X2 = std::min(box.x + box.w, fb->m_size.x), Y2 = std::min(box.y + box.h, fb->m_size.y);
         if (X2 <= X1 || Y2 <= Y1)
             return true;
         return CRegion(CBox{X1, Y1, X2 - X1, Y2 - Y1}).subtract(damage).empty();
+    }
+
+    bool sampleCovered(const CBox& box, const SP<Render::IFramebuffer>& fb, const CRegion& damage) {
+        if (!fb)
+            return false;
+        const auto MAP = sampleMapFor(box, fb->m_size, 1);
+        return damageCovers(CBox{sc<double>(MAP.readX0), sc<double>(MAP.readY0), sc<double>(MAP.readX1 - MAP.readX0), sc<double>(MAP.readY1 - MAP.readY0)}, fb, damage);
     }
 
     void sampleBackground(SP<Render::IFramebuffer>& sample, const SP<Render::IFramebuffer>& source, const CBox& box, Glass::SSampleMap& out) {
@@ -374,9 +416,16 @@ namespace {
     }
 
     void applyGlass(Render::CRenderContext& ctx, const SP<Render::IFramebuffer>& sample, const SP<Render::IFramebuffer>& target, const CBox& box, float alpha,
-                    float radius, float roundingPower, const Glass::SSampleMap& map, float monitorScale, bool dark) {
-        const auto& L = S.loc;
-        const auto& T = dark ? DARK : LIGHT;
+                    float radius, float roundingPower, const Glass::SSampleMap& map, float monitorScale, bool dark, const SLayerMask* mask) {
+        // antes de qualquer ligacao do GL: compilar uma variante religa o VAO
+        SGlassProgram* prog = mask ? layerProgram(mask->contourTex != 0) : nullptr;
+        if (mask && mask->contourTex && !prog)
+            prog = layerProgram(false); // sem o contorno: a camada fica com o retangulo
+        if (mask && !prog)
+            return;
+        const auto& L       = prog ? prog->loc : S.loc;
+        const auto& T       = dark ? DARK : LIGHT;
+        const bool  CONTOUR = prog == &S.contourProgram;
 
         Mat3x3 glMatrix = g_pHyprRenderer->projectBoxToTarget(ctx, box);
         glMatrix.transpose();
@@ -385,13 +434,25 @@ namespace {
         g_pHyprOpenGL->setActiveTexture(GL_TEXTURE0);
         sample->getTexture()->bind();
 
-        auto shader = g_pHyprOpenGL->useShader(S.glass);
+        // camadas: o desenho delas na unidade 1 e o campo do contorno na 3 (como no original)
+        if (mask) {
+            g_pHyprOpenGL->setActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, mask->tex);
+            if (CONTOUR) {
+                g_pHyprOpenGL->setActiveTexture(GL_TEXTURE3);
+                glBindTexture(GL_TEXTURE_2D, mask->contourTex);
+            }
+            g_pHyprOpenGL->setActiveTexture(GL_TEXTURE0);
+        }
+
+        auto shader = g_pHyprOpenGL->useShader(prog ? prog->shader : S.glass);
         shader->setUniformMatrix3fv(SHADER_PROJ, 1, GL_FALSE, glMatrix.getMatrix());
         shader->setUniformInt(SHADER_TEX, 0);
 
         // um rounding_power de regra passa do limite [2, 10] do Hyprland; <= 0 e NaN no SDF
         const float POWER  = std::max(roundingPower, 1.0F);
-        const float MINDIM = sc<float>(std::min(box.w, box.h));
+        // com contorno a borda e medida contra um cartao (contourReferencePx), nao contra a camada
+        const float MINDIM = CONTOUR ? mask->contourReferencePx : sc<float>(std::min(box.w, box.h));
         glUniform2f(L.fullSize, box.w, box.h);
         glUniform2f(L.invFullSize, 1.0F / box.w, 1.0F / box.h);
         glUniform1f(L.roundingPower, POWER);
@@ -432,6 +493,19 @@ namespace {
         glUniform1f(L.tintAlpha, alphaOf(T.tint));
         glUniform2f(L.texUVOffset, map.uvOffset.x, map.uvOffset.y);
         glUniform2f(L.texUVScale, map.uvScale.x, map.uvScale.y);
+        if (mask) {
+            glUniform1i(L.maskTex, 1);
+            glUniform2f(L.maskUVOffset, mask->uvOffset.x, mask->uvOffset.y);
+            glUniform2f(L.maskUVScale, mask->uvScale.x, mask->uvScale.y);
+            glUniform1f(L.maskAlphaThreshold, mask->threshold);
+            glUniform1f(L.maskCoverage, mask->coverage);
+            if (CONTOUR) {
+                glUniform1i(L.contourTex, 3);
+                glUniform2f(L.contourUVScale, mask->contourUVScale.x, mask->contourUVScale.y);
+                glUniform1f(L.contourReferencePx, mask->contourReferencePx);
+                glUniform1f(L.contourReachPx, mask->contourReachPx);
+            }
+        }
 
         glBindVertexArray(shader->getUniformLocation(SHADER_SHADER_VAO));
 
@@ -473,7 +547,7 @@ namespace {
     }
 
     void onCommit(const SP<CWLSurfaceResource>& res) {
-        if (S.decos.empty() || !g_pGlobalState->config.glassEnabled->value())
+        if (!g_pGlobalState->config.glassEnabled->value())
             return;
         // o mesmo bit que o Hyprland testa: commit sem dano nao muda nada atras de ninguem
         if (!res->m_current.updated.bits.damage)
@@ -487,10 +561,7 @@ namespace {
 
         const auto ROOTWLS = Desktop::View::CWLSurface::fromResource(ownerRoot(res));
         const auto ROOT    = ROOTWLS ? ROOTWLS->view() : nullptr;
-        // mine: camadas de cima (top e overlay) sao desenhadas sobre todas as janelas: nada delas fica atras de um vidro
-        if (ROOT && ROOT->type() == Desktop::View::VIEW_TYPE_LAYER_SURFACE)
-            if (const auto LS = Desktop::View::CLayerSurface::fromView(ROOT); LS && LS->m_layer >= 2)
-                return;
+        const auto LAYER   = ROOT && ROOT->type() == Desktop::View::VIEW_TYPE_LAYER_SURFACE ? Desktop::View::CLayerSurface::fromView(ROOT) : nullptr;
 
         auto owner = Desktop::View::CWindow::fromView(VIEW);
         if (!owner && ROOT)
@@ -515,6 +586,11 @@ namespace {
             damage = CRegion(CBox{0.0, 0.0, BOX->w, BOX->h});
         damage.translate(BOX->pos());
         const CBox DAMAGED = damage.getExtents();
+
+        GlassLayer::onCommit(res, LAYER, owner, DAMAGED);
+        // mine: camadas de cima (top e overlay) sao desenhadas sobre todas as janelas: nada delas fica atras de um vidro de janela
+        if (LAYER && LAYER->m_layer >= 2)
+            return;
 
         const auto ABOVE = owner ? S.order.find(owner.get()) : S.order.end();
         for (const auto& d : S.decos) {
@@ -561,6 +637,7 @@ namespace {
         for (const auto& d : S.decos)
             if (d)
                 d->flushDeferred(NOW);
+        GlassLayer::flushDeferred(NOW);
     }
 
     void deferResample(std::chrono::steady_clock::time_point deadline) {
@@ -609,6 +686,7 @@ namespace {
     void onStage(const Event::SRenderStageEvent& e) {
         switch (e.stage) {
             case RENDER_BEGIN:
+                GlassLayer::stage(e);
                 ++S.frameSerial;
                 S.windowPass = nullptr;
                 S.folded.clear();
@@ -626,6 +704,7 @@ namespace {
                 }
                 break;
             case RENDER_POST_WINDOW: S.windowPass = nullptr; break;
+            case RENDER_PRE_WINDOWS: GlassLayer::stage(e); break;
             // antes do passe rodar: uma mudanca aqui ja vale para as amostras deste quadro
             case RENDER_LAST_MOMENT:
                 if (e.monitor) {
@@ -644,6 +723,8 @@ namespace {
     // o hyprctl eval nao recarrega a config: as chaves do vidro sao conferidas a cada refresh de propriedades. Janelas em outros
     // workspaces tambem largam o no_blur ao desligar
     void configChanged(bool force) {
+        // as camadas conferem as proprias chaves (glass_layers tambem)
+        GlassLayer::refresh();
         const bool        ON    = g_pGlobalState->config.glassEnabled->value();
         const std::string THEME = g_pGlobalState->config.glassTheme->value();
         if (!force && ON == S.seenOn && THEME == S.seenTheme)
@@ -666,6 +747,8 @@ namespace {
     }
 }
 
+using namespace GlassCore;
+
 // ---- Glass ----
 
 bool Glass::wanted(PHLWINDOW w) {
@@ -680,6 +763,7 @@ bool Glass::wanted(PHLWINDOW w) {
 }
 
 void Glass::init() {
+    GlassLayer::init();
     auto& l = S.listeners;
     l.push_back(Event::bus()->m_events.render.stage.listen([](Event::SRenderStageEvent e) { onStage(e); }));
     l.push_back(Event::bus()->m_events.window.open.listen([](PHLWINDOW w) {
@@ -744,6 +828,8 @@ void Glass::attach(PHLWINDOW w) {
 }
 
 void Glass::exit() {
+    // antes dos shaders: os estados das camadas devolvem o desfoque e soltam os buffers
+    GlassLayer::exit();
     S.listeners.clear();
     S.watched.clear();
     if (S.timer) {
@@ -758,6 +844,11 @@ void Glass::exit() {
         S.glass->destroy();
     if (S.blur)
         S.blur->destroy();
+    for (auto* prog : {&S.layerProgram, &S.contourProgram}) {
+        if (prog->shader)
+            prog->shader->destroy();
+        *prog = {};
+    }
     S.glass.reset();
     S.blur.reset();
     S.blurTemp.reset();
@@ -854,7 +945,17 @@ void CMineGlass::draw(Render::CRenderContext& ctx, PHLMONITOR monitor, const flo
     const auto W  = m_window.lock();
     const bool ON = W && Glass::wanted(W);
     syncNoBlur(ON);
-    if (!ON || !monitor || foreign(ctx))
+    if (!ON || !monitor)
+        return;
+    // a foto do fechamento (makeSnapshotFB, tirada com a janela ainda mapeada, do tamanho do monitor e com a janela no lugar dela): o
+    // Hyprland anima a janela saindo a partir dela, entao o vidro vai nela, congelado com a amostra guardada (ali nao ha fundo). A
+    // foto de workspace do compartilhamento de tela (m_renderingCapture) fica sem
+    if (ctx.m_renderingSnapshot && !ctx.m_renderingCapture) {
+        if (m_hasCache && m_sample)
+            Render::IHyprRenderer::currentPass(ctx).add(makeUnique<CMineGlassPassElement>(CMineGlassPassElement::SData{.deco = m_self, .a = a, .frozen = true}));
+        return;
+    }
+    if (foreign(ctx))
         return;
     // a lampada magica encolhe a janela ate a dock: o vidro vai no passe redirecionado dela (o quadro que o transformador deforma),
     // com a amostra guardada, congelada no comeco da animacao. Sem amostra, fica sem vidro ate a animacao acabar
@@ -970,7 +1071,8 @@ void CMineGlass::renderPass(Render::CRenderContext& ctx, PHLMONITOR monitor, flo
                g_pGlobalState->config.glassTheme->value() != "light");
 }
 
-// o quadro de trabalho da janela deformada (drawTransformedWindow do Hyprland) usa os pixels do monitor transladados pela origem dele
+// tambem a foto do fechamento: um buffer do tamanho do monitor, sem translacao (renderModif vazio), a caixa vale como esta.
+// O quadro de trabalho da janela deformada (drawTransformedWindow do Hyprland) usa os pixels do monitor transladados pela origem dele
 // (um RMOD_TYPE_TRANSLATE no renderModif, a mesma escala, projecao de exportacao do tamanho do quadro): a caixa do monitor passa pelo
 // renderModif como as superficies da janela, e o mapa da amostra, relativo a caixa, continua valendo. Nada e amostrado: o quadro
 // comeca limpo, sem fundo

@@ -9,10 +9,10 @@ Derivado do [hyprbars](https://github.com/hyprwm/hyprland-plugins/tree/main/hypr
 (Vaxry / Hypr Development), no commit `2e03a09` (16/11/2026), o último que compila no Hyprland 0.57.2. Licença BSD 3-Clause:
 o texto original está em [LICENSE](LICENSE) e vale para este código.
 
-O vidro líquido (`glass.cpp`, `glass.hpp`, `glassShaders.hpp`) é portado do [hyprglass](https://github.com/hyprnux/hyprglass)
+O vidro líquido (`glass.cpp`, `glass.hpp`, `glassCore.hpp`, `glassLayer.cpp`, `glassShaders.hpp`) é portado do [hyprglass](https://github.com/hyprnux/hyprglass)
 (hyprnux), no commit `5671438` (v1.2.0, a versão fixada para o Hyprland 0.57.2), também BSD 3-Clause,
 Copyright (c) 2025, Jeremy Trufier. O aviso de copyright, as condições e a isenção de garantia do hyprglass estão no
-cabeçalho de cada um desses três arquivos e valem para eles.
+cabeçalho de cada um desses arquivos e valem para eles.
 
 O que mudou em relação ao hyprbars:
 
@@ -59,10 +59,9 @@ A chave de compilação inclui a ABI das bibliotecas do compositor. Se uma atual
 ## Vidro líquido
 
 Com `glass_enabled = true` (padrão `false`), o compositor desenha um vidro atrás de cada janela translúcida, passando por baixo
-da Minebar: o caminho de janela do hyprglass com o visual do preset "pomme" fixo (desfoque 2.0 em 3 iterações, o padrão do hyprglass: o 1.0
-do pomme deixava legível o texto de trás; refração 2.0
-ao longo das bordas, sem aberração cromática, Fresnel 0.1, especular 0.4, bisel de 4 px com a luz a 315°, borda de 2,4% do
-menor lado, sombra interna de 6%). `glass_theme` escolhe o tom: `"dark"` (padrão: brilho 1.1, contraste 0.9, tinta
+da Minebar: o caminho de janela do hyprglass com o visual do preset "pomme" fixo, com o desfoque e o contorno mais suaves
+(desfoque 2.0 em 3 iterações, o padrão do hyprglass: o 1.0 do pomme deixava legível o texto de trás; refração 2.0 ao longo das bordas, sem aberração cromática, Fresnel 0.05, especular 0.4, bisel 0.18 de 2,5 px com
+a luz a 315° e 80% da cor de trás, borda de 2,4% do menor lado, sombra interna de 6%). `glass_theme` escolhe o tom: `"dark"` (padrão: brilho 1.1, contraste 0.9, tinta
 `#1a1a1a` a 29%) ou `"light"` (brilho 0.8, tinta branca a 42%). As duas chaves valem ao vivo (`hyprctl eval`).
 
 ```lua
@@ -71,8 +70,9 @@ hl.config({ plugin = { minebars = { glass_enabled = true, glass_theme = "dark" }
 
 - Ficam sem vidro: janelas com a tag `mine_noglass`, tela cheia e janelas que se declaram opacas (como no hyprglass). Na
   lâmpada mágica (minimizar e voltar) o vidro vai dentro do quadro que o transformador deforma, com o fundo guardado no começo
-  da animação (ali não há fundo para amostrar); sem fundo guardado, a janela anima sem vidro. Na gelatina o vidro fica no
-  retângulo da janela.
+  da animação (ali não há fundo para amostrar); sem fundo guardado, a janela anima sem vidro. No fechamento, o vidro entra na
+  foto que o Hyprland tira da janela ainda mapeada (`makeSnapshotFB`) e anima, do mesmo jeito: com o fundo guardado. Na
+  gelatina o vidro fica no retângulo da janela.
 - Janelas com vidro ganham `no_blur` (o desfoque do Hyprland esconderia o vidro) e o devolvem quando o vidro sai (chave,
   tag, tela cheia, recarregar a config ou descarregar o plugin). A barra também deixa de desfocar por cima do vidro.
 - O vidro segue o arredondamento da janela (`rounding`, `rounding_power`) e o esmaecer de abrir, fechar e trocar de workspace.
@@ -80,4 +80,28 @@ hl.config({ plugin = { minebars = { glass_enabled = true, glass_theme = "dark" }
   superfície que fica abaixo da janela e encosta na folga de 60 px (até 30 vezes por segundo; camadas `top`/`overlay` e
   janelas desenhadas por cima não contam), janelas que andam, abrem, fecham ou trocam de ordem (uma impressão da ordem de
   desenho a cada quadro), troca de workspace e mudanças de monitor. O conteúdo da própria janela não reamostra.
+
+### Camadas do shell
+
+`glass_layers` (texto, padrão vazio) lista os namespaces das camadas layer-shell que ganham o vidro, separados por vírgula, e
+só vale com `glass_enabled`. O caminho de camadas do hyprglass: um gancho em `IHyprRenderer::renderLayer` desvia o desenho da
+camada para um buffer do tamanho do monitor; depois o vidro é composto com ela por cima, num passe só.
+
+```lua
+hl.config({ plugin = { minebars = { glass_enabled = true, glass_layers = "mine-frame,mine-bar,mine-popup" } } })
+```
+
+- O vidro só fica onde a camada desenha: o alfa dela é a máscara, a partir da regra `ignore_alpha` da camada (o shell já a
+  mantém logo abaixo da opacidade do preenchimento, então sombras fracas ficam de fora; sem a regra, 0,25).
+- A borda, o bisel e o brilho seguem a forma desenhada, não o retângulo da camada (o modo contorno do hyprglass): um campo de
+  distância é construído na GPU a partir do desenho da camada, a uma fração do tamanho dela, e só é refeito quando o desenho
+  muda (no máximo 30 vezes por segundo).
+- O desfoque do Hyprland sai das camadas com vidro (a regra `blur` fica desligada enquanto o vidro estiver nelas) e volta ao
+  desligar, tirar o nome da lista, recarregar a config ou descarregar o plugin.
+- A regra `xray` da camada vale para o vidro: ele mostra só o fundo sem janelas (wallpaper e camadas `background`/`bottom`), de
+  uma foto do quadro tirada antes das janelas e atualizada só no dano de cada quadro. Assim a moldura de tela cheia não
+  reamostra quando uma janela muda; só quando o fundo muda.
+- Sem `xray`, a camada reamostra (até 30 vezes por segundo) quando algo abaixo dela encosta na folga de 60 px: janelas,
+  camadas de nível menor e camadas do mesmo nível desenhadas antes no último quadro.
+- Os popups das camadas (xdg-popup) ficam sem vidro.
 

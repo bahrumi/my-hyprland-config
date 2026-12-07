@@ -335,6 +335,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_pGlobalState->config.detectCsd           = makeShared<Config::Values::CBoolValue>("plugin:minebars:detect_csd", "No bar on windows that draw their own controls", true);
     g_pGlobalState->config.glassEnabled        = makeShared<Config::Values::CBoolValue>("plugin:minebars:glass_enabled", "Liquid glass behind windows", false);
     g_pGlobalState->config.glassTheme          = makeShared<Config::Values::CStringValue>("plugin:minebars:glass_theme", "Glass tone: dark or light", "dark");
+    g_pGlobalState->config.glassLayers         = makeShared<Config::Values::CStringValue>("plugin:minebars:glass_layers", "Layer namespaces with glass, comma separated", "");
 
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.barColor);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.textColor);
@@ -360,6 +361,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.detectCsd);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.glassEnabled);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.glassTheme);
+    HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.glassLayers);
 
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "add_button", ::newLuaButton);
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "set_title", ::setLuaTitle);
@@ -396,6 +398,9 @@ APICALL EXPORT void PLUGIN_EXIT() {
     g_pHyprRenderer->context().m_pass.removeAllOfType("CMineBarPassElement");
     g_pHyprRenderer->context().m_pass.removeAllOfType("CMineLookPassElement");
     g_pHyprRenderer->context().m_pass.removeAllOfType("CMineGlassPassElement");
+    g_pHyprRenderer->context().m_pass.removeAllOfType("CMineGlassLayerPassElement");
+    g_pHyprRenderer->context().m_pass.removeAllOfType("CMineGlassLayerCompositeElement");
+    g_pHyprRenderer->context().m_pass.removeAllOfType("CMineGlassSnapshotElement");
     Genie::clear();
     Glass::exit();
     if (g_pGlobalState->cursorOwner)   // a barra dona do cursor ainda travava a troca de cursor dos apps

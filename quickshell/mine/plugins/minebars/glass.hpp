@@ -76,7 +76,7 @@ class CMineGlass : public IHyprWindowDecoration {
 
     PHLWINDOW                          owner() const;
     void                               renderPass(Render::CRenderContext& ctx, PHLMONITOR monitor, float a);
-    // dentro do quadro que a lampada magica deforma: a amostra guardada, sem amostrar de novo
+    // dentro do quadro que a lampada magica deforma ou da foto do fechamento: a amostra guardada, sem amostrar de novo
     void                               renderFrozen(Render::CRenderContext& ctx, PHLMONITOR monitor);
     // a amostra guardada nao serve neste quadro (puro: chamado do needsLiveBlur e do renderPass)
     bool                               wantsResample(Render::CRenderContext& ctx, PHLMONITOR monitor, const CBox& box) const;
@@ -118,7 +118,7 @@ class CMineGlassPassElement : public IPassElement {
         float          a           = 1.F;
         uint64_t       frameSerial = 0; // 0 = sem dedupe (fora do quadro do monitor)
         uint32_t       queueIndex  = 0;
-        bool           frozen      = false; // no passe redirecionado da lampada magica (renderFrozen)
+        bool           frozen      = false; // na lampada magica ou na foto do fechamento (renderFrozen)
     };
 
     CMineGlassPassElement(const SData& data) : m_data(data) {}

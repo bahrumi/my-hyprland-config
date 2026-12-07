@@ -60,6 +60,7 @@ struct SGlobalState {
         SP<Config::Values::CBoolValue>       detectCsd;      // mine: sem barra nas janelas que desenham os proprios botoes
         SP<Config::Values::CBoolValue>       glassEnabled;   // mine: vidro liquido atras das janelas (glass.cpp)
         SP<Config::Values::CStringValue>     glassTheme;     // "dark" ou "light"
+        SP<Config::Values::CStringValue>     glassLayers;    // namespaces das camadas com vidro, separados por virgula (glassLayer.cpp)
     } config;
 };
 

@@ -244,8 +244,10 @@ end`
     // vidro do compositor (plugin minebars, glass.cpp): so no Liquid Glass; o tom segue o tema efetivo do shell. Nao vai no arquivo
     // (mudar de material nao recarrega a config): vai ao vivo pelo HyprSync e volta a cada recarga/carga do plugin (reapplyLive)
     function glassLua() {
-        return 'if hl.plugin and hl.plugin.minebars then\n    hl.config({ plugin = { minebars = { glass_enabled = ' + (Settings.materialEff === "liquid")
-            + ', glass_theme = "' + (Theme.lightMode ? "light" : "dark") + '" } } })\nend'
+        // no Liquid Glass o vidro vai tambem na moldura, nas barras e nos cartoes delas (camadas do shell)
+        const on = Settings.materialEff === "liquid"
+        return 'if hl.plugin and hl.plugin.minebars then\n    hl.config({ plugin = { minebars = { glass_enabled = ' + on
+            + ', glass_theme = "' + (Theme.lightMode ? "light" : "dark") + '", glass_layers = "' + (on ? "mine-frame,mine-bar,mine-popup" : "") + '" } } })\nend'
     }
     // "Cores do tema": botoes e barra na paleta do wallpaper, aplicados ao vivo (hyprctl eval, HyprSync) a cada troca de cores
     // macOS "Do tema": cada botao num tom da paleta (fechar = erro, maximizar = principal, minimizar = terciario), pela ordem em que
