@@ -64,8 +64,8 @@ using namespace Render::GL;
 
 namespace {
     // ---- preset "pomme" (BuiltInPresets.hpp do hyprglass) ----
-    constexpr float BLUR_STRENGTH       = 2.6F;   // ~21 px na tela com 4 passes: o 1.0 do pomme deixava texto de tras legivel e o 2.0 ainda mostrava as linhas retas
-    constexpr int   BLUR_ITERATIONS     = 4;
+    constexpr float BLUR_STRENGTH       = 2.0F;   // o padrao do hyprglass: o do pomme (1.0) deixava texto de tras legivel (2.6 x 4 passes ficou pior)
+    constexpr int   BLUR_ITERATIONS     = 3;
     constexpr float REFRACTION_STRENGTH = 2.0F;
     constexpr float REFRACTION_FLOW     = 1.0F;
     constexpr float REFRACTION_SPREAD   = 1.0F;

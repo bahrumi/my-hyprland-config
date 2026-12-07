@@ -329,7 +329,7 @@ layout(location = 0) out vec4 fragColor;
 void main() {
     float sigma     = max(blurRadius / 3.0, 0.001);
     float invSigma2 = -0.5 / (sigma * sigma);
-    int   samples   = min(int(ceil(blurRadius)), 16);   // mine: 8 cortava o gaussiano (caixa: linhas no fundo)
+    int   samples   = min(int(ceil(blurRadius)), 8);
 
     float w0          = 1.0;
     vec4  result      = clamp(texture(tex, v_texcoord), 0.0, 1.0) * w0;
