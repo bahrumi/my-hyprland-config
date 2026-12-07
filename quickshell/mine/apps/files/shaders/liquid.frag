@@ -76,18 +76,18 @@ void main() {
     }
 
     // linha de bisel: 4 px, so no lado da luz (315 graus = alto a esquerda), metade na cor de tras
-    float core = 1.0, tail = 4.0;
+    float core = 0.6, tail = 2.5;   // mais fino que o pomme (4 px): o contorno chamava mais atencao que o vidro
     float ring = (1.0 - smoothstep(-core, 0.0, sdf)) * smoothstep(-tail, -core, sdf);
     float facing = clamp(dot(outward, vec2(-0.7071, -0.7071)) * 0.5 + 0.5, 0.0, 1.0);
     float maxC = max(max(tintSource.r, tintSource.g), tintSource.b);
-    vec3 bevelLight = mix(vec3(1.0), maxC > 0.001 ? tintSource / maxC : vec3(1.0), 0.5);
-    float lit = ring * facing * 0.5;
+    vec3 bevelLight = mix(vec3(1.0), maxC > 0.001 ? tintSource / maxC : vec3(1.0), 0.8);
+    float lit = ring * facing * 0.18;
     color = mix(color, bevelLight, lit);
     alpha = max(alpha, lit);
 
     // Fresnel, especular no alto e sombra interna embaixo (pomme: 0.1, 0.4, 6%)
     float p2 = prox * prox;
-    color += vec3(1.0) * p2 * 0.1 * 0.15;
+    color += vec3(1.0) * p2 * 0.05 * 0.15;
     color += vec3(1.0, 0.99, 0.97) * pow(max(1.0 - glassUV.y, 0.0), 2.0) * p2 * 0.4 * 0.08;
     color *= 1.0 - pow(max(glassUV.y, 0.0), 2.0) * p2 * 0.06;
     color = clamp(color, 0.0, 1.0);

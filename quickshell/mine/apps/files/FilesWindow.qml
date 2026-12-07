@@ -392,8 +392,8 @@ FloatingWindow {
         width: parent.width - x
         height: parent.height
         gradient: Gradient {
-            GradientStop { position: 0; color: Theme.winTop }
-            GradientStop { position: 1; color: Theme.winBot }
+            GradientStop { position: 0; color: Theme.liquid ? Qt.rgba(Theme.winTop.r, Theme.winTop.g, Theme.winTop.b, 1) : Theme.winTop }
+            GradientStop { position: 1; color: Theme.liquid ? Qt.rgba(Theme.winBot.r, Theme.winBot.g, Theme.winBot.b, 1) : Theme.winBot }
         }
     }
     Rectangle {   // Liquid Glass: atras da lateral de vidro, quase transparente, ela mostra o desktop desfocado (como o Finder do macOS Tahoe)
@@ -629,7 +629,10 @@ FloatingWindow {
     // some por baixo do fundo da janela, em rampa, e volta desfocado (MultiEffect com mascara). A mesma camada desfocada e a textura
     // que as lentes de vidro da barra leem; ela fica visivel na tela (escondida, o MultiEffect entregava a imagem sem desfoque).
     // So existe com Theme.liquid (Loader): senao o MultiEffect e a textura viva ficariam trabalhando a toa
-    readonly property bool scrolled: !!br.view && br.view.contentY > br.view.originY - br.view.topMargin + 1
+    // a faixa entra aos poucos nos primeiros 40 px de rolagem (antes ligava de uma vez ao sair do topo)
+    readonly property real scrollFade: br.view ? Math.max(0, Math.min(1, (br.view.contentY - (br.view.originY - br.view.topMargin)) / 40)) : 0
+    // a cor da folha por baixo do conteudo (fundo opaco + o veu da folha), para a faixa nao virar um degrade escuro
+    readonly property color paper: Qt.tint(Qt.rgba(Theme.winTop.r, Theme.winTop.g, Theme.winTop.b, 1), Qt.rgba(1, 1, 1, Theme.light ? 0.24 : 0.05))
     readonly property real bandH: bar.height + 24
     readonly property var liquidBlurSrc: bandLoader.item ? bandLoader.item.blur : null
     Loader {
@@ -640,11 +643,12 @@ FloatingWindow {
             readonly property var blur: contentBlur
             Rectangle {
                 x: sheet.x; y: sheet.y; width: sheet.width; height: win.bandH
-                visible: win.scrolled
+                visible: win.scrollFade > 0
+                opacity: win.scrollFade
                 gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 1) }
-                    GradientStop { position: 0.55; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 1) }
-                    GradientStop { position: 1; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0) }
+                    GradientStop { position: 0; color: win.paper }
+                    GradientStop { position: 0.55; color: win.paper }
+                    GradientStop { position: 1; color: Qt.rgba(win.paper.r, win.paper.g, win.paper.b, 0) }
                 }
             }
             Item {
@@ -663,7 +667,7 @@ FloatingWindow {
             MultiEffect {
                 id: contentBlurFx
                 x: sheet.x; y: sheet.y; width: sheet.width; height: sheet.height
-                opacity: win.scrolled ? 1 : 0.001   // sempre na cena: as lentes leem dela mesmo antes de rolar
+                opacity: Math.max(0.001, win.scrollFade)   // sempre na cena: as lentes leem dela mesmo antes de rolar
                 source: sheet
                 autoPaddingEnabled: false
                 blurEnabled: true
