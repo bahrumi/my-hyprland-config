@@ -117,6 +117,12 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-12-07, Claude — widgets da área de trabalho com Liquid Glass
+
+- No Liquid Glass os cartões de estilo fosco usam `shaders/deskliquid.frag` (wallpaper desfocado da região do cartão, refração da borda do pomme na escala do cartão — `refrFor`: Distorção × 100 px × min(lado/400, 1) —, tinta do cartão e linha de luz na `Theme.glassLight` com a força de "Reflexo na borda" × 2); o `GlassRim` sai nesse caso (não dobra o contorno). Feito em QML de propósito: atrás dos widgets só há o wallpaper, e a camada do compositor (`mine-desktop` em glass_layers) poria vidro dentro das letras do relógio e da data, além do custo do campo de contorno em tela cheia.
+- A tinta do fosco também passou a usar `Theme.glow` (luz da paleta) em vez do branco.
+- Conferido: smoke ok, sem erro no log. Não visto na tela (Brave cobria os widgets): o usuário confere.
+
 ### 2026-12-07, Claude — etapa 3c (bugs das Configurações)
 
 - Checagens por script (todas limpas): chaves `Settings.x` das páginas existem; nada grava em readonly/função; ids de página usados existem; `def` dos sliders batem com os padrões; pares lido/gravado iguais; membros de singletons existem. Agente abriu as 33+ páginas por IPC sem erro novo no log.
