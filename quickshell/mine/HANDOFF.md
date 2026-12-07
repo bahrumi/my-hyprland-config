@@ -117,6 +117,14 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-12-07, Claude — Arquivos: janela toda de vidro, hover e borda de rolagem
+
+- **Escolha do usuário:** "Janela toda de vidro" (entre isso, invertido e lateral flutuante). No Liquid Glass a área dos arquivos tem o tom do vidro mais denso (`liquidA` 0,6 escuro / 0,66 claro) e a lateral o mais leve (0,22/0,18); saiu a folha separada com sombra (Frost só fora do Liquid); a folha vai de ponta a ponta e a barra flutua por cima.
+- Faixa de abas só com 2+ abas (em todos os materiais); sem ela, os botões da janela (`WinButtons`) descem para a linha da barra, que deixa o lugar deles (`bar.wbRoom`); arrastar a janela pela linha da barra (dragBar) e pelo vazio do caminho (`PathBar.moveWindow`; clique sem arrastar continua editando).
+- Hover: a dica some ao clicar (`IconBtn` onPressed) — era ela que cobria o atalho no menu; botões da barra com 6 px entre si e 12 px da borda.
+- Borda de rolagem: saiu o desfoque com máscara (cortava seco e manchava os ícones); fica o esmaecimento no tom do vidro da área (`paper` = winTop com `liquidA + 0,3`). As lentes da barra ficam sem fonte de desfoque (só clareiam).
+- Conferido: smoke (inclui o log do Arquivos) ok. Não visto na tela: o usuário confere.
+
 ### 2026-12-07, Claude — Arquivos mais limpo e vidro na paleta
 
 - **Arquivos (agente, apps/files):** uma barra só, sem pílulas: [lateral] [voltar] [avançar] [caminho em texto com chevrons] … [busca que abre no lugar] [um botão de modo com menu] [menu]; o terminal foi para o menu (F4 continua). Faixa de abas só com 2+ abas (com uma, só a faixa baixa dos botões da janela). Lateral de ponta a ponta com os cantos da própria janela (saiu o cartão afastado com raio 20 do Liquid Glass). `IconBtn` com fundo no pressionado. Arquivos: `FilesWindow.qml`, `PathBar.qml`, `IconBtn.qml`; backup em `backups/files-clean/`. Não visto na tela (o usuário confere). Pendente apontado pelo agente: a folha de conteúdo usa `frostR - 2`, não concêntrico.

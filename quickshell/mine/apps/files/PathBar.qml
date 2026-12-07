@@ -8,6 +8,7 @@ Rectangle {
     property bool editing: false
     signal go(string p)
     signal done
+    signal moveWindow   // arrastar o vazio do caminho move a janela (a barra nao tem outra faixa para isso)
     implicitHeight: 38
     radius: 12
     color: "transparent"
@@ -37,7 +38,15 @@ Rectangle {
         pb.done()
     }
 
-    MouseArea { anchors.fill: parent; visible: !pb.editing; onClicked: pb.edit() }
+    MouseArea {
+        anchors.fill: parent
+        visible: !pb.editing
+        property point p0
+        property bool moved: false
+        onPressed: m => { p0 = Qt.point(m.x, m.y); moved = false }
+        onPositionChanged: m => { if (pressed && !moved && Math.hypot(m.x - p0.x, m.y - p0.y) > 4) { moved = true; pb.moveWindow() } }
+        onClicked: if (!moved) pb.edit()
+    }
     Flickable {
         id: fl
         visible: !pb.editing

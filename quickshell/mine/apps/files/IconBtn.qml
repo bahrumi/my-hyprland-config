@@ -27,6 +27,7 @@ Rectangle {
         id: ma
         anchors.fill: parent
         hoverEnabled: true
+        onPressed: Tips.show(b, "")   // a dica nao fica por cima do menu que o botao abre
         onClicked: b.clicked()
         onContainsMouseChanged: Tips.show(b, containsMouse ? b.tip : "")
     }
