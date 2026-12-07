@@ -66,9 +66,8 @@ using namespace Render::GL;
 // mine: o nucleo do vidro (sem nome antes): glassCore.hpp expoe parte dele ao vidro das camadas
 namespace GlassCore {
     // ---- preset "pomme" (BuiltInPresets.hpp do hyprglass) ----
-    constexpr float BLUR_STRENGTH       = 1.0F;   // o do pomme: um veu leve, a distorcao aparece (2.0 borrava demais, 2.6 x 4 ficou pior; sem nenhum, cru)
+    // desfoque, refracao, reforco nas janelas e linha clara vem das chaves glass_* (o shell regula; ver as funcoes abaixo do preset)
     constexpr int   BLUR_ITERATIONS     = 3;
-    constexpr float REFRACTION_STRENGTH = 2.0F;
     constexpr float REFRACTION_FLOW     = 1.0F;
     constexpr float REFRACTION_SPREAD   = 1.0F;
     constexpr float CHROMATIC           = 0.0F;
@@ -77,7 +76,6 @@ namespace GlassCore {
     constexpr uint32_t FRESNEL_COLOR    = 0xffffff00;
     constexpr float SPECULAR_STRENGTH   = 0.4F;
     constexpr float SPECULAR_ANGLE      = 0.0F;
-    constexpr float BEVEL_STRENGTH      = 0.18F;  // pomme 0.5: linha clara exagerada (pedido do usuario)
     constexpr float BEVEL_SIZE          = 2.5F;
     constexpr float BEVEL_TINT          = 0.8F;   // mais da cor de tras, menos branco
     constexpr float BEVEL_ANGLE         = 315.0F;
@@ -87,9 +85,23 @@ namespace GlassCore {
     constexpr float EDGE_THICKNESS      = 0.024F;
     constexpr float LENS_DISTORTION     = 0.0F;
     constexpr float NOISE_STRENGTH      = 0.0F; // o padrao global
-    // mine: atras do corpo das janelas a refracao vai mais longe e mais forte (pedido do usuario); as barras ficam com o pomme
-    constexpr float BODY_REFRACTION_BOOST = 1.6F;
-    constexpr float BODY_BEZEL_BOOST      = 2.2F;
+    // mine: os valores que o usuario regula, presos a faixas testadas. Desfoque: acima de 2 o raio passa das 8 amostras do shader
+    // e aparecem linhas. Janelas: o corpo refrata mais forte e mais longe que a faixa da barra (1.6 forte e 2.2 longe, o padrao)
+    float blurStrength() {
+        return std::clamp(sc<float>(g_pGlobalState->config.glassBlur->value()), 0.F, 2.F);
+    }
+    float refractionStrength() {
+        return std::clamp(sc<float>(g_pGlobalState->config.glassRefraction->value()), 0.F, 4.F);
+    }
+    float bodyRefractionBoost() {
+        return std::clamp(sc<float>(g_pGlobalState->config.glassWindowBoost->value()), 1.F, 3.F);
+    }
+    float bodyBezelBoost() {
+        return 2.F * bodyRefractionBoost() - 1.F;
+    }
+    float bevelStrength() {
+        return std::clamp(sc<float>(g_pGlobalState->config.glassRim->value()), 0.F, 1.F);
+    }
 
     struct STone {
         float    brightness, contrast, saturation, vibrancy, vibrancyDarkness, adaptiveDim, adaptiveBoost;
@@ -98,10 +110,11 @@ namespace GlassCore {
     constexpr STone DARK  = {1.1F, 0.9F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0x1a1a1a4a};
     constexpr STone LIGHT = {0.8F, 1.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0xffffff6a};
 
-    // forca >= 0.35: amostra em meia resolucao; 12 px por unidade de forca, na escala da amostra. O blur_fold do hyprglass nao muda
-    // (6 px, 2 iteracoes): sqrt(2) x 6 passa pouco do limite de 8 amostras do shader e daria as mesmas 2 iteracoes
-    constexpr int   DOWNSCALE   = 2;
-    constexpr float BLUR_RADIUS = BLUR_STRENGTH * 12.0F / DOWNSCALE;
+    // com desfoque, amostra em meia resolucao (12 px por unidade de forca, na escala da amostra); sem ele, a resolucao cheia (a meia
+    // ficava serrilhada na distorcao)
+    int downscale() {
+        return blurStrength() < 0.05F ? 1 : 2;
+    }
 
     // windows:live_resample_fps do hyprglass
     constexpr auto RESAMPLE_INTERVAL = std::chrono::nanoseconds(1'000'000'000 / 30);
@@ -159,6 +172,7 @@ namespace GlassCore {
         Render::CRenderPass*                  windowPass  = nullptr; // o passe da janela em RENDER_PRE_WINDOW
         bool                                  seenOn      = false;   // as chaves na ultima conferida
         std::string                           seenTheme;
+        std::array<float, 4>                  seenLook = {-1.F, -1.F, -1.F, -1.F};
     } S;
 
     uint64_t generationOf(const PHLMONITOR& m) {
@@ -315,7 +329,7 @@ namespace GlassCore {
     }
 
     void sampleBackground(SP<Render::IFramebuffer>& sample, const SP<Render::IFramebuffer>& source, const CBox& box, Glass::SSampleMap& out) {
-        const auto MAP = sampleMapFor(box, source->m_size, DOWNSCALE);
+        const auto MAP = sampleMapFor(box, source->m_size, downscale());
         if (!sample)
             sample = g_pHyprRenderer->createFB("minebars-glass-sample");
         // o formato segue o quadro do monitor (muda com cm/profundidade)
@@ -390,13 +404,13 @@ namespace GlassCore {
         auto shader = g_pHyprOpenGL->useShader(S.blur);
         shader->setUniformMatrix3fv(SHADER_PROJ, 1, GL_FALSE, FULLSCREEN);
         shader->setUniformInt(SHADER_TEX, 0);
-        glUniform1f(S.blurRadius, BLUR_RADIUS);
+        glUniform1f(S.blurRadius, blurStrength() * 12.0F / downscale());
         glUniform4f(S.blurValid, map.validMin.x, map.validMin.y, map.validMax.x, map.validMax.y);
         glBindVertexArray(shader->getUniformLocation(SHADER_SHADER_VAO));
         g_pHyprOpenGL->setViewport(0, 0, W, H);
         g_pHyprOpenGL->setActiveTexture(GL_TEXTURE0);
 
-        for (int i = 0; i < BLUR_ITERATIONS; i++) {
+        for (int i = 0; i < (blurStrength() < 0.05F ? 0 : BLUR_ITERATIONS); i++) {
             g_pHyprOpenGL->bindFramebuffer(GL_FRAMEBUFFER, fbId(S.blurTemp));
             sample->getTexture()->bind();
             glUniform2f(S.blurDirection, 1.0F / W, 0.0F);
@@ -469,7 +483,7 @@ namespace GlassCore {
         glUniform4f(L.radii, radius, radius, radius, radius);
         glUniform1f(L.invBezelWidthPx, 1.0F / std::max(EDGE_THICKNESS * MINDIM, 1e-4F));
         glUniform1f(L.lensMaxPx, LENS_DISTORTION * MINDIM * 0.006F);
-        glUniform1f(L.refractionStrength, REFRACTION_STRENGTH);
+        glUniform1f(L.refractionStrength, refractionStrength());
         glUniform1f(L.noiseStrength, NOISE_STRENGTH);
         glUniform1f(L.chromaticAberration, CHROMATIC);
         glUniform1f(L.fresnelStrength, FRESNEL_STRENGTH);
@@ -481,7 +495,7 @@ namespace GlassCore {
         glUniform1f(L.refractionFlow, REFRACTION_FLOW);
         glUniform1f(L.refractionSpread, REFRACTION_SPREAD);
         glUniform1f(L.fresnelTint, FRESNEL_TINT);
-        glUniform1f(L.bevelStrength, BEVEL_STRENGTH);
+        glUniform1f(L.bevelStrength, bevelStrength());
         glUniform1f(L.bevelSize, BEVEL_SIZE);
         glUniform1f(L.bevelTint, BEVEL_TINT);
         glUniform1f(L.bevelAngle, BEVEL_ANGLE);
@@ -507,7 +521,7 @@ namespace GlassCore {
         const std::array<float, 4> NOBAR = {0.F, 0.F, 0.F, 0.F};
         const auto&                INSET = barInset ? *barInset : NOBAR;
         glUniform4f(L.barInsetPx, INSET[0], INSET[1], INSET[2], INSET[3]);
-        glUniform2f(L.bodyBoost, barInset ? BODY_REFRACTION_BOOST : 1.F, barInset ? BODY_BEZEL_BOOST : 1.F);
+        glUniform2f(L.bodyBoost, barInset ? bodyRefractionBoost() : 1.F, barInset ? bodyBezelBoost() : 1.F);
         if (mask) {
             glUniform1i(L.maskTex, 1);
             glUniform2f(L.maskUVOffset, mask->uvOffset.x, mask->uvOffset.y);
@@ -742,6 +756,14 @@ namespace GlassCore {
         GlassLayer::refresh();
         const bool        ON    = g_pGlobalState->config.glassEnabled->value();
         const std::string THEME = g_pGlobalState->config.glassTheme->value();
+        const std::array<float, 4> LOOK = {blurStrength(), refractionStrength(), bodyRefractionBoost(), bevelStrength()};
+        // o desfoque fica guardado na amostra de cada janela e camada: um valor novo pede outra amostra em todas
+        if (LOOK != S.seenLook) {
+            S.seenLook = LOOK;
+            bumpAll();
+            GlassLayer::invalidate();
+            force = true;
+        }
         if (!force && ON == S.seenOn && THEME == S.seenTheme)
             return;
         S.seenOn    = ON;
@@ -1047,7 +1069,7 @@ bool CMineGlass::wantsResample(Render::CRenderContext& ctx, PHLMONITOR monitor, 
     if (!m_sample || !SOURCE)
         return true;
     // a caixa mudou (o tamanho do buffer da amostra diz) ou o formato do quadro mudou
-    const auto REQ = sampleMapFor(box, SOURCE->m_size, DOWNSCALE);
+    const auto REQ = sampleMapFor(box, SOURCE->m_size, downscale());
     if (m_sample->m_size.x != REQ.width || m_sample->m_size.y != REQ.height || m_sample->m_drmFormat != SOURCE->m_drmFormat)
         return true;
     return REQ.srcX0 != m_map.srcX0 || REQ.srcY0 != m_map.srcY0;

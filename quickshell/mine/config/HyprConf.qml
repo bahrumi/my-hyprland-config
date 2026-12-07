@@ -247,7 +247,9 @@ end`
         // no Liquid Glass o vidro vai tambem na moldura, nas barras e nos cartoes delas (camadas do shell)
         const on = Settings.materialEff === "liquid"
         return 'if hl.plugin and hl.plugin.minebars then\n    hl.config({ plugin = { minebars = { glass_enabled = ' + on
-            + ', glass_theme = "' + (Theme.lightMode ? "light" : "dark") + '", glass_layers = "' + (on ? "mine-frame,mine-bar,mine-popup" : "") + '" } } })\nend'
+            + ', glass_theme = "' + (Theme.lightMode ? "light" : "dark") + '", glass_layers = "' + (on ? "mine-frame,mine-bar,mine-popup" : "") + '"'
+            + ', glass_blur = ' + (Settings.liquidBlur / 100).toFixed(2) + ', glass_refraction = ' + (Settings.liquidDistort / 50).toFixed(2)
+            + ', glass_window_boost = ' + (Settings.liquidWindowDistort / 100).toFixed(2) + ', glass_rim = ' + (Settings.liquidRim / 100).toFixed(2) + ' } } })\nend'
     }
     // "Cores do tema": botoes e barra na paleta do wallpaper, aplicados ao vivo (hyprctl eval, HyprSync) a cada troca de cores
     // macOS "Do tema": cada botao num tom da paleta (fechar = erro, maximizar = principal, minimizar = terciario), pela ordem em que

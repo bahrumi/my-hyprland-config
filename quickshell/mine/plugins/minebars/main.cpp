@@ -336,6 +336,11 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_pGlobalState->config.glassEnabled        = makeShared<Config::Values::CBoolValue>("plugin:minebars:glass_enabled", "Liquid glass behind windows", false);
     g_pGlobalState->config.glassTheme          = makeShared<Config::Values::CStringValue>("plugin:minebars:glass_theme", "Glass tone: dark or light", "dark");
     g_pGlobalState->config.glassLayers         = makeShared<Config::Values::CStringValue>("plugin:minebars:glass_layers", "Layer namespaces with glass, comma separated", "");
+    // mine: o que o shell regula nas configuracoes; os padroes sao os valores testados com o usuario
+    g_pGlobalState->config.glassBlur        = makeShared<Config::Values::CFloatValue>("plugin:minebars:glass_blur", "Glass blur strength (0 = refraction only)", 1.0F);
+    g_pGlobalState->config.glassRefraction  = makeShared<Config::Values::CFloatValue>("plugin:minebars:glass_refraction", "Glass edge refraction strength", 2.0F);
+    g_pGlobalState->config.glassWindowBoost = makeShared<Config::Values::CFloatValue>("plugin:minebars:glass_window_boost", "Extra refraction behind window bodies", 1.6F);
+    g_pGlobalState->config.glassRim         = makeShared<Config::Values::CFloatValue>("plugin:minebars:glass_rim", "Glass edge highlight strength", 0.18F);
 
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.barColor);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.textColor);
@@ -362,6 +367,10 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.glassEnabled);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.glassTheme);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.glassLayers);
+    HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.glassBlur);
+    HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.glassRefraction);
+    HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.glassWindowBoost);
+    HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.glassRim);
 
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "add_button", ::newLuaButton);
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "set_title", ::setLuaTitle);

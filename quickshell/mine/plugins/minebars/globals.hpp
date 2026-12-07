@@ -6,6 +6,7 @@
 #include <hyprland/src/render/Texture.hpp>
 #include <hyprland/src/config/values/types/BoolValue.hpp>
 #include <hyprland/src/config/values/types/IntValue.hpp>
+#include <hyprland/src/config/values/types/FloatValue.hpp>
 #include <hyprland/src/config/values/types/StringValue.hpp>
 #include <hyprland/src/config/values/types/ColorValue.hpp>
 #include <hyprland/src/config/values/types/FontWeightValue.hpp>
@@ -61,6 +62,10 @@ struct SGlobalState {
         SP<Config::Values::CBoolValue>       glassEnabled;   // mine: vidro liquido atras das janelas (glass.cpp)
         SP<Config::Values::CStringValue>     glassTheme;     // "dark" ou "light"
         SP<Config::Values::CStringValue>     glassLayers;    // namespaces das camadas com vidro, separados por virgula (glassLayer.cpp)
+        SP<Config::Values::CFloatValue>      glassBlur;      // forca do desfoque (0 = so distorcao)
+        SP<Config::Values::CFloatValue>      glassRefraction; // quanto a borda puxa o fundo (x 50 px)
+        SP<Config::Values::CFloatValue>      glassWindowBoost; // o corpo das janelas distorce isso a mais que as barras
+        SP<Config::Values::CFloatValue>      glassRim;       // a linha clara da borda
     } config;
 };
 

@@ -75,6 +75,7 @@ namespace GlassLayer {
     void exit();
     // as chaves mudaram: o desfoque das camadas volta ou sai
     void refresh();
+    void invalidate(); // um parametro do vidro mudou: todas as camadas amostram de novo
     // RENDER_BEGIN e RENDER_PRE_WINDOWS: a foto do fundo sem janelas, das camadas com xray
     void stage(const Event::SRenderStageEvent& e);
     // commit de uma superficie (o observador do glass.cpp): rootLayer e owner, a camada e a janela donas (ou nulas); damaged, global

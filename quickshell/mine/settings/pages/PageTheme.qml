@@ -402,6 +402,31 @@ SetPage {
             options: [["solid", "Sólido", "layers", "Painéis opacos"], ["glass", "Glassmorphism", "blur", "Foscos e translúcidos"], ["liquid", "Liquid Glass", "glass", "Vidro e lentes"]]
             value: Settings.materialEff; onPicked: v => Settings.setMaterial(v)
         }
+        // Liquid Glass: o vidro do compositor (minebars), ao vivo
+        SetSlider {
+            visible: Settings.materialEff === "liquid"
+            icon: "blur"; label: "Desfoque"; description: "Quanto o vidro embaça o que está atrás"
+            from: 0; to: 200; step: 10; unit: " %"; zeroLabel: "Sem desfoque"; def: 100   // acima de 200 o desfoque mostra linhas
+            value: Settings.liquidBlur; onMoved: v => Settings.liquidBlur = Math.round(v)
+        }
+        SetSlider {
+            visible: Settings.materialEff === "liquid"
+            icon: "wave"; label: "Distorção"; description: "Quanto as bordas do vidro dobram o fundo (barras, moldura e janelas)"
+            from: 0; to: 200; step: 10; unit: " %"; zeroLabel: "Sem distorção"; def: 100
+            value: Settings.liquidDistort; onMoved: v => Settings.liquidDistort = Math.round(v)
+        }
+        SetSlider {
+            visible: Settings.materialEff === "liquid"
+            icon: "window"; label: "Distorção atrás das janelas"; description: "Quanto o corpo das janelas distorce a mais que as barras (100 % = igual)"
+            from: 100; to: 300; step: 10; unit: " %"; def: 160
+            value: Settings.liquidWindowDistort; onMoved: v => Settings.liquidWindowDistort = Math.round(v)
+        }
+        SetSlider {
+            visible: Settings.materialEff === "liquid"
+            icon: "sparkle"; label: "Reflexo na borda"; description: "A linha clara em volta do vidro das janelas, barras e moldura"
+            from: 0; to: 60; step: 2; unit: " %"; zeroLabel: "Sem reflexo"; def: 18
+            value: Settings.liquidRim; onMoved: v => Settings.liquidRim = Math.round(v)
+        }
         SetSlider {
             visible: Settings.glass && !Settings.glassAuto
             icon: "opacity"; label: Settings.glassSplit ? "Opacidade do fundo" : "Opacidade do vidro"; description: "Quanto menor, mais se vê o que está atrás"

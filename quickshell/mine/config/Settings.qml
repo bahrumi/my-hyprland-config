@@ -99,6 +99,12 @@ Singleton {
     property alias roundCustom: adapter.roundCustom
     function rs(base) { return Math.round(base * roundness / 100) }
     property alias glassRim: adapter.glassRim           // brilho de vidro nas bordas (moldura e janelas flutuantes), 0-100
+    // Liquid Glass (vidro do compositor, chaves glass_* do minebars), em %: desfoque (100 = 1.0), distorcao (100 = 2.0),
+    // distorcao a mais no corpo das janelas (100 = igual as barras) e a linha clara da borda (18 = 0.18)
+    property alias liquidBlur: adapter.liquidBlur
+    property alias liquidDistort: adapter.liquidDistort
+    property alias liquidWindowDistort: adapter.liquidWindowDistort
+    property alias liquidRim: adapter.liquidRim
     // cintilos do vidro (moldura, janelas, cartoes): comprimento e quantidade (multiplicadores), forca e deslocamento em px
     property alias glintLen: adapter.glintLen
     property alias glintFreq: adapter.glintFreq
@@ -911,6 +917,10 @@ Singleton {
             property int shellGrain: 0
             property bool frameSdf: true
             property int glassRim: 55
+            property int liquidBlur: 100
+            property int liquidDistort: 100
+            property int liquidWindowDistort: 160
+            property int liquidRim: 18
             property real glintLen: 1
             property real glintFreq: 1
             property real glintPower: 1

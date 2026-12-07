@@ -674,6 +674,12 @@ namespace {
             return !m_sampledBox || *m_sampledBox != box;
         }
 
+        // sem o intervalo do markDirty: um parametro mudou e a amostra guardada nao vale mais
+        void invalidate() {
+            m_dirty = true;
+            damageSampleRegion();
+        }
+
         void damageSampleRegion() {
             auto       box = globalBox();
             const auto LS  = m_layer.lock();
@@ -1117,6 +1123,15 @@ void GlassLayer::exit() {
         s->reset();
     }
     L.contourTried = L.contourOk = false;
+}
+
+void GlassLayer::invalidate() {
+    // um parametro do vidro mudou: cada camada amostra e desfoca de novo
+    for (const auto& [ptr, glass] : L.layers) {
+        if (!glass)
+            continue;
+        glass->invalidate();
+    }
 }
 
 void GlassLayer::refresh() {
