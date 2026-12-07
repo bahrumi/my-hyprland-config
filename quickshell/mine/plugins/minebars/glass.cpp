@@ -64,20 +64,20 @@ using namespace Render::GL;
 
 namespace {
     // ---- preset "pomme" (BuiltInPresets.hpp do hyprglass) ----
-    constexpr float BLUR_STRENGTH       = 2.0F;   // o padrao do hyprglass: o do pomme (1.0) deixava texto de tras legivel
-    constexpr int   BLUR_ITERATIONS     = 3;
+    constexpr float BLUR_STRENGTH       = 2.6F;   // ~21 px na tela com 4 passes: o 1.0 do pomme deixava texto de tras legivel e o 2.0 ainda mostrava as linhas retas
+    constexpr int   BLUR_ITERATIONS     = 4;
     constexpr float REFRACTION_STRENGTH = 2.0F;
     constexpr float REFRACTION_FLOW     = 1.0F;
     constexpr float REFRACTION_SPREAD   = 1.0F;
     constexpr float CHROMATIC           = 0.0F;
-    constexpr float FRESNEL_STRENGTH    = 0.1F;
+    constexpr float FRESNEL_STRENGTH    = 0.05F;  // metade do pomme: o contorno chamava mais atencao que o vidro
     constexpr float FRESNEL_TINT        = 0.0F;
     constexpr uint32_t FRESNEL_COLOR    = 0xffffff00;
     constexpr float SPECULAR_STRENGTH   = 0.4F;
     constexpr float SPECULAR_ANGLE      = 0.0F;
-    constexpr float BEVEL_STRENGTH      = 0.5F;
-    constexpr float BEVEL_SIZE          = 4.0F;
-    constexpr float BEVEL_TINT          = 0.5F;
+    constexpr float BEVEL_STRENGTH      = 0.18F;  // pomme 0.5: linha clara exagerada (pedido do usuario)
+    constexpr float BEVEL_SIZE          = 2.5F;
+    constexpr float BEVEL_TINT          = 0.8F;   // mais da cor de tras, menos branco
     constexpr float BEVEL_ANGLE         = 315.0F;
     constexpr float BEVEL_SHADOW        = 0.0F;
     constexpr uint32_t BEVEL_COLOR      = 0xffffff00; // o padrao global (o pomme nao muda)
