@@ -59,7 +59,8 @@ A chave de compilação inclui a ABI das bibliotecas do compositor. Se uma atual
 ## Vidro líquido
 
 Com `glass_enabled = true` (padrão `false`), o compositor desenha um vidro atrás de cada janela translúcida, passando por baixo
-da Minebar: o caminho de janela do hyprglass com o visual do preset "pomme" fixo (desfoque 1.0 em 2 iterações, refração 2.0
+da Minebar: o caminho de janela do hyprglass com o visual do preset "pomme" fixo (desfoque 2.0 em 3 iterações, o padrão do hyprglass: o 1.0
+do pomme deixava legível o texto de trás; refração 2.0
 ao longo das bordas, sem aberração cromática, Fresnel 0.1, especular 0.4, bisel de 4 px com a luz a 315°, borda de 2,4% do
 menor lado, sombra interna de 6%). `glass_theme` escolhe o tom: `"dark"` (padrão: brilho 1.1, contraste 0.9, tinta
 `#1a1a1a` a 29%) ou `"light"` (brilho 0.8, tinta branca a 42%). As duas chaves valem ao vivo (`hyprctl eval`).
@@ -68,8 +69,10 @@ menor lado, sombra interna de 6%). `glass_theme` escolhe o tom: `"dark"` (padrã
 hl.config({ plugin = { minebars = { glass_enabled = true, glass_theme = "dark" } } })
 ```
 
-- Ficam sem vidro: janelas com a tag `mine_noglass`, tela cheia, janelas que se declaram opacas (como no hyprglass) e a
-  janela durante a lâmpada mágica (o vidro não deforma junto). Na gelatina o vidro fica no retângulo da janela.
+- Ficam sem vidro: janelas com a tag `mine_noglass`, tela cheia e janelas que se declaram opacas (como no hyprglass). Na
+  lâmpada mágica (minimizar e voltar) o vidro vai dentro do quadro que o transformador deforma, com o fundo guardado no começo
+  da animação (ali não há fundo para amostrar); sem fundo guardado, a janela anima sem vidro. Na gelatina o vidro fica no
+  retângulo da janela.
 - Janelas com vidro ganham `no_blur` (o desfoque do Hyprland esconderia o vidro) e o devolvem quando o vidro sai (chave,
   tag, tela cheia, recarregar a config ou descarregar o plugin). A barra também deixa de desfocar por cima do vidro.
 - O vidro segue o arredondamento da janela (`rounding`, `rounding_power`) e o esmaecer de abrir, fechar e trocar de workspace.

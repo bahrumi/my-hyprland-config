@@ -856,9 +856,13 @@ void CMineGlass::draw(Render::CRenderContext& ctx, PHLMONITOR monitor, const flo
     syncNoBlur(ON);
     if (!ON || !monitor || foreign(ctx))
         return;
-    // a lampada magica encolhe a janela ate a dock: um vidro do tamanho dela ficaria parado atras
-    if (Genie::active(W))
+    // a lampada magica encolhe a janela ate a dock: o vidro vai no passe redirecionado dela (o quadro que o transformador deforma),
+    // com a amostra guardada, congelada no comeco da animacao. Sem amostra, fica sem vidro ate a animacao acabar
+    if (Genie::active(W)) {
+        if (m_hasCache && m_sample)
+            Render::IHyprRenderer::currentPass(ctx).add(makeUnique<CMineGlassPassElement>(CMineGlassPassElement::SData{.deco = m_self, .a = a, .frozen = true}));
         return;
+    }
 
     CMineGlassPassElement::SData data{m_self, a};
     // so o quadro do proprio monitor tem copias repetidas da janela (flutuante sobre tela cheia): so a ultima desenha
@@ -966,6 +970,30 @@ void CMineGlass::renderPass(Render::CRenderContext& ctx, PHLMONITOR monitor, flo
                g_pGlobalState->config.glassTheme->value() != "light");
 }
 
+// o quadro de trabalho da janela deformada (drawTransformedWindow do Hyprland) usa os pixels do monitor transladados pela origem dele
+// (um RMOD_TYPE_TRANSLATE no renderModif, a mesma escala, projecao de exportacao do tamanho do quadro): a caixa do monitor passa pelo
+// renderModif como as superficies da janela, e o mapa da amostra, relativo a caixa, continua valendo. Nada e amostrado: o quadro
+// comeca limpo, sem fundo
+void CMineGlass::renderFrozen(Render::CRenderContext& ctx, PHLMONITOR monitor) {
+    if (!monitor || !m_hasCache || !m_sample || !m_sample->getTexture() || !compileShaders())
+        return;
+    const auto W      = m_window.lock();
+    const auto TARGET = ctx.m_data.currentFB;
+    if (!W || !TARGET)
+        return;
+    const auto OPT = glassBox(monitor);
+    if (!OPT || OPT->w < 1 || OPT->h < 1)
+        return;
+    CBox box = *OPT;
+    ctx.m_data.renderModif.applyToBox(box);
+
+    float alpha = W->presentation().alpha().getTotalWithout(Desktop::View::WINDOW_ALPHA_ACTIVE);
+    if (const auto WS = W->m_workspace; WS && !(W->m_state & Desktop::View::WINDOW_STATE_PINNED))
+        alpha *= WS->m_alpha->value();
+    applyGlass(ctx, m_sample, TARGET, box, alpha, W->presentation().rounding() * monitor->m_scale, W->presentation().roundingPower(), m_map, monitor->m_scale,
+               g_pGlobalState->config.glassTheme->value() != "light");
+}
+
 // a posicao e o tamanho de verdade (o draw ve a geometria que quem chama substituir)
 void CMineGlass::updateWindow(PHLWINDOW) {
     // um plugin pode repetir isto no meio do desenho, com outra geometria
@@ -1010,6 +1038,11 @@ void CMineGlass::damageEntire() {
 // ---- elemento do passe ----
 
 std::vector<UP<IPassElement>> CMineGlassPassElement::draw(Render::CRenderContext& ctx) {
+    if (m_data.frozen) {
+        if (m_data.deco)
+            m_data.deco->renderFrozen(ctx, ctx.m_data.pMonitor.lock());
+        return {};
+    }
     if (!m_data.deco || !m_data.deco->isCurrentPass(m_data.frameSerial, m_data.queueIndex))
         return {};
     m_data.deco->renderPass(ctx, ctx.m_data.pMonitor.lock(), m_data.a);
@@ -1038,7 +1071,8 @@ std::optional<CBox> CMineGlassPassElement::boundingBox(Render::CRenderContext& c
 // so quando a amostra vai ser refeita: ai o Hyprland redesenha o fundo inteiro da caixa, mesmo sob janelas opacas acima. Tem de
 // concordar com o boundingBox (live blur sem caixa derruba o compositor)
 bool CMineGlassPassElement::needsLiveBlur(Render::CRenderContext& ctx) {
-    if (!paddedLogicalBox(ctx))
+    // a congelada nunca amostra (e o pedido subiria para o passe de fora pelo elemento da janela deformada)
+    if (m_data.frozen || !paddedLogicalBox(ctx))
         return false;
     const auto M   = ctx.m_data.pMonitor.lock();
     const auto BOX = m_data.deco->glassBox(M);
