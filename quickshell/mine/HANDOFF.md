@@ -117,6 +117,13 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-12-07, Claude — o shell caiu sozinho às 08:54
+
+- **O que se sabe:** o usuário mexia nos controles novos do Liquid Glass (ficaram janelas 260 %, reflexo 0 %) e o shell sumiu; ele reiniciou o PC às 08:55. O journal só tem `error in client communication (pid 19366)` do Hyprland às 08:54:04 (o Hyprland desconecta um cliente que erra o protocolo ou para de ler o socket); outras duas às 08:45 e 08:46 com pids desconhecidos. Sem coredump e sem relatório em `~/.cache/quickshell/crashes`. O log do qs se perdeu: o `mine-shell` sobrescrevia o `shell.log` a cada início e o do qs fica em `/run` (some no reinício).
+- **Reprodução:** 35 mudanças rápidas por IPC em `liquidWindowDistort` e `liquidBlur`: o shell continuou de pé. Não reproduziu.
+- **Suspeito principal:** o Quickshell 0.3.2-1 do extra foi compilado com o Qt 6.12.0 e o sistema está no 6.12.1 desde 30/11; o próprio qs avisa que isso deve causar travamentos. O Arch ainda não publicou a recompilação.
+- **Mudança:** `~/.local/bin/mine-shell` (backup `.bak-20261207`, espelho `bin/mine-shell`) guarda o log da execução anterior em `~/.local/state/quickshell-mine/shell.log.1`. Na próxima queda, ler esse arquivo.
+
 ### 2026-12-07, Claude — vidro do compositor: linha preta, mais distorção, desfoque leve
 
 - **Linha preta na borda das camadas (barra esquerda):** a refração do pomme puxa a amostra até 100 px para dentro (`refractionStrength × 50`); na barra da esquerda isso caía fora da tela, onde a amostra é limpa para preto (`clamped` em `sampleBackground`). Agora o mapa da amostra guarda a área com pixels (`validMin/validMax`) e o shader do vidro e o do desfoque prendem a leitura nela (uniform `validUV`). Medido por captura da região da barra: a linha de ~27 de brilho sumiu.

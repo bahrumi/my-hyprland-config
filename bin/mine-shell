@@ -4,7 +4,7 @@
 #   mine-shell restart   reinicia (aplica mudancas nos arquivos .qml)
 #   mine-shell stop      para
 #   mine-shell status    diz se esta rodando
-# Log da ultima execucao: ~/.local/state/quickshell-mine/shell.log
+# Log da ultima execucao: ~/.local/state/quickshell-mine/shell.log (a anterior em shell.log.1)
 set -u
 CFG="mine"
 STATE="$HOME/.local/state/quickshell-mine"
@@ -28,6 +28,8 @@ start() {
     # so o driver EGL da NVIDIA: sem isso o glvnd carrega tambem o do Mesa (libgallium + libLLVM, ~100 MB) sem usar
     local egl=/usr/share/glvnd/egl_vendor.d/10_nvidia.json
     if [ -f "$egl" ] && [ -e /dev/nvidiactl ]; then export __EGL_VENDOR_LIBRARY_FILENAMES="$egl"; fi
+    # o log da execucao anterior fica em shell.log.1: se o shell caiu, o motivo sobrevive ao reinicio (e ao do PC)
+    [ -s "$STATE/shell.log" ] && mv -f "$STATE/shell.log" "$STATE/shell.log.1"
     setsid -f qs -c "$CFG" >"$STATE/shell.log" 2>&1
     for _ in $(seq 1 25); do up && return 0; sleep 0.2; done
     return 1
