@@ -90,6 +90,11 @@ namespace {
         constexpr int   SMOOTH_MAX_RADIUS       = 12;
         // um app que muda todo quadro reconstroi no maximo nesse ritmo; a ultima mudanca de uma rajada vale depois do intervalo
         constexpr std::chrono::milliseconds MIN_REBUILD_INTERVAL{33};
+        // mas uma rajada curta (um painel abrindo ou fechando na moldura) reconstroi todo quadro: com o campo velho, a faixa que
+        // acabou de crescer ficava "fora" do contorno e saia com a refracao inteira da borda (uma listra andando aos trancos).
+        // A rajada acaba depois de BURST_GAP sem mudancas; o que muda sem parar volta ao intervalo depois de LIVE_BURST
+        constexpr std::chrono::milliseconds LIVE_BURST{1200};
+        constexpr std::chrono::milliseconds BURST_GAP{250};
         // durante o esmaecer de entrada o alfa e grosso demais: esse campo e provisorio
         constexpr float COMPLETE_ALPHA = 0.98F;
         // uma reconstrucao espera um quadro que redesenhe a camada inteira; depois disso para de pedir dano
@@ -326,13 +331,17 @@ namespace {
             if (!m_requested)
                 return EInvalidation::None;
             m_uncovered = 0;
+            if (now - m_lastChange > Contour::BURST_GAP)
+                m_burstStart = now;
+            m_lastChange = now;
             if (m_dirty)
                 return EInvalidation::None;
             if (!m_field) {
                 m_dirty = true;
                 return EInvalidation::None;
             }
-            if (now - m_lastBuild < Contour::MIN_REBUILD_INTERVAL) {
+            const bool LIVE = now - m_burstStart < Contour::LIVE_BURST;
+            if (!LIVE && now - m_lastBuild < Contour::MIN_REBUILD_INTERVAL) {
                 m_deferredAt = m_lastBuild + Contour::MIN_REBUILD_INTERVAL;
                 return EInvalidation::Deferred;
             }
@@ -506,7 +515,7 @@ namespace {
         Contour::SBuildKey                                   m_key;
         bool                                                 m_requested = false, m_dirty = false, m_counted = false;
         int                                                  m_uncovered = 0;
-        std::chrono::steady_clock::time_point                m_lastBuild{};
+        std::chrono::steady_clock::time_point                m_lastBuild{}, m_lastChange{}, m_burstStart{};
         std::optional<std::chrono::steady_clock::time_point> m_deferredAt;
     };
 
