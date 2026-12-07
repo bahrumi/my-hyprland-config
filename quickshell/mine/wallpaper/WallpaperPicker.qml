@@ -417,7 +417,6 @@ Scope {
                                     y: win.side === "bottom" ? o : win.side === "top" ? -o : 0
                                 }
                             ]
-                            scale: Math.max(cm.containsMouse ? 0.99 : 0.975, 0.975 + 0.025 * card.emphasis)
 
                             KeyedImage {
                                 id: thumb

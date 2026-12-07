@@ -117,6 +117,12 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-12-07, Claude — Início e seletor de wallpaper sem elástico
+
+- Pedido do usuário: animações do seletor e do Início (Super) simples como a do launcher, sem elástico, sem mudar escala, só movimento.
+- Preferência do usuário (com o pedido dele): `animCfg.use.home` e `use.picker` = a curva do launcher ("Seletor wallpaper", 0.40/0.00/0.20/1.00, 550 ms, sem passar do ponto); saíram `out.home` e `out.picker` (Mola firme), então fechar usa a mesma curva. O alvo "home" também move o painel lateral, a visão geral e a prateleira. Backup do settings.json em `~/.local/state/quickshell-mine/backups/settings.json.bak-20261207-anim`.
+- Código: sem escala nos cartões do seletor (o destaque do centro e o hover ficam na opacidade) e no Início flutuante (só desliza).
+
 ### 2026-12-07, Claude — etapa 3b e vidro na lâmpada mágica
 
 - **3b (Configurações):** a `SettingsWindow` desenha o título da página numa barra fixa que encolhe com a rolagem (26 → 18 px, barra de 56 px, tudo de `pageFlick.contentY`); as pílulas "Nesta página" grudam sob ela; rolar até uma seção compensa a barra. Kit: tokens novos no `SetK` (`iconSize`, `bar`, `fSub`, `fBar`, `hoverA`, `pressA`, `dividerA`; raios do tema), um só estilo de divisória, menos contornos, nada encolheu. Cada página termina num `SetSection "Avançado"` com um `SetExpander "Mais ajustes"` e um `SetGroup` (novo, com `lazy` como o do expander) por origem. `PageBars.tabFor()` leva a busca à aba certa. Corrigido depois do agente: `lazy` dentro de `SetGroup` derrubava o shell (o `SetGroup` ganhou o `lazy`), e saiu o `onSettingsSubChanged` que sobrava da 3a.

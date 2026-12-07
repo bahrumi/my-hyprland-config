@@ -241,7 +241,6 @@ Scope {
                         radius: win.docked ? 0 : Settings.homeRadius + 6
                         color: win.docked ? "transparent" : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, Settings.glass ? Math.min(1, Settings.glassOpacityEff / 100 + 0.08) : 1)
                         border.width: win.docked ? 0 : 1; border.color: Theme.border
-                        scale: win.docked ? 1 : 0.94 + 0.06 * win.pp
                         transformOrigin: Item.Top
                         focus: true
                         Keys.onEscapePressed: { if (root.dialog !== "") root.dialog = ""; else Settings.homeOpen = false }
