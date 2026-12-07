@@ -35,7 +35,12 @@ Singleton {
     }
     Timer { id: stillT; interval: 2500; onTriggered: { const f = root.later; root.later = null; if (f) f() } }
 
+    // com um painel aberto o usuario esta mexendo nele: a foto congelava o painel ate a fusao acabar (trocar o wallpaper,
+    // reabrir o seletor e ve-lo parado e depois "descongelar" num esmaecer). Com um deles aberto as cores trocam direto
+    readonly property bool interacting: Settings.wpPickerOpen || Settings.launcherOpen || Settings.homeOpen || Settings.leftOpen
+    onInteractingChanged: if (interacting) layers.forEach(l => { if (l.busy) l.finish() })
     function run(fn) {
+        if (interacting) { later = null; stillT.stop(); fn(); return }
         if (!still) { later = fn; stillT.restart(); return }
         if (pend) { pend = fn; return }
         const ls = layers.filter(l => l.canFade && !l.busy)
