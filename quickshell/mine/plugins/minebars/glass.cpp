@@ -1,0 +1,1046 @@
+// mine: vidro liquido atras das janelas. Portado do hyprglass (https://github.com/hyprnux/hyprglass, commit 5671438): o caminho de
+// janela de GlassDecoration.cpp, GlassPassElement.cpp, GlassRenderer.cpp, ShaderManager.cpp, BackgroundDamageObserver.cpp e as partes
+// de main.cpp que mantem a cache (impressao da ordem de desenho, geracao da cena), com o preset "pomme" de BuiltInPresets.hpp fixo.
+//
+// BSD 3-Clause License
+//
+// Copyright (c) 2025, Jeremy Trufier
+//
+// Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following
+// conditions are met:
+//
+// 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+//
+// 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer
+//    in the documentation and/or other materials provided with the distribution.
+//
+// 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived
+//    from this software without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT
+// NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL
+// THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+// (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+// INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+// OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+#include "glass.hpp"
+#include "glassShaders.hpp"
+#include "genie.hpp"
+
+#include <hyprland/src/Compositor.hpp>
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
+#include <hyprland/src/desktop/view/window/WindowEffectsController.hpp>
+#include <hyprland/src/desktop/view/WLSurface.hpp>
+#include <hyprland/src/desktop/view/LayerSurface.hpp>
+#include <hyprland/src/desktop/state/FadingOutState.hpp>
+#include <hyprland/src/desktop/rule/windowRule/WindowRuleApplicator.hpp>
+#include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
+#include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
+#include <hyprland/src/managers/eventLoop/EventLoopTimer.hpp>
+#include <hyprland/src/protocols/XDGShell.hpp>
+#include <hyprland/src/protocols/core/Compositor.hpp>
+#include <hyprland/src/protocols/core/Subcompositor.hpp>
+#include <hyprland/src/protocols/types/SurfaceRole.hpp>
+#include <hyprland/src/render/OpenGL.hpp>
+#include <hyprland/src/render/Renderer.hpp>
+#include <hyprland/src/render/Shader.hpp>
+#include <hyprland/src/render/gl/GLFramebuffer.hpp>
+#include <hyprland/src/render/decorations/DecorationPositioner.hpp>
+#include <hyprland/src/state/MonitorState.hpp>
+#include <hyprland/src/state/WorkspaceState.hpp>
+#include <hyprland/src/workspace/HLWorkspace.hpp>
+#include <hyprland/src/event/EventBus.hpp>
+
+#include <GLES3/gl32.h>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <unordered_map>
+#include <unordered_set>
+
+using namespace Render::GL;
+
+namespace {
+    // ---- preset "pomme" (BuiltInPresets.hpp do hyprglass) ----
+    constexpr float BLUR_STRENGTH       = 1.0F;
+    constexpr int   BLUR_ITERATIONS     = 2;
+    constexpr float REFRACTION_STRENGTH = 2.0F;
+    constexpr float REFRACTION_FLOW     = 1.0F;
+    constexpr float REFRACTION_SPREAD   = 1.0F;
+    constexpr float CHROMATIC           = 0.0F;
+    constexpr float FRESNEL_STRENGTH    = 0.1F;
+    constexpr float FRESNEL_TINT        = 0.0F;
+    constexpr uint32_t FRESNEL_COLOR    = 0xffffff00;
+    constexpr float SPECULAR_STRENGTH   = 0.4F;
+    constexpr float SPECULAR_ANGLE      = 0.0F;
+    constexpr float BEVEL_STRENGTH      = 0.5F;
+    constexpr float BEVEL_SIZE          = 4.0F;
+    constexpr float BEVEL_TINT          = 0.5F;
+    constexpr float BEVEL_ANGLE         = 315.0F;
+    constexpr float BEVEL_SHADOW        = 0.0F;
+    constexpr uint32_t BEVEL_COLOR      = 0xffffff00; // o padrao global (o pomme nao muda)
+    constexpr float GLASS_OPACITY       = 1.0F;
+    constexpr float EDGE_THICKNESS      = 0.024F;
+    constexpr float LENS_DISTORTION     = 0.0F;
+    constexpr float NOISE_STRENGTH      = 0.0F; // o padrao global
+
+    struct STone {
+        float    brightness, contrast, saturation, vibrancy, vibrancyDarkness, adaptiveDim, adaptiveBoost;
+        uint32_t tint; // 0xRRGGBBAA
+    };
+    constexpr STone DARK  = {1.1F, 0.9F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0x1a1a1a4a};
+    constexpr STone LIGHT = {0.8F, 1.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0xffffff6a};
+
+    // forca >= 0.35: amostra em meia resolucao; 12 px por unidade de forca, na escala da amostra. O blur_fold do hyprglass nao muda
+    // (6 px, 2 iteracoes): sqrt(2) x 6 passa pouco do limite de 8 amostras do shader e daria as mesmas 2 iteracoes
+    constexpr int   DOWNSCALE   = 2;
+    constexpr float BLUR_RADIUS = BLUR_STRENGTH * 12.0F / DOWNSCALE;
+
+    // windows:live_resample_fps do hyprglass
+    constexpr auto RESAMPLE_INTERVAL = std::chrono::nanoseconds(1'000'000'000 / 30);
+
+    // ---- shaders ----
+#define GLASS_UNIFORMS(X)                                                                                                                                              \
+    X(fullSize) X(invFullSize) X(radii) X(texUVOffset) X(texUVScale) X(refractionStrength) X(noiseStrength) X(chromaticAberration) X(fresnelStrength)                    \
+        X(specularStrength) X(glassOpacity) X(edgeThickness) X(invBezelWidthPx) X(tintColor) X(tintAlpha) X(lensDistortion) X(lensMaxPx) X(brightness) X(contrast)      \
+            X(saturation) X(vibrancy) X(vibrancyDarkness) X(adaptiveDim) X(adaptiveBoost) X(roundingPower) X(invRoundingPower) X(refractionFlow) X(refractionSpread)    \
+                X(fresnelTint) X(bevelStrength) X(bevelSize) X(monitorScale) X(fresnelColor) X(fresnelColorAlpha) X(bevelColor) X(bevelColorAlpha) X(bevelTint)        \
+                    X(bevelAngle) X(bevelShadow) X(specularAngle)
+
+    struct SGlassLoc {
+#define X(n) GLint n = -1;
+        GLASS_UNIFORMS(X)
+#undef X
+    };
+
+    struct SWatched {
+        CHyprSignalListener commit, destroy;
+    };
+
+    struct SState {
+        bool                                                tried = false, ok = false;
+        SP<CShader>                                         glass, blur;
+        SGlassLoc                                           loc;
+        GLint                                               blurDirection = -1, blurRadius = -1;
+        SP<Render::IFramebuffer>                            blurTemp;
+
+        std::vector<WP<CMineGlass>>                         decos;
+        std::vector<CHyprSignalListener>                    listeners;
+        std::unordered_map<WP<CWLSurfaceResource>, SWatched> watched;
+        SP<CEventLoopTimer>                                 timer;
+
+        // geracao da cena por monitor: muda quando o que fica atras das janelas pode ter mudado sem commit (ordem, posicao, workspace)
+        std::unordered_map<MONITORID, uint64_t>             generation;
+        struct SPrint {
+            size_t running = 0, last = 0;
+        };
+        std::unordered_map<MONITORID, SPrint> prints;
+        std::unordered_set<const void*>       folded; // janelas ja na impressao deste quadro
+        // mine: ordem de desenho do ultimo quadro de cada janela (maior = mais acima): o commit de uma janela acima nao muda o fundo
+        std::unordered_map<const void*, uint64_t> order;
+        uint64_t                                  orderSeq = 0;
+        uint64_t                              frameSerial = 0;
+        Render::CRenderPass*                  windowPass  = nullptr; // o passe da janela em RENDER_PRE_WINDOW
+        bool                                  seenOn      = false;   // as chaves na ultima conferida
+        std::string                           seenTheme;
+    } S;
+
+    uint64_t generationOf(const PHLMONITOR& m) {
+        if (!m)
+            return 0;
+        const auto IT = S.generation.find(m->m_id);
+        return IT == S.generation.end() ? 0 : IT->second;
+    }
+
+    void bump(const PHLMONITOR& m) {
+        if (m)
+            S.generation[m->m_id]++;
+    }
+
+    void bumpWindow(const PHLWINDOW& w) {
+        if (w)
+            bump(w->m_monitor.lock());
+    }
+
+    void bumpAll() {
+        for (const auto& m : State::monitorState()->monitors())
+            bump(m);
+    }
+
+    template <typename T, typename... R>
+    void fold(size_t& seed, const T& v, const R&... rest) {
+        seed ^= std::hash<T>{}(v) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
+        if constexpr (sizeof...(rest) > 0)
+            fold(seed, rest...);
+    }
+
+    void foldVec(size_t& seed, const Vector2D& v) {
+        fold(seed, v.x, v.y);
+    }
+
+    CMineGlass* glassOf(const PHLWINDOW& w) {
+        for (const auto& d : S.decos)
+            if (d && d->owner() == w)
+                return d.get();
+        return nullptr;
+    }
+
+    GLuint fbId(const SP<Render::IFramebuffer>& fb) {
+        const auto GL = dynamic_cast<CGLFramebuffer*>(fb.get());
+        return GL ? GL->getFBID() : 0;
+    }
+
+    // um desenho que nao e o quadro do proprio monitor: copia de tela, foto da janela, captura de workspace (RenderGuards.hpp)
+    bool foreign(Render::CRenderContext& ctx) {
+        if (ctx.m_renderingCapture || ctx.m_renderingSnapshot)
+            return true;
+        if (ctx.m_data.mainFB && ctx.m_data.currentFB != ctx.m_data.mainFB)
+            return true;
+        return ctx.m_data.renderModif.enabled && !ctx.m_data.renderModif.modifs.empty();
+    }
+
+    bool compileShaders() {
+        if (S.tried)
+            return S.ok;
+        S.tried = true;
+        S.glass = makeShared<CShader>();
+        S.blur  = makeShared<CShader>();
+        // dynamic: um shader recusado pelo driver devolve false em vez de derrubar o compositor
+        if (!S.glass->createProgram(g_pHyprOpenGL->m_shaders->TEXVERTSRC, GlassShaders::GLASS, true) ||
+            !S.blur->createProgram(g_pHyprOpenGL->m_shaders->TEXVERTSRC, GlassShaders::BLUR, true)) {
+            HyprlandAPI::addNotification(PHANDLE, "[minebars] o shader do vidro nao compilou; o vidro fica desligado ate o plugin recarregar",
+                                         CHyprColor{1.0, 0.2, 0.2, 1.0}, 5000);
+            return false;
+        }
+        const auto P = S.glass->program();
+#define X(n) S.loc.n = glGetUniformLocation(P, #n);
+        GLASS_UNIFORMS(X)
+#undef X
+        S.blurDirection = glGetUniformLocation(S.blur->program(), "direction");
+        S.blurRadius    = glGetUniformLocation(S.blur->program(), "blurRadius");
+        S.ok            = true;
+        return true;
+    }
+
+    // ---- GlassRenderer ----
+    Glass::SSampleMap sampleMapFor(const CBox& box, const Vector2D& fbSize, int downscale) {
+        // so a parte da caixa dentro do quadro tem pixels; o tamanho nao segue a posicao (sem realocar a amostra na borda da tela)
+        const auto   bounded = [](double v, double lo, double hi) { return v > lo ? std::min(v, hi) : lo; };
+        const double LEFT    = bounded(box.x, 0.0, fbSize.x);
+        const double TOP     = bounded(box.y, 0.0, fbSize.y);
+        const double RIGHT   = bounded(box.x + box.width, LEFT, fbSize.x);
+        const double BOTTOM  = bounded(box.y + box.height, TOP, fbSize.y);
+        const double WIDTH   = bounded(box.width, 0.0, fbSize.x);
+        const double HEIGHT  = bounded(box.height, 0.0, fbSize.y);
+        constexpr int P      = Glass::SAMPLE_PADDING_PX;
+
+        Glass::SSampleMap map;
+        map.fullWidth  = sc<int>(WIDTH) + 2 * P;
+        map.fullHeight = sc<int>(HEIGHT) + 2 * P;
+        map.srcX0      = sc<int>(bounded(box.x, 0.0, fbSize.x - WIDTH)) - P;
+        map.srcY0      = sc<int>(bounded(box.y, 0.0, fbSize.y - HEIGHT)) - P;
+        map.srcX1      = map.srcX0 + map.fullWidth;
+        map.srcY1      = map.srcY0 + map.fullHeight;
+        map.readX0     = std::max(map.srcX0, sc<int>(LEFT) - P);
+        map.readY0     = std::max(map.srcY0, sc<int>(TOP) - P);
+        map.readX1     = std::min(map.srcX1, sc<int>(RIGHT) + P);
+        map.readY1     = std::min(map.srcY1, sc<int>(BOTTOM) + P);
+        map.width      = std::max(1, map.fullWidth / downscale);
+        map.height     = std::max(1, map.fullHeight / downscale);
+        map.scaleX     = sc<float>(map.width) / map.fullWidth;
+        map.scaleY     = sc<float>(map.height) / map.fullHeight;
+        map.uvScale    = {box.width / map.fullWidth, box.height / map.fullHeight};
+        map.uvOffset   = {(box.x - map.srcX0) / map.fullWidth, (box.y - map.srcY0) / map.fullHeight};
+        return map;
+    }
+
+    // todo pixel que a amostra le foi redesenhado neste quadro (fora do dano o quadro ainda tem o quadro anterior, com o proprio vidro)
+    bool sampleCovered(const CBox& box, const SP<Render::IFramebuffer>& fb, const CRegion& damage) {
+        if (!fb)
+            return false;
+        const auto   MAP = sampleMapFor(box, fb->m_size, 1);
+        const double X1 = std::max<double>(MAP.readX0, 0.0), Y1 = std::max<double>(MAP.readY0, 0.0);
+        const double X2 = std::min<double>(MAP.readX1, fb->m_size.x), Y2 = std::min<double>(MAP.readY1, fb->m_size.y);
+        if (X2 <= X1 || Y2 <= Y1)
+            return true;
+        return CRegion(CBox{X1, Y1, X2 - X1, Y2 - Y1}).subtract(damage).empty();
+    }
+
+    void sampleBackground(SP<Render::IFramebuffer>& sample, const SP<Render::IFramebuffer>& source, const CBox& box, Glass::SSampleMap& out) {
+        const auto MAP = sampleMapFor(box, source->m_size, DOWNSCALE);
+        if (!sample)
+            sample = g_pHyprRenderer->createFB("minebars-glass-sample");
+        // o formato segue o quadro do monitor (muda com cm/profundidade)
+        if (sample->m_size.x != MAP.width || sample->m_size.y != MAP.height || sample->m_drmFormat != source->m_drmFormat)
+            sample->alloc(MAP.width, MAP.height, source->m_drmFormat);
+
+        int srcX0 = MAP.readX0, srcX1 = MAP.readX1, srcY0 = MAP.readY0, srcY1 = MAP.readY1;
+        const int FBW = sc<int>(source->m_size.x), FBH = sc<int>(source->m_size.y);
+        int       dstX0 = sc<int>((srcX0 - MAP.srcX0) * MAP.scaleX), dstY0 = sc<int>((srcY0 - MAP.srcY0) * MAP.scaleY);
+        int       dstX1 = MAP.width - sc<int>((MAP.srcX1 - srcX1) * MAP.scaleX);
+        int       dstY1 = MAP.height - sc<int>((MAP.srcY1 - srcY1) * MAP.scaleY);
+        bool      clamped = dstX0 > 0 || dstY0 > 0 || dstX1 < MAP.width || dstY1 < MAP.height;
+        if (srcX0 < 0) {
+            dstX0 += sc<int>(-srcX0 * MAP.scaleX);
+            srcX0   = 0;
+            clamped = true;
+        }
+        if (srcY0 < 0) {
+            dstY0 += sc<int>(-srcY0 * MAP.scaleY);
+            srcY0   = 0;
+            clamped = true;
+        }
+        if (srcX1 > FBW) {
+            dstX1 -= sc<int>((srcX1 - FBW) * MAP.scaleX);
+            srcX1   = FBW;
+            clamped = true;
+        }
+        if (srcY1 > FBH) {
+            dstY1 -= sc<int>((srcY1 - FBH) * MAP.scaleY);
+            srcY1   = FBH;
+            clamped = true;
+        }
+        out = MAP;
+
+        // o corte do dano do passe vaza para ca e cortaria a copia
+        g_pHyprOpenGL->setCapStatus(GL_SCISSOR_TEST, false);
+        if (glIsEnabled(GL_SCISSOR_TEST))
+            glDisable(GL_SCISSOR_TEST);
+        // perto da borda da tela a copia nao cobre a amostra inteira: o resto sairia com lixo da GPU
+        if (clamped) {
+            g_pHyprOpenGL->bindFramebuffer(GL_FRAMEBUFFER, fbId(sample));
+            glClearColor(0.0F, 0.0F, 0.0F, 0.0F);
+            glClear(GL_COLOR_BUFFER_BIT);
+        }
+        g_pHyprOpenGL->bindFramebuffer(GL_READ_FRAMEBUFFER, fbId(source));
+        g_pHyprOpenGL->bindFramebuffer(GL_DRAW_FRAMEBUFFER, fbId(sample));
+        glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    }
+
+    // gaussiano em 2 passes (horizontal e vertical) por iteracao, ida e volta com o buffer compartilhado
+    void blurBackground(const SP<Render::IFramebuffer>& sample, const SP<Render::IFramebuffer>& caller) {
+        const int W = sc<int>(sample->m_size.x), H = sc<int>(sample->m_size.y);
+        if (!S.blurTemp)
+            S.blurTemp = g_pHyprRenderer->createFB("minebars-glass-blur");
+        if (S.blurTemp->m_size.x != W || S.blurTemp->m_size.y != H || S.blurTemp->m_drmFormat != sample->m_drmFormat)
+            S.blurTemp->alloc(W, H, sample->m_drmFormat);
+        if (!S.blurTemp->isAllocated() || !S.blurTemp->getTexture() || !sample->getTexture())
+            return;
+
+        static constexpr std::array<float, 9> FULLSCREEN = {2.0F, 0.0F, 0.0F, 0.0F, 2.0F, 0.0F, -1.0F, -1.0F, 1.0F};
+
+        g_pHyprRenderer->blend(false);
+        if (glIsEnabled(GL_SCISSOR_TEST))
+            glDisable(GL_SCISSOR_TEST);
+        g_pHyprOpenGL->setCapStatus(GL_STENCIL_TEST, false);
+        if (glIsEnabled(GL_STENCIL_TEST))
+            glDisable(GL_STENCIL_TEST);
+
+        auto shader = g_pHyprOpenGL->useShader(S.blur);
+        shader->setUniformMatrix3fv(SHADER_PROJ, 1, GL_FALSE, FULLSCREEN);
+        shader->setUniformInt(SHADER_TEX, 0);
+        glUniform1f(S.blurRadius, BLUR_RADIUS);
+        glBindVertexArray(shader->getUniformLocation(SHADER_SHADER_VAO));
+        g_pHyprOpenGL->setViewport(0, 0, W, H);
+        g_pHyprOpenGL->setActiveTexture(GL_TEXTURE0);
+
+        for (int i = 0; i < BLUR_ITERATIONS; i++) {
+            g_pHyprOpenGL->bindFramebuffer(GL_FRAMEBUFFER, fbId(S.blurTemp));
+            sample->getTexture()->bind();
+            glUniform2f(S.blurDirection, 1.0F / W, 0.0F);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+            g_pHyprOpenGL->bindFramebuffer(GL_FRAMEBUFFER, fbId(sample));
+            S.blurTemp->getTexture()->bind();
+            glUniform2f(S.blurDirection, 0.0F, 1.0F / H);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        }
+
+        // o estado de cada fronteira de elemento do Hyprland
+        g_pHyprRenderer->blend(true);
+        g_pHyprOpenGL->bindFramebuffer(GL_FRAMEBUFFER, fbId(caller));
+        glBindVertexArray(0);
+        g_pHyprOpenGL->setViewport(0, 0, sc<int>(caller->m_size.x), sc<int>(caller->m_size.y));
+    }
+
+    void color3(GLint loc, uint32_t c) {
+        glUniform3f(loc, ((c >> 24) & 0xFF) / 255.0F, ((c >> 16) & 0xFF) / 255.0F, ((c >> 8) & 0xFF) / 255.0F);
+    }
+
+    float alphaOf(uint32_t c) {
+        return (c & 0xFF) / 255.0F;
+    }
+
+    void applyGlass(Render::CRenderContext& ctx, const SP<Render::IFramebuffer>& sample, const SP<Render::IFramebuffer>& target, const CBox& box, float alpha,
+                    float radius, float roundingPower, const Glass::SSampleMap& map, float monitorScale, bool dark) {
+        const auto& L = S.loc;
+        const auto& T = dark ? DARK : LIGHT;
+
+        Mat3x3 glMatrix = g_pHyprRenderer->projectBoxToTarget(ctx, box);
+        glMatrix.transpose();
+
+        g_pHyprOpenGL->bindFramebuffer(GL_FRAMEBUFFER, fbId(target));
+        g_pHyprOpenGL->setActiveTexture(GL_TEXTURE0);
+        sample->getTexture()->bind();
+
+        auto shader = g_pHyprOpenGL->useShader(S.glass);
+        shader->setUniformMatrix3fv(SHADER_PROJ, 1, GL_FALSE, glMatrix.getMatrix());
+        shader->setUniformInt(SHADER_TEX, 0);
+
+        // um rounding_power de regra passa do limite [2, 10] do Hyprland; <= 0 e NaN no SDF
+        const float POWER  = std::max(roundingPower, 1.0F);
+        const float MINDIM = sc<float>(std::min(box.w, box.h));
+        glUniform2f(L.fullSize, box.w, box.h);
+        glUniform2f(L.invFullSize, 1.0F / box.w, 1.0F / box.h);
+        glUniform1f(L.roundingPower, POWER);
+        glUniform1f(L.invRoundingPower, 1.0F / POWER);
+        glUniform4f(L.radii, radius, radius, radius, radius);
+        glUniform1f(L.invBezelWidthPx, 1.0F / std::max(EDGE_THICKNESS * MINDIM, 1e-4F));
+        glUniform1f(L.lensMaxPx, LENS_DISTORTION * MINDIM * 0.006F);
+        glUniform1f(L.refractionStrength, REFRACTION_STRENGTH);
+        glUniform1f(L.noiseStrength, NOISE_STRENGTH);
+        glUniform1f(L.chromaticAberration, CHROMATIC);
+        glUniform1f(L.fresnelStrength, FRESNEL_STRENGTH);
+        glUniform1f(L.specularStrength, SPECULAR_STRENGTH);
+        glUniform1f(L.specularAngle, SPECULAR_ANGLE);
+        glUniform1f(L.glassOpacity, GLASS_OPACITY * alpha);
+        glUniform1f(L.edgeThickness, EDGE_THICKNESS);
+        glUniform1f(L.lensDistortion, LENS_DISTORTION);
+        glUniform1f(L.refractionFlow, REFRACTION_FLOW);
+        glUniform1f(L.refractionSpread, REFRACTION_SPREAD);
+        glUniform1f(L.fresnelTint, FRESNEL_TINT);
+        glUniform1f(L.bevelStrength, BEVEL_STRENGTH);
+        glUniform1f(L.bevelSize, BEVEL_SIZE);
+        glUniform1f(L.bevelTint, BEVEL_TINT);
+        glUniform1f(L.bevelAngle, BEVEL_ANGLE);
+        glUniform1f(L.bevelShadow, BEVEL_SHADOW);
+        glUniform1f(L.monitorScale, monitorScale);
+        color3(L.fresnelColor, FRESNEL_COLOR);
+        glUniform1f(L.fresnelColorAlpha, alphaOf(FRESNEL_COLOR));
+        color3(L.bevelColor, BEVEL_COLOR);
+        glUniform1f(L.bevelColorAlpha, alphaOf(BEVEL_COLOR));
+        glUniform1f(L.brightness, T.brightness);
+        glUniform1f(L.contrast, T.contrast);
+        glUniform1f(L.saturation, T.saturation);
+        glUniform1f(L.vibrancy, T.vibrancy);
+        glUniform1f(L.vibrancyDarkness, T.vibrancyDarkness);
+        glUniform1f(L.adaptiveDim, T.adaptiveDim);
+        glUniform1f(L.adaptiveBoost, T.adaptiveBoost);
+        color3(L.tintColor, T.tint);
+        glUniform1f(L.tintAlpha, alphaOf(T.tint));
+        glUniform2f(L.texUVOffset, map.uvOffset.x, map.uvOffset.y);
+        glUniform2f(L.texUVScale, map.uvScale.x, map.uvScale.y);
+
+        glBindVertexArray(shader->getUniformLocation(SHADER_SHADER_VAO));
+
+        // so o dano chega a tela, e o dano do elemento cobre tudo onde o vidro aparece
+        const CBox EXT = ctx.m_data.damage.copy().intersect(box).getExtents();
+        g_pHyprOpenGL->scissor(ctx, EXT.w > 0 && EXT.h > 0 ? EXT : box, ctx.m_data.transformDamage);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        g_pHyprOpenGL->scissor(ctx, nullptr);
+    }
+
+    // ---- observador de commits (BackgroundDamageObserver.cpp) ----
+    constexpr int MAX_TREE_DEPTH = 64;
+
+    // a raiz da arvore da superficie: a janela, a camada ou o popup de cima de uma cadeia de popups de camada
+    SP<CWLSurfaceResource> ownerRoot(SP<CWLSurfaceResource> res) {
+        for (int depth = 0; res && depth < MAX_TREE_DEPTH; ++depth) {
+            const auto ROLE = res->m_role;
+            if (ROLE->role() == SURFACE_ROLE_SUBSURFACE) {
+                const auto SUB = sc<CSubsurfaceRole*>(ROLE.get())->m_subsurface.lock();
+                if (!SUB)
+                    return nullptr;
+                res = SUB->m_parent.lock();
+                continue;
+            }
+            if (ROLE->role() == SURFACE_ROLE_XDG_SHELL) {
+                const auto XDG   = sc<CXDGSurfaceRole*>(ROLE.get())->m_xdgSurface.lock();
+                const auto POPUP = XDG ? XDG->m_popup.lock() : nullptr;
+                if (!POPUP)
+                    return res;
+                const auto PARENT = POPUP->m_parent.lock();
+                if (!PARENT)
+                    return res;
+                res = PARENT->m_surface.lock();
+                continue;
+            }
+            return res;
+        }
+        return nullptr;
+    }
+
+    void onCommit(const SP<CWLSurfaceResource>& res) {
+        if (S.decos.empty() || !g_pGlobalState->config.glassEnabled->value())
+            return;
+        // o mesmo bit que o Hyprland testa: commit sem dano nao muda nada atras de ninguem
+        if (!res->m_current.updated.bits.damage)
+            return;
+        const auto WLS = Desktop::View::CWLSurface::fromResource(res);
+        if (!WLS)
+            return;
+        const auto VIEW = WLS->view();
+        if (!VIEW || VIEW->type() == Desktop::View::VIEW_TYPE_LOCK_SCREEN)
+            return;
+
+        const auto ROOTWLS = Desktop::View::CWLSurface::fromResource(ownerRoot(res));
+        const auto ROOT    = ROOTWLS ? ROOTWLS->view() : nullptr;
+        // mine: camadas de cima (top e overlay) sao desenhadas sobre todas as janelas: nada delas fica atras de um vidro
+        if (ROOT && ROOT->type() == Desktop::View::VIEW_TYPE_LAYER_SURFACE)
+            if (const auto LS = Desktop::View::CLayerSurface::fromView(ROOT); LS && LS->m_layer >= 2)
+                return;
+
+        auto owner = Desktop::View::CWindow::fromView(VIEW);
+        if (!owner && ROOT)
+            owner = Desktop::View::CWindow::fromView(ROOT);
+        // janela que nao aparece nao desenha nada
+        if (owner) {
+            if (!owner->mapped())
+                return;
+            if (VIEW->type() == Desktop::View::VIEW_TYPE_WINDOW && owner->isHidden())
+                return;
+            if (owner->m_workspace && !owner->m_workspace->visible())
+                return;
+        }
+
+        const auto BOX = WLS->getSurfaceBoxGlobal();
+        if (!BOX)
+            return;
+        CRegion damage = WLS->computeDamage(BOX);
+        if (const auto W = Desktop::View::CWindow::fromView(VIEW); W && W->backend().isX11() && W->backend().surfaceScale() != 1.F)
+            damage.scale(1.0 / W->backend().surfaceScale());
+        if (damage.empty())
+            damage = CRegion(CBox{0.0, 0.0, BOX->w, BOX->h});
+        damage.translate(BOX->pos());
+        const CBox DAMAGED = damage.getExtents();
+
+        const auto ABOVE = owner ? S.order.find(owner.get()) : S.order.end();
+        for (const auto& d : S.decos) {
+            if (!d)
+                continue;
+            const auto W = d->owner();
+            // o que a propria janela desenha (popups e subsuperficies tambem) fica sobre o vidro, nao atras
+            if (!W || W == owner)
+                continue;
+            // mine: janela desenhada depois desta no ultimo quadro fica por cima dela
+            if (ABOVE != S.order.end())
+                if (const auto MINE = S.order.find(W.get()); MINE != S.order.end() && ABOVE->second > MINE->second)
+                    continue;
+            const auto M = W->m_monitor.lock();
+            CBox       padded = W->getWindowMainSurfaceBox();
+            const auto EXT    = g_pDecorationPositioner->getWindowDecorationReserved(W);
+            padded = CBox{padded.x - EXT.topLeft.x, padded.y - EXT.topLeft.y, padded.w + EXT.topLeft.x + EXT.bottomRight.x, padded.h + EXT.topLeft.y + EXT.bottomRight.y};
+            padded.translate(W->presentation().floatingOffset()).expand(Glass::SAMPLE_PADDING_PX / (M ? M->m_scale : 1.F));
+            if (padded.overlaps(DAMAGED))
+                d->markDirty();
+        }
+    }
+
+    void watch(const SP<CWLSurfaceResource>& res) {
+        if (!res)
+            return;
+        const WP<CWLSurfaceResource> KEY = res;
+        if (S.watched.contains(KEY))
+            return;
+        const auto WLS = Desktop::View::CWLSurface::fromResource(res);
+        if (!WLS)
+            return;
+        auto& e  = S.watched[KEY];
+        e.commit = res->m_events.commit.listen([KEY] {
+            if (const auto R = KEY.lock())
+                onCommit(R);
+        });
+        // apagar de dentro do sinal e seguro: quem emite segura uma referencia forte
+        e.destroy = WLS->m_events.destroy.listen([KEY] { S.watched.erase(KEY); });
+    }
+
+    void flushDeferred() {
+        const auto NOW = std::chrono::steady_clock::now();
+        for (const auto& d : S.decos)
+            if (d)
+                d->flushDeferred(NOW);
+    }
+
+    void deferResample(std::chrono::steady_clock::time_point deadline) {
+        if (!g_pEventLoopManager)
+            return;
+        const auto DELAY = std::max(deadline - std::chrono::steady_clock::now(), std::chrono::steady_clock::duration::zero());
+        if (!S.timer) {
+            S.timer = makeShared<CEventLoopTimer>(DELAY, [](SP<CEventLoopTimer>, void*) { flushDeferred(); }, nullptr);
+            g_pEventLoopManager->addTimer(S.timer);
+            return;
+        }
+        if (S.timer->armed() && S.timer->leftUs() <= std::chrono::duration_cast<std::chrono::microseconds>(DELAY).count())
+            return;
+        S.timer->updateTimeout(DELAY);
+    }
+
+    // ---- impressao da ordem de desenho: janelas que andam, aparecem ou somem mudam o fundo das outras sem commit ----
+    void foldFadeouts(const PHLMONITOR& m, size_t& seed) {
+        for (const auto& f : Desktop::fadingOutState()->fadeouts()) {
+            if (!f || f->monitor() != m)
+                continue;
+            const auto B = f->renderBox();
+            fold(seed, (const void*)f.get(), f->alpha(), B.x, B.y, B.w, B.h);
+        }
+    }
+
+    void foldWindow(Render::CRenderContext& ctx) {
+        // com o vidro desligado, nada a manter (ao ligar, a impressao muda uma vez e todos amostram)
+        if (!g_pGlobalState->config.glassEnabled->value() || foreign(ctx) || ctx.m_data.projectionType != Render::RPT_MONITOR)
+            return;
+        const auto W = ctx.m_data.currentWindow.lock();
+        const auto M = ctx.m_data.pMonitor.lock();
+        if (!W || !M || !S.folded.insert(W.get()).second)
+            return;
+        S.order[W.get()] = ++S.orderSeq;
+        const auto WS     = W->m_workspace;
+        const auto OFFSET = WS && !(W->m_state & Desktop::View::WINDOW_STATE_PINNED) ? WS->m_renderOffset->value() : Vector2D();
+        auto&      seed   = S.prints[M->m_id].running;
+        fold(seed, (const void*)W.get(), W->presentation().alphaValue(Desktop::View::WINDOW_ALPHA_FADE), W->presentation().alphaValue(Desktop::View::WINDOW_ALPHA_ACTIVE),
+             sc<int>(Fullscreen::controller()->getFullscreenModes(W).internal));
+        foldVec(seed, W->positionAnimation()->value());
+        foldVec(seed, W->sizeAnimation()->value());
+        foldVec(seed, OFFSET);
+    }
+
+    void onStage(const Event::SRenderStageEvent& e) {
+        switch (e.stage) {
+            case RENDER_BEGIN:
+                ++S.frameSerial;
+                S.windowPass = nullptr;
+                S.folded.clear();
+                if (e.monitor) {
+                    auto& p   = S.prints[e.monitor->m_id];
+                    p.running = 0;
+                    foldFadeouts(e.monitor, p.running);
+                }
+                break;
+            case RENDER_PRE_WINDOW:
+                if (e.context) {
+                    // antes de qualquer saida: o vidro de uma janela deformada vai para este passe, nao para o redirecionado (vazio)
+                    S.windowPass = &Render::IHyprRenderer::currentPass(e.context->get());
+                    foldWindow(e.context->get());
+                }
+                break;
+            case RENDER_POST_WINDOW: S.windowPass = nullptr; break;
+            // antes do passe rodar: uma mudanca aqui ja vale para as amostras deste quadro
+            case RENDER_LAST_MOMENT:
+                if (e.monitor) {
+                    auto& p = S.prints[e.monitor->m_id];
+                    if (p.running != p.last) {
+                        bump(e.monitor);
+                        p.last = p.running;
+                    }
+                }
+                break;
+            case RENDER_POST: S.windowPass = nullptr; break;
+            default: break;
+        }
+    }
+
+    // o hyprctl eval nao recarrega a config: as chaves do vidro sao conferidas a cada refresh de propriedades. Janelas em outros
+    // workspaces tambem largam o no_blur ao desligar
+    void configChanged(bool force) {
+        const bool        ON    = g_pGlobalState->config.glassEnabled->value();
+        const std::string THEME = g_pGlobalState->config.glassTheme->value();
+        if (!force && ON == S.seenOn && THEME == S.seenTheme)
+            return;
+        S.seenOn    = ON;
+        S.seenTheme = THEME;
+        for (const auto& d : S.decos)
+            if (d)
+                d->refresh();
+    }
+
+    bool anyWorkspaceAnimating(const PHLMONITOR& m) {
+        for (const auto& ws : State::workspaceState()->workspaces()) {
+            if (ws->m_monitor != m)
+                continue;
+            if (ws->m_renderOffset->isBeingAnimated() || ws->m_alpha->isBeingAnimated())
+                return true;
+        }
+        return false;
+    }
+}
+
+// ---- Glass ----
+
+bool Glass::wanted(PHLWINDOW w) {
+    if (!g_pGlobalState->config.glassEnabled->value() || !validMapped(w))
+        return false;
+    if (w->m_ruleApplicator && w->m_ruleApplicator->m_tagKeeper.isTagged("mine_noglass"))
+        return false;
+    // nada atras de uma janela opaca aparece (skip_opaque_windows do hyprglass, ligado por padrao); a barra dela fica com o desfoque
+    if (w->presentation().opaque())
+        return false;
+    return Fullscreen::controller()->getFullscreenModes(w).internal != Fullscreen::FSMODE_FULLSCREEN;
+}
+
+void Glass::init() {
+    auto& l = S.listeners;
+    l.push_back(Event::bus()->m_events.render.stage.listen([](Event::SRenderStageEvent e) { onStage(e); }));
+    l.push_back(Event::bus()->m_events.window.open.listen([](PHLWINDOW w) {
+        bumpWindow(w);
+        // a superficie de uma janela XWayland so fica associada no mapeamento
+        if (w && w->wlSurface())
+            watch(w->wlSurface()->resource());
+    }));
+    l.push_back(Event::bus()->m_events.window.close.listen([](PHLWINDOW w) {
+        bumpWindow(w);
+        if (w)
+            S.order.erase(w.get());
+    }));
+    l.push_back(Event::bus()->m_events.window.active.listen([](PHLWINDOW w, Desktop::eFocusReason) { bumpWindow(w); }));
+    l.push_back(Event::bus()->m_events.window.moveToWorkspace.listen([](PHLWINDOW w, PHLWORKSPACE) { bumpWindow(w); }));
+    l.push_back(Event::bus()->m_events.window.fullscreen.listen([](PHLWINDOW w) {
+        bumpWindow(w);
+        if (const auto G = glassOf(w))
+            G->refresh();
+    }));
+    // a tag mine_noglass
+    l.push_back(Event::bus()->m_events.window.updateRules.listen([](PHLWINDOW w) {
+        if (const auto G = glassOf(w))
+            G->refresh();
+    }));
+    l.push_back(Event::bus()->m_events.workspace.active.listen([](PHLWORKSPACE ws) {
+        if (ws)
+            bump(ws->m_monitor.lock());
+    }));
+    l.push_back(Event::bus()->m_events.layer.opened.listen([](PHLLS ls) {
+        if (ls)
+            bump(ls->m_monitor.lock());
+    }));
+    l.push_back(Event::bus()->m_events.layer.closed.listen([](PHLLS ls) {
+        if (ls)
+            bump(ls->m_monitor.lock());
+    }));
+    // transformacao, escala ou modo: os pixels atras de caixas iguais mudaram
+    l.push_back(Event::bus()->m_events.monitor.layoutChanged.listen([] { bumpAll(); }));
+    l.push_back(Event::bus()->m_events.config.reloaded.listen([] { configChanged(true); }));
+    l.push_back(Event::bus()->m_events.config.props_refreshed.listen([](bool) { configChanged(false); }));
+    // janelas, camadas, popups e subsuperficies
+    l.push_back(Event::bus()->m_events.view.create.listen([](PHLVIEW v) {
+        if (v)
+            watch(v->resource());
+    }));
+    if (PROTO::compositor)
+        PROTO::compositor->forEachSurface([](SP<CWLSurfaceResource> res) {
+            const auto WLS = Desktop::View::CWLSurface::fromResource(res);
+            if (WLS && WLS->view())
+                watch(res);
+        });
+}
+
+void Glass::attach(PHLWINDOW w) {
+    if (!w || glassOf(w))
+        return;
+    auto deco    = makeShared<CMineGlass>(w);
+    deco->m_self = deco;
+    S.decos.emplace_back(deco);
+    HyprlandAPI::addWindowDecoration(PHANDLE, w, deco);
+}
+
+void Glass::exit() {
+    S.listeners.clear();
+    S.watched.clear();
+    if (S.timer) {
+        S.timer->cancel();
+        if (g_pEventLoopManager)
+            g_pEventLoopManager->removeTimer(S.timer);
+        S.timer.reset();
+    }
+    S.windowPass = nullptr;
+    S.order.clear();
+    if (S.glass)
+        S.glass->destroy();
+    if (S.blur)
+        S.blur->destroy();
+    S.glass.reset();
+    S.blur.reset();
+    S.blurTemp.reset();
+    S.tried = S.ok = false;
+}
+
+// ---- CMineGlass ----
+
+CMineGlass::CMineGlass(PHLWINDOW w) : IHyprWindowDecoration(w), m_window(w) {
+    ;
+}
+
+CMineGlass::~CMineGlass() {
+    std::erase_if(S.decos, [this](const auto& d) { return !d || d.get() == this; });
+    syncNoBlur(false);
+}
+
+PHLWINDOW CMineGlass::owner() const {
+    return m_window.lock();
+}
+
+// o vidro substitui o desfoque do Hyprland nesta janela: com ele, a translucidez da janela seria composta sobre a copia de desfoque
+// feita antes das decoracoes (blur:new_optimizations), e o vidro sumiria
+void CMineGlass::syncNoBlur(bool on) {
+    const auto W = m_window.lock();
+    if (!W || !W->m_ruleApplicator)
+        return;
+    if (on) {
+        // uma troca de tela cheia reaplica as regras e pode tirar o nosso valor
+        if (m_noBlur && W->m_ruleApplicator->noBlur().valueOrDefault())
+            return;
+        W->m_ruleApplicator->noBlur().set(true, Desktop::Types::PRIORITY_SET_PROP);
+        m_noBlur = true;
+        damageEntire();
+    } else if (m_noBlur) {
+        W->m_ruleApplicator->noBlur().unset(Desktop::Types::PRIORITY_SET_PROP);
+        m_noBlur = false;
+        damageEntire();
+    }
+}
+
+void CMineGlass::refresh() {
+    const auto W = m_window.lock();
+    syncNoBlur(W && Glass::wanted(W));
+    m_dirty = true;
+    damageEntire();
+}
+
+SDecorationPositioningInfo CMineGlass::getPositioningInfo() {
+    SDecorationPositioningInfo info;
+    info.priority       = 10000;
+    info.policy         = DECORATION_POSITION_ABSOLUTE;
+    info.desiredExtents = {{0, 0}, {0, 0}};
+    return info;
+}
+
+void CMineGlass::onPositioningReply(const SDecorationPositioningReply&) {
+    ;
+}
+
+eDecorationType CMineGlass::getDecorationType() {
+    return DECORATION_CUSTOM;
+}
+
+eDecorationLayer CMineGlass::getDecorationLayer() {
+    return DECORATION_LAYER_BOTTOM; // antes da barra (UNDER) e do conteudo
+}
+
+uint64_t CMineGlass::getDecorationFlags() {
+    return DECORATION_NON_SOLID;
+}
+
+std::string CMineGlass::getDisplayName() {
+    return "MineGlass";
+}
+
+std::optional<CBox> CMineGlass::glassBox(PHLMONITOR monitor) const {
+    const auto W = m_window.lock();
+    if (!W || !monitor)
+        return std::nullopt;
+    const auto WS     = W->m_workspace;
+    const auto OFFSET = WS && !(W->m_state & Desktop::View::WINDOW_STATE_PINNED) ? WS->m_renderOffset->value() : Vector2D();
+    // a barra (e o que mais reservar espaco) fica fora da caixa da janela; o vidro passa por baixo dela
+    const auto EXT = g_pDecorationPositioner->getWindowDecorationReserved(W);
+    CBox       box = W->getWindowMainSurfaceBox();
+    box            = CBox{box.x - EXT.topLeft.x, box.y - EXT.topLeft.y, box.w + EXT.topLeft.x + EXT.bottomRight.x, box.h + EXT.topLeft.y + EXT.bottomRight.y};
+    box.translate(OFFSET).translate(-monitor->m_position + W->presentation().floatingOffset()).scale(monitor->m_scale).round();
+    if (!std::isfinite(box.x) || !std::isfinite(box.y) || !std::isfinite(box.w) || !std::isfinite(box.h))
+        return std::nullopt;
+    return box;
+}
+
+void CMineGlass::draw(Render::CRenderContext& ctx, PHLMONITOR monitor, const float& a, const Render::SWindowRenderPresentation&) {
+    const auto W  = m_window.lock();
+    const bool ON = W && Glass::wanted(W);
+    syncNoBlur(ON);
+    if (!ON || !monitor || foreign(ctx))
+        return;
+    // a lampada magica encolhe a janela ate a dock: um vidro do tamanho dela ficaria parado atras
+    if (Genie::active(W))
+        return;
+
+    CMineGlassPassElement::SData data{m_self, a};
+    // so o quadro do proprio monitor tem copias repetidas da janela (flutuante sobre tela cheia): so a ultima desenha
+    if (ctx.m_data.projectionType == Render::RPT_MONITOR) {
+        if (m_frameSerial != S.frameSerial) {
+            m_frameSerial = S.frameSerial;
+            m_queueIndex  = 0;
+        } else
+            ++m_queueIndex;
+        data.frameSerial = m_frameSerial;
+        data.queueIndex  = m_queueIndex;
+    }
+    // o passe de RENDER_PRE_WINDOW: deformada (gelatina), a janela e desenhada num buffer limpo, sem fundo para amostrar
+    (S.windowPass ? *S.windowPass : Render::IHyprRenderer::currentPass(ctx)).add(makeUnique<CMineGlassPassElement>(data));
+
+    // um deslize de workspace move a cena sem mudar a janela, e o dano dele nao tem a nossa folga
+    if (W->m_workspace && !(W->m_state & Desktop::View::WINDOW_STATE_PINNED) && W->m_workspace->m_renderOffset->isBeingAnimated())
+        damageEntire();
+}
+
+void CMineGlass::markDirty() {
+    if (m_dirty)
+        return;
+    const auto NOW = std::chrono::steady_clock::now();
+    if (NOW - m_lastDirty < RESAMPLE_INTERVAL) {
+        m_deferredAt = m_lastDirty + RESAMPLE_INTERVAL;
+        deferResample(*m_deferredAt);
+        return;
+    }
+    m_deferredAt.reset();
+    m_lastDirty = NOW;
+    m_dirty     = true;
+    // a folga inteira: fora do dano o quadro ainda tem o vidro anterior, que nao pode ser amostrado
+    damageEntire();
+}
+
+void CMineGlass::flushDeferred(std::chrono::steady_clock::time_point now) {
+    if (!m_deferredAt)
+        return;
+    if (now < *m_deferredAt) {
+        deferResample(*m_deferredAt);
+        return;
+    }
+    m_deferredAt.reset();
+    markDirty();
+}
+
+bool CMineGlass::wantsResample(Render::CRenderContext& ctx, PHLMONITOR monitor, const CBox& box) const {
+    if (!m_hasCache || !monitor || monitor->m_id != m_cacheMonitor || generationOf(monitor) != m_cacheGen || m_dirty)
+        return true;
+    const auto W = m_window.lock();
+    if (!W)
+        return true;
+    // a propria animacao de posicao e tamanho: o updateWindow so avisa no comeco
+    if (W->positionAnimation()->isBeingAnimated() || W->sizeAnimation()->isBeingAnimated())
+        return true;
+    if (anyWorkspaceAnimating(monitor))
+        return true;
+    const auto SOURCE = ctx.m_data.currentFB;
+    if (!m_sample || !SOURCE)
+        return true;
+    // a caixa mudou (o tamanho do buffer da amostra diz) ou o formato do quadro mudou
+    const auto REQ = sampleMapFor(box, SOURCE->m_size, DOWNSCALE);
+    if (m_sample->m_size.x != REQ.width || m_sample->m_size.y != REQ.height || m_sample->m_drmFormat != SOURCE->m_drmFormat)
+        return true;
+    return REQ.srcX0 != m_map.srcX0 || REQ.srcY0 != m_map.srcY0;
+}
+
+void CMineGlass::renderPass(Render::CRenderContext& ctx, PHLMONITOR monitor, float) {
+    if (!monitor || foreign(ctx) || !compileShaders())
+        return;
+    const auto W      = m_window.lock();
+    const auto SOURCE = ctx.m_data.currentFB;
+    if (!W || !SOURCE)
+        return;
+    const auto OPT = glassBox(monitor);
+    if (!OPT || OPT->w < 1 || OPT->h < 1)
+        return;
+    const CBox BOX = *OPT;
+
+    // o esmaecer (abrir, fechar, workspace) vale para o vidro; a opacidade de ativa/inativa e as regras de opacidade nao: elas deixam
+    // a janela mais transparente, mostrando mais vidro
+    float alpha = W->presentation().alpha().getTotalWithout(Desktop::View::WINDOW_ALPHA_ACTIVE);
+    if (const auto WS = W->m_workspace; WS && !(W->m_state & Desktop::View::WINDOW_STATE_PINNED))
+        alpha *= WS->m_alpha->value();
+
+    if (wantsResample(ctx, monitor, BOX)) {
+        if (sampleCovered(BOX, SOURCE, ctx.m_data.damage)) {
+            sampleBackground(m_sample, SOURCE, BOX, m_map);
+            blurBackground(m_sample, SOURCE);
+            m_hasCache     = true;
+            m_cacheMonitor = monitor->m_id;
+            m_cacheGen     = generationOf(monitor);
+            m_dirty        = false;
+        } else {
+            // o quadro ainda nao redesenhou a folga inteira: pede o dano dela e, por ora, usa a amostra velha
+            damageEntire();
+            if (!m_hasCache)
+                return;
+        }
+    }
+
+    const float RADIUS = Fullscreen::controller()->getFullscreenModes(W).internal == Fullscreen::FSMODE_FULLSCREEN ? 0.F : W->presentation().rounding() * monitor->m_scale;
+    applyGlass(ctx, m_sample, SOURCE, BOX, alpha, RADIUS, W->presentation().roundingPower(), m_map, monitor->m_scale,
+               g_pGlobalState->config.glassTheme->value() != "light");
+}
+
+// a posicao e o tamanho de verdade (o draw ve a geometria que quem chama substituir)
+void CMineGlass::updateWindow(PHLWINDOW) {
+    // um plugin pode repetir isto no meio do desenho, com outra geometria
+    if (g_pHyprRenderer->context().active())
+        return;
+    const auto W = m_window.lock();
+    if (!W)
+        return;
+    const auto POS  = W->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+    const auto SIZE = W->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+    if (POS == m_lastPos && SIZE == m_lastSize)
+        return;
+    m_lastPos  = POS;
+    m_lastSize = SIZE;
+    damageEntire();
+    if (!Glass::wanted(W))
+        return;
+    const auto WS = W->m_workspace;
+    if (WS && !WS->visible() && !WS->m_forceRendering && !WS->m_renderOffset->isBeingAnimated() && !WS->m_alpha->isBeingAnimated() &&
+        !(W->m_state & Desktop::View::WINDOW_STATE_PINNED))
+        return;
+    bumpWindow(W);
+}
+
+// com a folga: o passe recortado deixaria na folga o quadro anterior, que viraria ruido na amostra
+void CMineGlass::damageEntire() {
+    const auto W = m_window.lock();
+    if (!W)
+        return;
+    const auto WS  = W->m_workspace;
+    const auto EXT = g_pDecorationPositioner->getWindowDecorationReserved(W);
+    CBox       box = W->getWindowMainSurfaceBox();
+    box            = CBox{box.x - EXT.topLeft.x, box.y - EXT.topLeft.y, box.w + EXT.topLeft.x + EXT.bottomRight.x, box.h + EXT.topLeft.y + EXT.bottomRight.y};
+    if (WS && WS->m_renderOffset->isBeingAnimated() && !(W->m_state & Desktop::View::WINDOW_STATE_PINNED))
+        box.translate(WS->m_renderOffset->value());
+    box.translate(W->presentation().floatingOffset());
+    const auto M = W->m_monitor.lock();
+    box.expand(Glass::SAMPLE_PADDING_PX / (M ? M->m_scale : 1.F));
+    g_pHyprRenderer->damageBox(box);
+}
+
+// ---- elemento do passe ----
+
+std::vector<UP<IPassElement>> CMineGlassPassElement::draw(Render::CRenderContext& ctx) {
+    if (!m_data.deco || !m_data.deco->isCurrentPass(m_data.frameSerial, m_data.queueIndex))
+        return {};
+    m_data.deco->renderPass(ctx, ctx.m_data.pMonitor.lock(), m_data.a);
+    return {};
+}
+
+std::optional<CBox> CMineGlassPassElement::paddedLogicalBox(Render::CRenderContext& ctx) const {
+    if (!m_data.deco)
+        return std::nullopt;
+    const auto M = ctx.m_data.pMonitor.lock();
+    auto       box = m_data.deco->glassBox(M);
+    if (!box)
+        return std::nullopt;
+    // o boundingBox do passe e logico e relativo ao monitor
+    const float SCALE = M->m_scale > 0 ? M->m_scale : 1.F;
+    box->scale(1.0 / SCALE).expand(Glass::SAMPLE_PADDING_PX / SCALE).noNegativeSize().round();
+    if (box->w <= 0 || box->h <= 0)
+        return std::nullopt;
+    return box;
+}
+
+std::optional<CBox> CMineGlassPassElement::boundingBox(Render::CRenderContext& ctx) {
+    return paddedLogicalBox(ctx);
+}
+
+// so quando a amostra vai ser refeita: ai o Hyprland redesenha o fundo inteiro da caixa, mesmo sob janelas opacas acima. Tem de
+// concordar com o boundingBox (live blur sem caixa derruba o compositor)
+bool CMineGlassPassElement::needsLiveBlur(Render::CRenderContext& ctx) {
+    if (!paddedLogicalBox(ctx))
+        return false;
+    const auto M   = ctx.m_data.pMonitor.lock();
+    const auto BOX = m_data.deco->glassBox(M);
+    return BOX && m_data.deco->wantsResample(ctx, M, *BOX);
+}

@@ -9,6 +9,11 @@ Derivado do [hyprbars](https://github.com/hyprwm/hyprland-plugins/tree/main/hypr
 (Vaxry / Hypr Development), no commit `2e03a09` (16/11/2026), o último que compila no Hyprland 0.57.2. Licença BSD 3-Clause:
 o texto original está em [LICENSE](LICENSE) e vale para este código.
 
+O vidro líquido (`glass.cpp`, `glass.hpp`, `glassShaders.hpp`) é portado do [hyprglass](https://github.com/hyprnux/hyprglass)
+(hyprnux), no commit `5671438` (v1.2.0, a versão fixada para o Hyprland 0.57.2), também BSD 3-Clause,
+Copyright (c) 2025, Jeremy Trufier. O aviso de copyright, as condições e a isenção de garantia do hyprglass estão no
+cabeçalho de cada um desses três arquivos e valem para eles.
+
 O que mudou em relação ao hyprbars:
 
 - Nome do plugin, das opções (`plugin:minebars:*`), das funções Lua (`hl.plugin.minebars.*`) e das regras (`minebars:no_bar`),
@@ -50,3 +55,26 @@ O Hyprland anima o fechamento com uma foto da janela que tem só o conteúdo, se
 Com `genie = true`, minimizar (o botão chama `hl.plugin.minebars.minimize()`, e o pedido do próprio aplicativo vai pelo mesmo caminho) escorre a janela em funil até o ícone dela na dock e só então a manda para `special:min`. Sair do `special:min` faz o caminho de volta. O efeito é um transformador de janela (`genie.cpp`, mesmo modelo da gelatina: o quadro da janela desenhado por uma malha). Enquanto a janela está minimizada, o transformador fica parado no ícone, e a volta sai dali. A dock informa onde cada ícone está com `hl.plugin.minebars.genie_targets(instância, { ["0x…"] = { x, y, size }, default = { x, y, size } })`, em coordenadas globais lógicas. Sem ícone, vale o centro da dock da mesma tela; sem dock, a borda de baixo da tela. A duração é `genie_duration` (ms, 520).
 
 A chave de compilação inclui a ABI das bibliotecas do compositor. Se uma atualização alterou a versão menor durante a sessão, o carregador usa os cabeçalhos correspondentes do cache do pacman na pasta temporária. Uma compilação sem esses cabeçalhos mantém a Minebar em uso.
+
+## Vidro líquido
+
+Com `glass_enabled = true` (padrão `false`), o compositor desenha um vidro atrás de cada janela translúcida, passando por baixo
+da Minebar: o caminho de janela do hyprglass com o visual do preset "pomme" fixo (desfoque 1.0 em 2 iterações, refração 2.0
+ao longo das bordas, sem aberração cromática, Fresnel 0.1, especular 0.4, bisel de 4 px com a luz a 315°, borda de 2,4% do
+menor lado, sombra interna de 6%). `glass_theme` escolhe o tom: `"dark"` (padrão: brilho 1.1, contraste 0.9, tinta
+`#1a1a1a` a 29%) ou `"light"` (brilho 0.8, tinta branca a 42%). As duas chaves valem ao vivo (`hyprctl eval`).
+
+```lua
+hl.config({ plugin = { minebars = { glass_enabled = true, glass_theme = "dark" } } })
+```
+
+- Ficam sem vidro: janelas com a tag `mine_noglass`, tela cheia, janelas que se declaram opacas (como no hyprglass) e a
+  janela durante a lâmpada mágica (o vidro não deforma junto). Na gelatina o vidro fica no retângulo da janela.
+- Janelas com vidro ganham `no_blur` (o desfoque do Hyprland esconderia o vidro) e o devolvem quando o vidro sai (chave,
+  tag, tela cheia, recarregar a config ou descarregar o plugin). A barra também deixa de desfocar por cima do vidro.
+- O vidro segue o arredondamento da janela (`rounding`, `rounding_power`) e o esmaecer de abrir, fechar e trocar de workspace.
+- Cache por janela: o fundo amostrado e desfocado é reaproveitado até algo atrás mudar. Mudam a amostra: o commit de uma
+  superfície que fica abaixo da janela e encosta na folga de 60 px (até 30 vezes por segundo; camadas `top`/`overlay` e
+  janelas desenhadas por cima não contam), janelas que andam, abrem, fecham ou trocam de ordem (uma impressão da ordem de
+  desenho a cada quadro), troca de workspace e mudanças de monitor. O conteúdo da própria janela não reamostra.
+

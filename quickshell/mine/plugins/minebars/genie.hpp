@@ -17,6 +17,8 @@ namespace Genie {
     void setTargets(const std::string& instance, std::unordered_map<std::string, STarget>&& targets);
     // anima e manda para special:min (sem o efeito, ou sem para onde ir, manda direto)
     void minimize(PHLWINDOW window);
+    // a janela esta escorrendo (ou parada) no funil (o vidro sai do caminho)
+    bool active(PHLWINDOW window);
     void init();
     void clear();
 }

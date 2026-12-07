@@ -25,7 +25,8 @@ void CMineLook::onPositioningReply(const SDecorationPositioningReply&) {
 }
 
 void CMineLook::draw(Render::CRenderContext& ctx, PHLMONITOR, const float& a, const Render::SWindowRenderPresentation&) {
-    if (!g_pGlobalState->config.enabled->value() || !validMapped(m_pWindow))
+    // mine: com o vidro a foto do fechamento tambem perderia o vidro, mesmo sem a barra
+    if (!(g_pGlobalState->config.enabled->value() || g_pGlobalState->config.glassEnabled->value()) || !validMapped(m_pWindow))
         return;
     Render::IHyprRenderer::addPassElement(ctx, makeUnique<CLookPassElement>(this, a));
 }

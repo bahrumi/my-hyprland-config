@@ -34,6 +34,7 @@
 #include "BarPassElement.hpp"
 #include "genie.hpp"
 #include "csd.hpp"
+#include "glass.hpp"
 
 #include <hyprland/src/layout/space/Space.hpp>
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
@@ -739,7 +740,9 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
     // quadro sem mascara (stencil): a foto da janela que o Hyprland anima ao fechar nao tem, e a sobra de 3x o raio saia inteira
     const bool NOSTENCIL    = !ctx.m_data.currentFB || !ctx.m_data.currentFB->getStencilTex();
     const bool TRANSFORMED  = PWINDOW->effects().hasActiveTransformers() || NOSTENCIL;
-    const bool SHOULDBLUR   = ENABLEBLUR && *PENABLEBLURGLOBAL && color.a < 1.F && !TRANSFORMED;
+    // mine: com o vidro por baixo, o desfoque da barra cobriria o vidro (como o no_blur na janela)
+    const bool GLASS        = Glass::wanted(PWINDOW);
+    const bool SHOULDBLUR   = ENABLEBLUR && *PENABLEBLURGLOBAL && color.a < 1.F && !TRANSFORMED && !GLASS;
 
     if (HEIGHT < 1) {
         m_iLastHeight = HEIGHT;
@@ -789,7 +792,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
             clip.add(CBox{clipBox.x + clipBox.w - R, clipBox.y + clipBox.h, R, R});
         }
         SP<Render::ITexture> bg;
-        if (ENABLEBLUR && *PENABLEBLURGLOBAL && color.a < 1.F) {
+        if (ENABLEBLUR && *PENABLEBLURGLOBAL && color.a < 1.F && !GLASS) {
             if (!ctx.m_backdropCaptures.empty() && ctx.m_backdropCaptures.back().framebuffer) {
                 CFramebufferBindingGuard bindings{g_pHyprRenderer->glBackend()};
                 auto                     state = ctx.saveDrawState();
@@ -867,9 +870,12 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
 
         if (ROUNDING) {
             // the +1 is a shit garbage temp fix until renderRect supports an alpha matte
-            CBox windowBox = {PWINDOW->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT).x + PWINDOW->presentation().floatingOffset().x - pMonitor->m_position.x + 1,
-                              PWINDOW->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT).y + PWINDOW->presentation().floatingOffset().y - pMonitor->m_position.y + 1,
-                              PWINDOW->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT).x - 2, PWINDOW->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT).y - 2};
+            // mine: com o vidro nao ha desfoque da janela cobrindo essa sobra de 1 px: a cor da barra aparecia como uma linha escura no
+            // topo do conteudo. Ali o recorte e o formato exato do conteudo (a caixa e o raio da janela)
+            const double INSET     = GLASS ? 0 : 1;
+            CBox         windowBox = {PWINDOW->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT).x + PWINDOW->presentation().floatingOffset().x - pMonitor->m_position.x + INSET,
+                                      PWINDOW->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT).y + PWINDOW->presentation().floatingOffset().y - pMonitor->m_position.y + INSET,
+                                      PWINDOW->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT).x - 2 * INSET, PWINDOW->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT).y - 2 * INSET};
 
             if (windowBox.w < 1 || windowBox.h < 1)
                 return;
@@ -888,8 +894,9 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
             glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
 
             windowBox.translate(WORKSPACEOFFSET).scale(pMonitor->m_scale).round();
+            const int CUTROUND = GLASS ? sc<int>(std::round(PWINDOW->presentation().rounding() * pMonitor->m_scale)) : sc<int>(scaledRounding);
             g_pHyprOpenGL->renderRect(ctx, windowBox, CHyprColor(0, 0, 0, 0),
-                                      CHyprOpenGLImpl::SRectRenderData{.round = sc<int>(scaledRounding), .roundingPower = m_pWindow->presentation().roundingPower()});
+                                      CHyprOpenGLImpl::SRectRenderData{.round = CUTROUND, .roundingPower = m_pWindow->presentation().roundingPower()});
             glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 
             glStencilFunc(GL_NOTEQUAL, 1, -1);

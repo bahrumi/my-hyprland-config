@@ -79,6 +79,13 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Próximos passos (combinados ou propostos)
 
+- [ ] **Plano "Lucid + Liquid Glass" (06/12, o usuário liberou mudanças radicais; uma etapa por vez, agente único por etapa):**
+  1. **Vidro do compositor no minebars** (feito, desligado por padrão): `glass.cpp/.hpp` + `glassShaders.hpp`, porte do caminho de janela do hyprglass (BSD-3, aviso mantido) com o pomme fixo; `plugin:minebars:glass_enabled` (padrão false) e `glass_theme` (dark/light), tag `mine_noglass`, sem vidro em tela cheia/janelas opacas/lâmpada mágica; `no_blur` entra e sai com o vidro; cache do fundo por janela (zero reamostras parado, ~1 ms GPU por mudança do fundo, ~0,3 ms por janela). Testado num Hyprland aninhado e carregado no real em 06/12. Pendente: interruptor nas Configurações (etapa 2), cor da barra mais clara com o vidro, vidro durante a lâmpada mágica. O hyprglass foi descarregado (o hyprpm dele descarregava o minebars).
+  2. **Material do shell:** escolha "Sólido / Glassmorphism / Liquid Glass" nas Configurações; Liquid Glass liga o vidro do compositor nas janelas e o `LiquidGlass.qml` (pomme portado) nos controles; o Arquivos ganha a opção de verdade e a cópia `apps/files-liquid` some.
+  3. **Configurações no modelo do Lucid:** páginas em grupos num modelo único, trilho lateral com busca e títulos de grupo, cabeçalho que encolhe, voltar/avançar, páginas montadas com cartão + linha e controles próprios, prévias reais; revisar os bugs de cada página no caminho.
+  4. **Movimento e minimalismo:** tokens do M3 Expressive (espacial só em transformação, efeitos 150–300 ms, entrar 320/sair 190, escala global), camada de estado comum (hover/press), tipografia por papéis; aplicar em painéis, popups e listas.
+  Aprendizados e números em `LEARNINGS.md` (seções de 06/12).
+
 - [ ] **Ideias do LunariaOS (o usuário escolhe):** chips de categoria no launcher; pílula com ícone e nome do app embaixo das janelas no Overview; cartão de mídia tingido pela capa na ilha; hora por extenso como estilo da tela de bloqueio; uma curva de saída única no sistema (`cubic-bezier(0.22, 1, 0.36, 1)`).
 - [ ] **Leitura por pasta:** quebrar `Settings.qml`/`SettingsWindow.qml` e as linhas longas das páginas, procurando bugs e repetição (custo alto de uso: combinar com o usuário).
 

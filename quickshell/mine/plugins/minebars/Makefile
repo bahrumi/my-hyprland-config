@@ -10,7 +10,7 @@ CXXFLAGS += -shared -fPIC -std=c++2b -Wno-c++11-narrowing
 INCLUDES = `pkg-config --cflags cairo pixman-1 libdrm hyprland libinput libudev wayland-server xkbcommon`
 LIBS = `pkg-config --libs cairo`
 
-SRC = main.cpp barDeco.cpp BarPassElement.cpp lookDeco.cpp genie.cpp csd.cpp
+SRC = main.cpp barDeco.cpp BarPassElement.cpp lookDeco.cpp genie.cpp csd.cpp glass.cpp
 TARGET = minebars.so
 
 all: $(TARGET)

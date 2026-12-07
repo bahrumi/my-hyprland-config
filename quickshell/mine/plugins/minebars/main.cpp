@@ -21,6 +21,7 @@
 #include "barDeco.hpp"
 #include "lookDeco.hpp"
 #include "genie.hpp"
+#include "glass.hpp"
 #include "globals.hpp"
 
 extern "C" {
@@ -37,6 +38,8 @@ static void onNewWindow(PHLWINDOW window) {
     // mine: o visual final da janela para a foto do fechamento (lookDeco)
     if (!std::ranges::any_of(window->presentation().decorations(), [](const auto& d) { return d->getDisplayName() == "MineLook"; }))
         HyprlandAPI::addWindowDecoration(PHANDLE, window, Hyprutils::Memory::makeShared<CMineLook>(window));
+    // mine: o vidro atras da janela e da barra (glass.cpp); desenha so com glass_enabled
+    Glass::attach(window);
 
     if (std::ranges::any_of(window->presentation().decorations(), [](const auto& d) { return d->getDisplayName() == "Minebar"; }))
         return;
@@ -330,6 +333,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_pGlobalState->config.genie               = makeShared<Config::Values::CBoolValue>("plugin:minebars:genie", "Genie effect when minimizing and restoring", true);
     g_pGlobalState->config.genieDuration       = makeShared<Config::Values::CIntValue>("plugin:minebars:genie_duration", "Genie effect duration (ms)", 520);
     g_pGlobalState->config.detectCsd           = makeShared<Config::Values::CBoolValue>("plugin:minebars:detect_csd", "No bar on windows that draw their own controls", true);
+    g_pGlobalState->config.glassEnabled        = makeShared<Config::Values::CBoolValue>("plugin:minebars:glass_enabled", "Liquid glass behind windows", false);
+    g_pGlobalState->config.glassTheme          = makeShared<Config::Values::CStringValue>("plugin:minebars:glass_theme", "Glass tone: dark or light", "dark");
 
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.barColor);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.textColor);
@@ -353,6 +358,8 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.genie);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.genieDuration);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.detectCsd);
+    HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.glassEnabled);
+    HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.glassTheme);
 
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "add_button", ::newLuaButton);
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "set_title", ::setLuaTitle);
@@ -361,6 +368,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "minimize", ::minimizeLua);
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "maximize", ::maximizeLua);
     Genie::init();
+    Glass::init();
 
     static auto P4 = Event::bus()->m_events.config.preReload.listen([&] { onPreConfigReload(); });
     static auto P5 = Event::bus()->m_events.config.reloaded.listen([&] { onConfigReloaded(); });
@@ -387,7 +395,9 @@ APICALL EXPORT void PLUGIN_EXIT() {
 
     g_pHyprRenderer->context().m_pass.removeAllOfType("CMineBarPassElement");
     g_pHyprRenderer->context().m_pass.removeAllOfType("CMineLookPassElement");
+    g_pHyprRenderer->context().m_pass.removeAllOfType("CMineGlassPassElement");
     Genie::clear();
+    Glass::exit();
     if (g_pGlobalState->cursorOwner)   // a barra dona do cursor ainda travava a troca de cursor dos apps
         g_pInputManager->m_cursorImageOverridden = false;
 

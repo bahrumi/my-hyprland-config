@@ -58,6 +58,8 @@ struct SGlobalState {
         SP<Config::Values::CBoolValue>       genie;          // mine: lampada magica ao minimizar
         SP<Config::Values::CIntValue>        genieDuration;  // ms
         SP<Config::Values::CBoolValue>       detectCsd;      // mine: sem barra nas janelas que desenham os proprios botoes
+        SP<Config::Values::CBoolValue>       glassEnabled;   // mine: vidro liquido atras das janelas (glass.cpp)
+        SP<Config::Values::CStringValue>     glassTheme;     // "dark" ou "light"
     } config;
 };
 

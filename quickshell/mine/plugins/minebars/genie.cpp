@@ -318,6 +318,11 @@ void Genie::minimize(PHLWINDOW w) {
     start(w, T && T->m_on ? T->m_p : 0.0, 1.0, *TARGET);
 }
 
+bool Genie::active(PHLWINDOW w) {
+    const auto* T = w ? transformerOf(w) : nullptr;
+    return T && T->m_on;
+}
+
 void Genie::init() {
     g_tickListener = Event::bus()->m_events.tick.listen([] { tick(); });
     g_moveListener = Event::bus()->m_events.window.moveToWorkspace.listen([](PHLWINDOW w, PHLWORKSPACE ws) { onMove(w, ws); });
