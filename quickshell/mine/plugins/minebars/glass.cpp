@@ -439,7 +439,7 @@ namespace GlassCore {
 
     void applyGlass(Render::CRenderContext& ctx, const SP<Render::IFramebuffer>& sample, const SP<Render::IFramebuffer>& target, const CBox& box, float alpha,
                     float radius, float roundingPower, const Glass::SSampleMap& map, float monitorScale, bool dark, const SLayerMask* mask,
-                    const std::array<float, 4>* barInset) {
+                    const std::array<float, 4>* barInset, const CBox* clip) {
         // antes de qualquer ligacao do GL: compilar uma variante religa o VAO
         SGlassProgram* prog = mask ? layerProgram(mask->contourTex != 0) : nullptr;
         if (mask && mask->contourTex && !prog)
@@ -539,8 +539,11 @@ namespace GlassCore {
         glBindVertexArray(shader->getUniformLocation(SHADER_SHADER_VAO));
 
         // so o dano chega a tela, e o dano do elemento cobre tudo onde o vidro aparece
-        const CBox EXT = ctx.m_data.damage.copy().intersect(box).getExtents();
-        g_pHyprOpenGL->scissor(ctx, EXT.w > 0 && EXT.h > 0 ? EXT : box, ctx.m_data.transformDamage);
+        auto DMG = ctx.m_data.damage.copy().intersect(box);
+        if (clip)
+            DMG.intersect(*clip);
+        const CBox EXT = DMG.getExtents();
+        g_pHyprOpenGL->scissor(ctx, EXT.w > 0 && EXT.h > 0 ? EXT : (clip ? *clip : box), ctx.m_data.transformDamage);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         g_pHyprOpenGL->scissor(ctx, nullptr);
     }
@@ -793,9 +796,13 @@ bool Glass::wanted(PHLWINDOW w) {
         return false;
     if (w->m_ruleApplicator && w->m_ruleApplicator->m_tagKeeper.isTagged("mine_noglass"))
         return false;
-    // nada atras de uma janela opaca aparece (skip_opaque_windows do hyprglass, ligado por padrao); a barra dela fica com o desfoque
-    if (w->presentation().opaque())
-        return false;
+    // nada atras de uma janela opaca aparece (skip_opaque_windows do hyprglass); com barra, o vidro fica so na faixa dela (renderPass
+    // recorta). Sem isso, a barra trocava o vidro pelo desfoque assim que a janela terminava de aparecer (opaca so com alfa 1)
+    if (w->presentation().opaque()) {
+        const auto EXT = g_pDecorationPositioner->getWindowDecorationReserved(w);
+        if (EXT.topLeft.x <= 0 && EXT.topLeft.y <= 0 && EXT.bottomRight.x <= 0 && EXT.bottomRight.y <= 0)
+            return false;
+    }
     return Fullscreen::controller()->getFullscreenModes(w).internal != Fullscreen::FSMODE_FULLSCREEN;
 }
 
@@ -968,6 +975,19 @@ static std::array<float, 4> barInsetOf(const PHLWINDOW& w, float scale) {
     return {sc<float>(EXT.topLeft.y * scale), sc<float>(EXT.bottomRight.x * scale), sc<float>(EXT.bottomRight.y * scale), sc<float>(EXT.topLeft.x * scale)};
 }
 
+// a faixa da barra dentro da caixa do vidro, quando so um lado reserva espaco
+static std::optional<CBox> barStrip(const CBox& box, const std::array<float, 4>& in) {
+    int  n = 0;
+    CBox s = box;
+    if (in[0] > 0) { s = CBox{box.x, box.y, box.w, in[0]}; ++n; }
+    if (in[1] > 0) { s = CBox{box.x + box.w - in[1], box.y, in[1], box.h}; ++n; }
+    if (in[2] > 0) { s = CBox{box.x, box.y + box.h - in[2], box.w, in[2]}; ++n; }
+    if (in[3] > 0) { s = CBox{box.x, box.y, in[3], box.h}; ++n; }
+    if (n != 1)
+        return std::nullopt;
+    return s.round();
+}
+
 std::optional<CBox> CMineGlass::glassBox(PHLMONITOR monitor) const {
     const auto W = m_window.lock();
     if (!W || !monitor)
@@ -1111,8 +1131,15 @@ void CMineGlass::renderPass(Render::CRenderContext& ctx, PHLMONITOR monitor, flo
 
     const float RADIUS = Fullscreen::controller()->getFullscreenModes(W).internal == Fullscreen::FSMODE_FULLSCREEN ? 0.F : W->presentation().rounding() * monitor->m_scale;
     const auto INSET = barInsetOf(W, monitor->m_scale);
+    // janela opaca: o corpo esconde o vidro, so a faixa da barra aparece (varias faixas: a caixa inteira)
+    std::optional<CBox> clip;
+    if (W->presentation().opaque()) {
+        clip = barStrip(BOX, INSET);
+        if (clip && ctx.m_data.damage.copy().intersect(*clip).empty())
+            return;
+    }
     applyGlass(ctx, m_sample, SOURCE, BOX, alpha, RADIUS, W->presentation().roundingPower(), m_map, monitor->m_scale,
-               g_pGlobalState->config.glassTheme->value() != "light", nullptr, &INSET);
+               g_pGlobalState->config.glassTheme->value() != "light", nullptr, &INSET, clip ? &*clip : nullptr);
 }
 
 // tambem a foto do fechamento: um buffer do tamanho do monitor, sem translacao (renderModif vazio), a caixa vale como esta.

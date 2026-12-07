@@ -62,7 +62,8 @@ namespace GlassCore {
     // com mask: o vidro de camada, com o desenho dela por cima no mesmo passe
     void              applyGlass(Render::CRenderContext& ctx, const SP<Render::IFramebuffer>& sample, const SP<Render::IFramebuffer>& target, const CBox& box, float alpha,
                                  float radius, float roundingPower, const Glass::SSampleMap& map, float monitorScale, bool dark, const SLayerMask* mask = nullptr,
-                                 const std::array<float, 4>* barInset = nullptr); // janelas: topo, direita, base, esquerda reservados (px)
+                                 const std::array<float, 4>* barInset = nullptr, // janelas: topo, direita, base, esquerda reservados (px)
+                                 const CBox* clip = nullptr);                      // so desenha dentro desta caixa (janela opaca: a faixa da barra)
     uint64_t          generationOf(const PHLMONITOR& m);
     bool              anyWorkspaceAnimating(const PHLMONITOR& m);
     void              deferResample(std::chrono::steady_clock::time_point deadline);

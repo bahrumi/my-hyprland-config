@@ -117,6 +117,12 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-12-07, Claude — vidro some da barra de janelas opacas (Brave)
+
+- **Causa:** `Glass::wanted` recusava janelas opacas (`presentation().opaque()`), e a janela só vira opaca com alfa 1, depois do esmaecer de abertura: a barra começava com vidro e trocava para o desfoque.
+- **Correção:** janela opaca com barra (decoração reservando espaço) continua com vidro, recortado à faixa da barra (`barStrip` + `clip` no `applyGlass`); sem barra, segue sem vidro. Se o dano não toca a faixa, nada é desenhado.
+- Conferido: compilou e carregou, smoke ok. A captura da janela de teste não deu (abriu atrás de uma maximizada); o usuário confere no Brave.
+
 ### 2026-12-07, Claude — etapa 3a: Configurações em páginas pequenas
 
 - 6 grupos e 36 páginas, uma por assunto (Início; Aparência: Tema, Material, Formas, Fontes/ícones/cursor, Wallpaper, Animações, Visuais salvos; Shell: Barras, Moldura, Painel Início, Launcher, Notificações, Visão geral e cantos, Painel lateral, Área de trabalho, Bloqueio; Janelas: Janelas, Janelas tradicionais, Atalhos; Sistema: Som, Rede, Bluetooth, Monitores, Mouse e teclado, Energia, Data/hora/idioma, Aplicativos, Terminal, Ferramentas; Sobre: Conta e Sobre). Só mudaram de lugar: chaves e lógica iguais.
