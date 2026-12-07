@@ -106,7 +106,7 @@ Singleton {
     function wash(c: color, k: real): color { return Qt.rgba(c.r + (1 - c.r) * k, c.g + (1 - c.g) * k, c.b + (1 - c.b) * k, c.a) }
     readonly property color frostRim: Qt.tint(Qt.rgba(1, 1, 1, 1), Qt.rgba(rimLight.r, rimLight.g, rimLight.b, 0.25))
     readonly property color frostRimHi: Qt.rgba(frostRim.r, frostRim.g, frostRim.b, lightMode ? 0.7 : 0.40)
-    // cintilos (Configuracoes > Tema e cores > Transparencia): x comprimento, y espacamento, z forca, w deslocamento em px
+    // cintilos (Configuracoes > Material > Transparencia): x comprimento, y espacamento, z forca, w deslocamento em px
     readonly property vector4d glint: Qt.vector4d(Settings.glintLen, 1 / Math.max(0.2, Settings.glintFreq), Settings.glintPower, Settings.glintShift)
     readonly property real glintT: Settings.glintThick   // espessura dos cintilos (1 = a do fio de luz)
     readonly property color frostRimLo: Qt.rgba(frostRim.r, frostRim.g, frostRim.b, lightMode ? 0.24 : 0.09)

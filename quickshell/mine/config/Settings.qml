@@ -376,7 +376,6 @@ Singleton {
     property alias launcherFilletRaw: adapter.launcherFillet
     property bool settingsOpen: false                           // janela de configuracoes aberta (nao e salvo)
     property string settingsPage: "start"                       // pagina aberta nas configuracoes (nao e salvo; ids antigos viram os novos)
-    property string settingsSub: ""                             // sub-pagina (ex.: Paineis > launcher; nao e salvo)
     property string settingsReveal: ""                          // titulo de secao/cartao para rolar ate ele ao abrir (nao e salvo)
     property bool launcherOpen: false                           // launcher aberto (nao e salvo)
     property alias launcherPos: adapter.launcherPos             // center | top
@@ -473,18 +472,18 @@ Singleton {
     readonly property var animTargets: [
         { id: "launcher", label: "Launcher de aplicativos", group: "panels", phases: true, page: "launcher" },
         { id: "home", label: "Painel Início", group: "panels", phases: true, page: "home" },
-        { id: "picker", label: "Seletor de wallpaper", group: "panels", phases: true, page: "wallpaper" },
+        { id: "picker", label: "Seletor de wallpaper", group: "panels", phases: true, page: "wall" },
         { id: "notifications", label: "Notificações", group: "panels", phases: true, page: "notifications" },
-        { id: "osd", label: "Indicador de volume", group: "panels", phases: true, page: "frame" },
+        { id: "osd", label: "Indicador de volume", group: "panels", phases: true, page: "bars" },
         { id: "settings", label: "Janela de configurações", group: "panels", phases: true },
-        { id: "power", label: "Menu de energia", group: "panels", phases: true, page: "session" },
+        { id: "power", label: "Menu de energia", group: "panels", phases: true, page: "power" },
         { id: "bars", label: "Barras (mostrar / esconder)", group: "shell", phases: true, page: "bars" },
         { id: "workspaces", label: "Workspaces na barra", group: "shell" },
         { id: "island", label: "Ilha dinâmica (mudar de forma)", group: "shell", page: "bars" },
         { id: "popups", label: "Detalhes ao passar o mouse", group: "shell", phases: true, page: "bars" },
-        { id: "wallpaper", label: "Transição de wallpaper", group: "desk", page: "wallpaper" },
+        { id: "wallpaper", label: "Transição de wallpaper", group: "desk", page: "wall" },
         { id: "desktop", label: "Widgets da área de trabalho", group: "desk", page: "desktop" },
-        { id: "lock", label: "Tela de bloqueio", group: "desk", page: "session" },
+        { id: "lock", label: "Tela de bloqueio", group: "desk", page: "lock" },
         { id: "shapes", label: "Formas (morph ao trocar)", group: "desk", page: "desktop" },
         { id: "hyprWindows", label: "Abrir e fechar janelas", group: "hypr", phases: true, hypr: ["windowsIn", "windowsOut"], style: "windows" },
         { id: "hyprMove", label: "Mover e redimensionar", group: "hypr", hypr: ["windowsMove"] },
@@ -629,7 +628,7 @@ Singleton {
         { id: "home", label: "Painel Início", icon: "dashboard", page: "home" },
         { id: "picker", label: "Seletor de wallpaper", icon: "wallpaper", page: "wall" },
         { id: "notifications", label: "Notificações", icon: "bell", page: "notifications" },
-        { id: "osd", label: "Indicador de volume", icon: "volume", page: "frame" }
+        { id: "osd", label: "Indicador de volume", icon: "volume", page: "bars" }
     ]
     function partDocked(id: string): bool {
         if (id === "bars") { const b = (bars || []).filter(x => !x.full); return b.length === 0 || b.some(x => !x.detached) }

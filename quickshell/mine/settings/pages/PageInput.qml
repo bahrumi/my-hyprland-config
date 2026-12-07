@@ -1,5 +1,5 @@
 // Pagina "Mouse e teclado" (kit Set*): mouse e teclado (opcoes do Hyprland, HyprConf.qml). Cursor, icones e fontes do sistema
-// moram em Tema e cores (PageTheme.qml), junto com o resto da aparencia.
+// moram em Fontes, icones e cursor (PageFonts.qml).
 import Quickshell
 import QtQuick
 import qs.config
@@ -31,12 +31,6 @@ SetPage {
             icon: "tune"; label: "Avançado"; description: "Variantes do layout (por exemplo ,intl para acentos) e velocidade de repetição das teclas"
             SetHypr { sub: true; keys: ["input:kb_variant", "input:repeat_delay", "input:repeat_rate"] }
         }
-    }
-
-    // ---- aparencia: cursor, icones e fontes do sistema moram em Tema e cores ----
-    SetSection {
-        title: "Cursor, ícones e fontes"; icon: "palette"
-        SetRow { icon: "cursorMove"; label: "Cursor, ícones e fontes do sistema"; description: "Ficam em Tema e cores, junto com o resto da aparência"; link: true; onClicked: { Settings.settingsReveal = "Cursor"; Settings.settingsPage = "theme" } }
     }
 
     // ---- apps padrao e webapps moram em Aplicativos ----

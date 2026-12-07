@@ -1,5 +1,5 @@
-// Painel "Launcher" (secoes do kit dentro da pagina Paineis): posicao, tamanho, busca (buscador, sites fora, o que aparece sem prefixo),
-// prefixos, favoritos e escondidos, emoji/comandos e animacao (Super + Tab). A grade de workspaces (Visao geral) esta em "Tela e cantos".
+// Painel "Launcher" (kit Set*): posicao, tamanho, busca (buscador, sites fora, o que aparece sem prefixo),
+// prefixos, favoritos e escondidos, emoji/comandos e animacao (Super + Tab). A grade de workspaces (Visao geral) esta em Visao geral e cantos.
 import Quickshell
 import QtQuick
 import qs.config
@@ -9,9 +9,10 @@ import qs.settings
 import qs.terminal
 import qs.ui
 
-Column {
+SetPage {
     id: page
-    spacing: SetK.xl
+    title: "Launcher"
+    subtitle: "Busca, prefixos, favoritos e animação do launcher (Super + Tab)"
     readonly property var engines: [
         ["https://www.google.com/search?q=", "Google", "search"], ["https://duckduckgo.com/?q=", "DuckDuckGo", "search"], ["https://search.brave.com/search?q=", "Brave", "search"],
         ["https://www.startpage.com/do/search?q=", "Startpage", "search"], ["https://kagi.com/search?q=", "Kagi", "search"], ["https://www.bing.com/search?q=", "Bing", "search"],

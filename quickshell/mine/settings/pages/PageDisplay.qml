@@ -1,6 +1,6 @@
 // Pagina "Monitores" (kit Set*): disposicao das telas (previa em escala; clique escolhe a tela), resolucao, taxa, escala,
 // giro e posicao de cada monitor (lidos do hyprctl), com a pergunta "ficou bom?" de 15 s (logica em Displays.qml; veio de Janelas,
-// mesmas chaves + Settings.hyprMonitors por monitor), brilho (brightnessctl ou ddcutil), luz noturna e taxa variavel (VRR).
+// mesmas chaves + Settings.hyprMonitors por monitor), brilho (brightnessctl ou ddcutil), luz noturna, protecao contra clarao e taxa variavel (VRR).
 // Nada roda com a pagina fechada. Modo de teste (SysAct.dry): mudancas de monitor, VRR e brilho so sao logados.
 import Quickshell
 import Quickshell.Io
@@ -28,6 +28,9 @@ SetPage {
     }
     Component.onDestruction: leave()
 
+    // horario da luz noturna: 0-23 h e 0-59 min; "7:05" vira "07:05"
+    function timeOk(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(t.trim()); return !!m && +m[1] < 24 && +m[2] < 60 }
+    function padTime(t) { return t.trim().replace(/^(\d):/, "0$1:") }
     readonly property var mons: Displays.mons
     property string selName: ""
     readonly property var sel: mons.find(m => m.name === selName) ?? mons.find(m => m.focused) ?? mons[0] ?? null
@@ -213,21 +216,33 @@ SetPage {
         }
     }
 
-    // ---- luz noturna (os ajustes completos ficam em Paineis) ----
+    // ---- luz noturna e protecao contra clarao (vieram de Paineis > Tela e cantos; mesmas chaves) ----
     SetSection {
         title: "Luz noturna"; icon: "night"
-        subtitle: !NightLight.available ? "Indisponível" : NightLight.active ? "Ligada agora (" + Settings.nightTemp + " K)" : "Desligada agora"
+        subtitle: !NightLight.available ? "Indisponível" : (NightLight.active ? "Ligada agora (" + Settings.nightTemp + " K)" : "Desligada agora")
         SetRow { visible: !NightLight.available; icon: "info"; label: "Falta o programa da luz noturna"; description: "O hyprsunset não está instalado."
             below: DetailsLine { cmd: "sudo pacman -S hyprsunset" } }
         SetRow {
-            icon: "night"; label: "Luz noturna"; description: "Tela mais quente para a noite"
-            checked: NightLight.active
-            onToggled: on => { if (NightLight.active !== on) NightLight.toggle() }
+            enabled: NightLight.available
+            icon: NightLight.active ? "sun" : "night"; label: NightLight.active ? "Desligar agora" : "Ligar agora"; description: "Também pelo clique direito no botão Luz noturna do painel"
+            UiButton { text: NightLight.active ? "Desligar" : "Ligar"; kind: NightLight.active ? "ghost" : "accent"; onClicked: NightLight.toggle() }
         }
+        SetSlider { enabled: NightLight.available; icon: "thermo"; label: "Temperatura"; description: "Menor = mais quente"; from: 1200; to: 6500; step: 100; unit: " K"; def: 4500; value: Settings.nightTemp; onMoved: v => Settings.nightTemp = Math.round(v / 100) * 100 }
+        SetSlider { enabled: NightLight.available; icon: "sun"; label: "Brilho"; description: "Reduz o brilho da imagem junto com a cor"; from: 25; to: 100; unit: " %"; def: 100; value: Settings.nightGamma; onMoved: v => NightLight.setGamma(Math.round(v)) }
+        SetRow { enabled: NightLight.available; icon: "timer"; label: "Ligar sozinha no horário"; checked: Settings.nightAuto; onToggled: on => Settings.nightAuto = on }
         SetRow {
-            icon: "tune"; label: "Temperatura e horário"; description: "Ficam em Painéis, na seção Luz noturna"; link: true
-            onClicked: { Settings.settingsSub = "more"; Settings.settingsReveal = "Luz noturna"; Settings.settingsPage = "panels" }
+            visible: Settings.nightAuto; enabled: NightLight.available
+            sub: true; label: "Horário"; description: "De uma hora a outra, no formato 19:00"
+            UiField { width: 70; text: Settings.nightFrom; horizontalAlignment: Text.AlignHCenter; onEditingFinished: { if (page.timeOk(text)) Settings.nightFrom = page.padTime(text); text = Qt.binding(() => Settings.nightFrom) } }
+            UiText { text: "às"; color: Theme.muted; font.pixelSize: 13 }
+            UiField { width: 70; text: Settings.nightTo; horizontalAlignment: Text.AlignHCenter; onEditingFinished: { if (page.timeOk(text)) Settings.nightTo = page.padTime(text); text = Qt.binding(() => Settings.nightTo) } }
         }
+    }
+
+    SetSection {
+        title: "Proteção contra clarão"; icon: "sun"
+        SetRow { icon: "sun"; label: "Escurecer clarões"; description: "Escurece a tela quando um site branco aparece de repente; usa mais a placa de vídeo"; checked: Settings.antiFlash; onToggled: on => Settings.antiFlash = on }
+        SetSlider { visible: Settings.antiFlash; icon: "gauge"; label: "Intensidade"; description: "Quanto a tela escurece"; from: 0; to: 100; unit: " %"; def: 50; value: Settings.antiFlashStrength; onMoved: v => Settings.antiFlashStrength = Math.round(v) }
     }
 
     // ---- taxa variavel ----

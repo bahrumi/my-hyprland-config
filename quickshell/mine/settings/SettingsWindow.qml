@@ -42,50 +42,63 @@ Scope {
     property bool alive: false   // janela existe (fica ate a animacao de saida terminar)
 
 
-    // ---- arquitetura: quatro grupos (Aparencia, Area de trabalho e paineis, Sistema, Conta). Paginas novas usam o kit Set*; as antigas ficam
-    // hospedadas na entrada mais proxima ate serem migradas. ids antigos continuam valendo (aliases abaixo).
+    // ---- arquitetura: grupos (Inicio, Aparencia, Shell, Janelas, Sistema, Sobre) com paginas pequenas e focadas, uma por assunto.
+    // Paginas usam o kit Set*. ids antigos continuam valendo (aliases abaixo).
     readonly property var groups: [
-        { label: "Aparência", pages: [
-            { id: "start", label: "Visão geral", icon: "home", desc: "O visual de agora e os ajustes rápidos." },
-            { id: "theme", label: "Tema e cores", icon: "palette", desc: "Paleta, claro ou escuro, transparência, fontes, cursor e ícones." },
-            { id: "looks", label: "Visuais salvos", icon: "layers", desc: "Salvar, aplicar e trocar o visual inteiro." },
-            { id: "wall", label: "Wallpaper", icon: "wallpaper", desc: "Imagem de fundo, estilo, transição e o seletor." },
-            { id: "anim", label: "Animações", icon: "animation", desc: "Curvas e molas de tudo o que se move." }
+        { label: "Início", pages: [
+            { id: "start", label: "Visão geral", icon: "home", desc: "O visual de agora e os ajustes rápidos." }
         ] },
-        { label: "Área de trabalho e painéis", pages: [
+        { label: "Aparência", pages: [
+            { id: "theme", label: "Tema", icon: "palette", desc: "Claro ou escuro, de onde vêm as cores e o tema nos outros programas." },
+            { id: "material", label: "Material", icon: "glass", desc: "Sólido, vidro fosco ou Liquid Glass, transparência e desfoque." },
+            { id: "shapes", label: "Formas", icon: "squareRounded", desc: "Arredondamento dos cantos e superfícies." },
+            { id: "fonts", label: "Fontes, ícones e cursor", icon: "font", desc: "Fontes do shell e do sistema, ponteiro e temas de ícones." },
+            { id: "wall", label: "Wallpaper", icon: "wallpaper", desc: "Imagem de fundo, estilo, transição e o seletor." },
+            { id: "anim", label: "Animações", icon: "animation", desc: "Curvas e molas de tudo o que se move." },
+            { id: "looks", label: "Visuais salvos", icon: "layers", desc: "Salvar, aplicar e trocar o visual inteiro." }
+        ] },
+        { label: "Shell", pages: [
+            { id: "bars", label: "Barras", icon: "bars", desc: "Onde ficam as barras, o que mostram e os indicadores." },
+            { id: "frame", label: "Moldura", icon: "frame", desc: "A faixa em volta da tela, de onde saem as barras e os painéis." },
+            { id: "home", label: "Painel Início", icon: "dashboard", desc: "O painel de controle que abre com Super." },
+            { id: "launcher", label: "Launcher", icon: "apps", desc: "Busca, prefixos, favoritos e animação do launcher." },
+            { id: "notifications", label: "Notificações", icon: "bell", desc: "Os avisos que crescem da moldura: posição e aparência." },
+            { id: "overview", label: "Visão geral e cantos", icon: "view_grid", desc: "A grade de workspaces e as ações nos cantos da tela." },
+            { id: "left", label: "Painel lateral", icon: "dock", desc: "A barra lateral esquerda, com a IA e o tradutor." },
             { id: "desktop", label: "Área de trabalho", icon: "view_grid", desc: "Widgets sobre o wallpaper e layouts prontos." },
-            { id: "bars", label: "Barras e moldura", icon: "bars", desc: "Onde ficam as barras, o que mostram e a moldura." },
-            { id: "panels", label: "Painéis", icon: "dock", desc: "Início, launcher, notificações, visão geral e barra lateral." },
-            { id: "win", label: "Janelas", icon: "window", desc: "Hyprland: espaços, bordas, sombras e desfoque." }
+            { id: "lock", label: "Bloqueio", icon: "lock", desc: "A tela de bloqueio, o relógio e a senha." }
+        ] },
+        { label: "Janelas", pages: [
+            { id: "win", label: "Janelas", icon: "window", desc: "Hyprland: espaços, bordas, sombras, foco e layout." },
+            { id: "classic", label: "Janelas tradicionais", icon: "web_asset", desc: "Janelas soltas, barra de botões, gelatina e lâmpada mágica." },
+            { id: "keys", label: "Atalhos de teclado", icon: "keyboard", desc: "Ver, criar e mudar atalhos." }
         ] },
         { label: "Sistema", pages: [
+            { id: "sound", label: "Som", icon: "volume", desc: "Saídas, entradas, volume por aplicativo e equalizador." },
+            { id: "net", label: "Rede", icon: "wifi", desc: "Wi-Fi, cabo e VPN." },
+            { id: "bluetooth", label: "Bluetooth", icon: "bluetooth", desc: "Dispositivos pareados e novos dispositivos." },
+            { id: "display", label: "Monitores", icon: "monitor", desc: "Resolução, escala, posição, brilho, luz noturna e proteção contra clarão." },
+            { id: "input", label: "Mouse e teclado", icon: "mouse", desc: "Velocidade do mouse, layout e repetição do teclado." },
+            { id: "power", label: "Energia", icon: "power", desc: "Inatividade, menu de energia, atualizações e bateria." },
+            { id: "time", label: "Data, hora e idioma", icon: "clockOutline", desc: "Hora, data, fuso horário e idioma." },
             { id: "apps", label: "Aplicativos", icon: "apps", desc: "Instalar, remover e abrir ao iniciar." },
             { id: "terminal", label: "Terminal", icon: "console", desc: "Terminal padrão, visual e prompt." },
-            { id: "sound", label: "Som", icon: "volume", desc: "Saídas, entradas, volume por aplicativo e equalizador." },
-            { id: "net", label: "Rede e Bluetooth", icon: "wifi", desc: "Wi-Fi, cabo, VPN e Bluetooth." },
-            { id: "display", label: "Monitores", icon: "monitor", desc: "Resolução, escala, posição, brilho e luz noturna." },
-            { id: "input", label: "Mouse e teclado", icon: "mouse", desc: "Velocidade do mouse, layout e repetição do teclado." },
-            { id: "keys", label: "Atalhos de teclado", icon: "keyboard", desc: "Ver, criar e mudar atalhos." },
-            { id: "power", label: "Energia e sessão", icon: "power", desc: "Bloqueio, inatividade, menu de energia e bateria." },
-            { id: "time", label: "Data, hora e idioma", icon: "clockOutline", desc: "Hora, data, fuso horário e idioma." },
             { id: "tools", label: "Ferramentas", icon: "wrench", desc: "Captura, gravação, prateleira e painel de jogo." }
         ] },
-        { label: "Conta", pages: [
+        { label: "Sobre", pages: [
             { id: "account", label: "Conta e Sobre", icon: "accountCircle", desc: "Seu nome, a máquina e este computador." }
         ] }
     ]
     readonly property var allPages: groups.reduce((a, g) => a.concat(g.pages), [])
-    // id antigo -> [entrada nova, cartao para rolar, sub-pagina]
+    // id antigo -> [entrada nova, cartao para rolar]  (nenhuma chave pode ser id de pagina atual)
     readonly property var aliases: ({
-        overview: ["start"], look: ["theme"], frame: ["bars", "Moldura"], blur: ["win", "Desfoque das janelas"], hypr: ["win"],
-        home: ["panels", "", "home"], launcher: ["panels", "", "launcher"], notifications: ["panels", "", "notifications"], more: ["panels", "", "more"],
+        look: ["theme"], blur: ["material", "Desfoque das janelas"], hypr: ["win"], panels: ["home"], more: ["overview"],
         system: ["input"], session: ["power"], wallpaper: ["wall"], about: ["account", "Sobre este computador"], profile: ["account"]
     })
     readonly property string curId: (aliases[Settings.settingsPage] ?? [Settings.settingsPage])[0]
     function normalize() {
         const a = aliases[Settings.settingsPage]
         if (!a) { if (!allPages.some(p => p.id === Settings.settingsPage)) Settings.settingsPage = "start"; return }
-        if (a[2]) Settings.settingsSub = a[2]
         if (a[1]) Settings.settingsReveal = a[1]
         Settings.settingsPage = a[0]
     }
@@ -109,37 +122,44 @@ Scope {
     readonly property var cur: pageInfo(curId) ?? groups[0].pages[0]
 
     // ---- paginas e indice de busca (fora da janela: o launcher tambem procura opcoes com ela fechada) ----
-    readonly property var comps: ({ start: startC, theme: themeC, wall: wallC, desktop: desktopC, bars: barsC, panels: panelsC, win: winC, anim: animC, looks: looksC,
-        keys: keysC, apps: appsC, terminal: terminalC, sound: soundC, net: netC, display: displayC, input: systemC, power: sessionC, time: timeC, tools: toolsC, account: accountC })
-    // o que a busca percorre: cada entrada; Paineis vira uma fonte por painel (a sub-pagina vai junto no resultado)
-    readonly property var indexSources: allPages.reduce((a, pg) => a.concat(pg.id === "panels"
-        ? [{ pg: pg, comp: homeC, sub: "home" }, { pg: pg, comp: launcherC, sub: "launcher" }, { pg: pg, comp: notifC, sub: "notifications" }, { pg: pg, comp: moreC, sub: "more" }]
-        : [{ pg: pg, comp: comps[pg.id], sub: "" }]), [])
+    readonly property var comps: ({ start: startC, theme: themeC, material: materialC, shapes: shapesC, fonts: fontsC, wall: wallC, anim: animC, looks: looksC,
+        bars: barsC, frame: frameC, home: homeC, launcher: launcherC, notifications: notifC, overview: overviewC, left: leftC, desktop: desktopC, lock: lockC,
+        win: winC, classic: classicC, keys: keysC,
+        sound: soundC, net: netC, bluetooth: btC, display: displayC, input: systemC, power: sessionC, time: timeC, apps: appsC, terminal: terminalC, tools: toolsC, account: accountC })
+    // o que a busca percorre: cada pagina e uma fonte (a sub-pagina some: cada painel tem a sua pagina)
+    readonly property var indexSources: allPages.map(pg => ({ pg: pg, comp: comps[pg.id], sub: "" }))
     SettingsIndex { id: catalog; sources: root.indexSources }
     Component { id: startC; PageStart {} }
     Component { id: themeC; PageTheme {} }
+    Component { id: materialC; PageMaterial {} }
+    Component { id: shapesC; PageShapes {} }
+    Component { id: fontsC; PageFonts {} }
     Component { id: wallC; PageWall {} }
-    Component { id: desktopC; PageDesktop {} }
+    Component { id: animC; PageAnim {} }
+    Component { id: looksC; PageLooks {} }
     Component { id: barsC; PageBars { geo: root.geo } }
-    Component { id: panelsC; PagePanels {} }
+    Component { id: frameC; PageFrame {} }
     Component { id: homeC; PageHome {} }
     Component { id: launcherC; PageLauncher {} }
     Component { id: notifC; PageNotifications {} }
-    Component { id: moreC; PagePanelsMore {} }
+    Component { id: overviewC; PageOverview {} }
+    Component { id: leftC; PageLeft {} }
+    Component { id: desktopC; PageDesktop {} }
+    Component { id: lockC; PageLock {} }
     Component { id: winC; PageWin {} }
-    Component { id: animC; PageAnim {} }
-    Component { id: looksC; PageLooks {} }
-    Component { id: systemC; PageInput {} }
-    Component { id: sessionC; PagePower {} }
-    Component { id: toolsC; PageTools {} }
-    Component { id: accountC; PageAccount {} }
+    Component { id: classicC; PageClassic {} }
     Component { id: keysC; PageKeys {} }
-    Component { id: appsC; PageApps {} }
-    Component { id: terminalC; PageTerminal {} }
     Component { id: soundC; PageSound {} }
     Component { id: netC; PageNet {} }
+    Component { id: btC; PageBluetooth {} }
     Component { id: displayC; PageDisplay {} }
+    Component { id: systemC; PageInput {} }
+    Component { id: sessionC; PagePower {} }
     Component { id: timeC; PageTime {} }
+    Component { id: appsC; PageApps {} }
+    Component { id: terminalC; PageTerminal {} }
+    Component { id: toolsC; PageTools {} }
+    Component { id: accountC; PageAccount {} }
     // abrir um resultado de fora (launcher): abre a janela e vai ate o cartao
     property var pendingOpen: null
     function show(r) { pendingOpen = r; Settings.settingsOpen = true }
@@ -187,10 +207,9 @@ Scope {
         Connections { target: Settings; function onSettingsRevealChanged() { body.takeReveal() } }
         // abre um resultado: vai para a pagina (e sub-pagina), rola ate a linha (abre o expansor dela) e acende
         function open(r) {
-            const pageChanged = root.curId !== r.page || (r.sub && Settings.settingsSub !== r.sub)
+            const pageChanged = root.curId !== r.page
             search.text = ""
             body.forceActiveFocus()
-            if (r.sub) Settings.settingsSub = r.sub
             Settings.settingsPage = r.page
             revealT.card = r.card
             revealT.label = r.label ?? ""

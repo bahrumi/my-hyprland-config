@@ -1,12 +1,14 @@
-// Painel "Notificacoes" (secoes do kit dentro da pagina Paineis): ligar, nao perturbar, posicao e aparencia dos avisos que crescem da moldura.
+// Painel "Notificacoes" (kit Set*): ligar, nao perturbar, posicao e aparencia dos avisos que crescem da moldura.
 import Quickshell.Io
 import QtQuick
 import qs.config
 import qs.settings
 import qs.ui
 
-Column {
-    spacing: SetK.xl
+SetPage {
+    id: page
+    title: "Notificações"
+    subtitle: "Os avisos que crescem da moldura: posição e aparência"
 
     SetSection {
         title: "Notificações"; icon: "bell"; subtitle: "Se outro programa (dunst, mako…) já recebe os avisos, pare-o"

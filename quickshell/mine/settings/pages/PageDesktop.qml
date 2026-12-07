@@ -159,6 +159,29 @@ SetPage {
         }
     }
 
+    // ---- widgets da area de trabalho (sombra) ----
+    SetSection {
+        visible: Settings.desktopShadow
+        title: "Sombra dos widgets"; icon: "dashboard"
+        subtitle: "Nos widgets sem fundo ela deixa o texto legível sobre qualquer wallpaper; liga e desliga em Aparência, nos ajustes avançados"
+        SetChoice {
+            visible: Settings.desktopShadow
+            icon: "palette"; label: "Cor"
+            style: "tiles"; columns: 4; thumbHeight: 40
+            options: [["auto", "Automática", "magic"], ["dark", "Sombra escura", "night"], ["light", "Brilho claro", "sun"], ["accent", "Brilho do tema", "palette"]]
+            value: Settings.desktopShadowMode
+            onPicked: v => Settings.desktopShadowMode = v
+        }
+        SetExpander {
+            visible: Settings.desktopShadow
+            icon: "tune"; label: "Intensidade e tamanho"
+            SetSlider { sub: true; label: "Intensidade"; from: 0; to: 100; unit: " %"; value: Settings.desktopShadowStrength; onMoved: v => Settings.desktopShadowStrength = Math.round(v) }
+            SetSlider { sub: true; label: "Tamanho"; from: 0; to: 100; unit: " %"; value: Settings.desktopShadowSize; onMoved: v => Settings.desktopShadowSize = Math.round(v) }
+            SetSlider { sub: true; label: "Deslocamento para baixo"; from: 0; to: 10; unit: " px"; value: Settings.desktopShadowOffset; onMoved: v => Settings.desktopShadowOffset = Math.round(v) }
+            SetRow { sub: true; label: "Também nos cartões e no vidro"; checked: Settings.desktopShadowCards; onToggled: on => Settings.desktopShadowCards = on }
+        }
+    }
+
     // ---- comportamento ----
     SetSection {
         title: "Comportamento"; icon: "cursorMove"

@@ -40,7 +40,7 @@ SetPage {
     SetSection {
         title: "Arquivos"; icon: "folder"
         subtitle: "O gerenciador de arquivos do shell"
-        SetRow { icon: "folderOpen"; label: "Estilo dos ícones"; description: "Fica em Tema e cores, com o cursor e os ícones dos aplicativos"; link: true; onClicked: { Settings.settingsReveal = "Ícones"; Settings.settingsPage = "theme" } }
+        SetRow { icon: "folderOpen"; label: "Estilo dos ícones"; description: "Ficam em Fontes, ícones e cursor"; link: true; onClicked: { Settings.settingsReveal = "Ícones"; Settings.settingsPage = "fonts" } }
         SetRow {
             icon: "openNew"; label: "Abrir o Arquivos"; description: "Também pelo dock e pelo launcher"
             UiButton { icon: "folderOpen"; text: "Abrir"; onClicked: Quickshell.execDetached([Quickshell.env("HOME") + "/.config/quickshell/mine/apps/files/arquivos"]) }

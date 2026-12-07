@@ -1,5 +1,5 @@
-// Pagina "Janelas" (kit Set*): previa de duas janelas com espacos, borda e cantos, sombras, blur do Hyprland e da moldura,
-// foco, layout, monitor, atalhos e ajustes do Hyprland. So o que voce muda vira override (HyprConf.qml).
+// Pagina "Janelas" (kit Set*): previa de duas janelas com espacos, borda e cantos, sombras, foco, layout e ajustes do Hyprland.
+// Desfoque fica em Material; janelas tradicionais, gelatina e lampada em Janelas tradicionais. So o que voce muda vira override (HyprConf.qml).
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -12,7 +12,7 @@ import qs.wallpaper
 SetPage {
     id: page
     title: "Janelas"
-    subtitle: "Espaços, bordas, sombras, desfoque e comportamento do Hyprland"
+    subtitle: "Espaços, bordas, sombras, foco e layout (Hyprland)"
     Component.onCompleted: if (!page.indexOnly) HyprConf.refresh()
 
     readonly property int gIn: HyprConf.value("general:gaps_in") ?? 5
@@ -82,21 +82,8 @@ SetPage {
         }
     }
 
-    // abas: so as secoes da aba escolhida aparecem (menos rolagem); a busca troca de aba sozinha (tabKey)
-    property string tab: "look"
-    SetSection {
-        SetChoice {
-            style: "tiles"; columns: 4; thumbHeight: 52
-            options: [["look", "Aparência", "window"], ["blur", "Desfoque", "blur"], ["behave", "Comportamento", "target"], ["classic", "Tradicional", "web_asset"]]
-            value: page.tab
-            onPicked: v => page.tab = v
-        }
-    }
-
     // ---- espacos, bordas, cantos ----
     SetSection {
-        property string tabKey: "look"
-        visible: page.tab === "look"
         title: "Espaços e bordas"; icon: "window"
         subtitle: page.nChanged > 0 ? (page.nChanged === 1 ? "1 ajuste seu por cima" : page.nChanged + " ajustes seus por cima") + " dos arquivos do Hyprland" : "Valem na hora; \"Restaurar\" volta ao que está nos arquivos do Hyprland"
         SetHypr { keys: ["general:gaps_in", "general:gaps_out", "mine:single_gaps_out", "general:border_size"].concat(Settings.roundCustom ? ["decoration:rounding"] : []).concat(["decoration:active_opacity"]) }
@@ -113,8 +100,6 @@ SetPage {
 
     // ---- sombras das janelas ----
     SetSection {
-        property string tabKey: "look"
-        visible: page.tab === "look"
         title: "Sombras"; icon: "layers"
         subtitle: "A sombra (ou o brilho colorido) em volta das janelas"
         SetHypr { keys: ["decoration:shadow:enabled", "decoration:shadow:range", "decoration:shadow:render_power"] }
@@ -137,98 +122,12 @@ SetPage {
         }
     }
 
-    // ---- blur global do Hyprland e da moldura ----
-    SetSection {
-        property string tabKey: "blur"
-        visible: page.tab === "blur"
-        title: "Desfoque das janelas"; icon: "blur"
-        subtitle: "Vale para todas as janelas, inclusive a moldura (o Hyprland só aceita um valor global)"
-        SetRow { icon: "cog"; label: "Controlar o desfoque por aqui"; description: "Desligado, vale o que estiver nos seus arquivos do Hyprland"; checked: Settings.blurManaged; onToggled: on => Settings.blurManaged = on }
-        SetRow { enabled: Settings.blurManaged; icon: "blur"; label: "Desfoque ligado"; description: "Desfoca o que fica atrás de janelas e painéis translúcidos"; checked: Settings.blurEnabled; onToggled: on => Settings.blurEnabled = on }
-        SetSlider { enabled: Settings.blurManaged; icon: "resize"; label: "Tamanho"; from: 1; to: 20; def: 3; value: Settings.blurSize; onMoved: v => Settings.blurSize = Math.round(v) }
-        SetSlider { enabled: Settings.blurManaged; icon: "layers"; label: "Passes"; description: "Mais passes dão um desfoque mais suave, mas gastam mais da placa de vídeo"; from: 1; to: 8; def: 4; value: Settings.blurPasses; onMoved: v => Settings.blurPasses = Math.round(v) }
-        SetRow { icon: "wallpaper"; label: "Vidro leve na moldura"; description: "A moldura e os painéis desfocam só o wallpaper, já pronto, em vez de tudo o que está atrás: gasta bem menos da placa de vídeo. Sobre janelas, o vidro mostra o wallpaper"; checked: Settings.frameXray; onToggled: on => Settings.frameXray = on }
-        SetExpander {
-            enabled: Settings.blurManaged
-            icon: "tune"; label: "Avançado"; description: "Ruído, contraste, brilho e vibração de cor do desfoque"
-            SetSlider { sub: true; label: "Ruído"; from: 0; to: 100; unit: " ‰"; value: Settings.blurNoise; onMoved: v => Settings.blurNoise = Math.round(v) }
-            SetSlider { sub: true; label: "Contraste"; from: 0; to: 200; unit: " %"; value: Settings.blurContrast; onMoved: v => Settings.blurContrast = Math.round(v) }
-            SetSlider { sub: true; label: "Brilho"; from: 0; to: 200; unit: " %"; value: Settings.blurBrightness; onMoved: v => Settings.blurBrightness = Math.round(v) }
-            SetSlider { sub: true; label: "Vibração de cor"; from: 0; to: 100; unit: " %"; value: Settings.blurVibrancy; onMoved: v => Settings.blurVibrancy = Math.round(v) }
-        }
-    }
-    SetSection {
-        property string tabKey: "blur"
-        visible: page.tab === "blur"
-        title: "Desfoque da moldura"; icon: "grain"
-        subtitle: "Só da moldura e das barras; a força segue o desfoque das janelas"
-        SetRow { icon: "blur"; label: "Desfocar o fundo da moldura"; description: "Borra o que fica atrás da moldura e das barras"; checked: Settings.shellBlur; onToggled: on => Settings.shellBlur = on }
-    }
-
-    // ---- janelas tradicionais: soltas, barra so com botoes (plugin minebars), gelatina ----
-    SetSection {
-        property string tabKey: "classic"
-        visible: page.tab === "classic"
-        title: "Janelas tradicionais"; icon: "web_asset"
-        subtitle: "Soltas como no Windows ou no macOS, com encaixe nas bordas e botões de minimizar, maximizar e fechar"
-        SetHypr { keys: ["mine:float_all"] }
-        UiText {
-            visible: !!HyprConf.value("mine:float_all") && (HyprSync.barsBusy || (HyprSync.barsMsg !== "" && HyprSync.barsMsg !== "carregado"))
-            width: parent.width
-            wrapMode: Text.Wrap
-            color: Theme.muted; font.pixelSize: 12
-            readonly property var why: ({
-                "sem compilador": "falta o compilador: instale os pacotes base-devel (sudo pacman -S --needed base-devel).",
-                "sem cabecalhos": "faltam os arquivos de desenvolvimento do Hyprland, que vêm no pacote hyprland.",
-                "cabecalhos incompativeis": "os cabeçalhos disponíveis diferem da sessão. A versão anterior pode continuar em uso.",
-                "versao diferente": "o Hyprland foi atualizado e a sessão ainda roda o antigo. Eles voltam no próximo login.",
-                "compilacao falhou": "a compilação do plugin falhou. Log em ~/.local/share/quickshell-mine/minebars/build.log.",
-                "nao carregou": "o Hyprland recusou o plugin. Veja o log em ~/.local/share/quickshell-mine/minebars/build.log."
-            })
-            text: HyprSync.barsBusy ? "Preparando os botões das janelas (na primeira vez o plugin é compilado, uns 30 s)…"
-                : HyprSync.barsLoaded ? "A versão anterior dos botões está em uso. " + (why[HyprSync.barsMsg] ?? HyprSync.barsMsg)
-                : "Os botões de minimizar, maximizar e fechar não carregaram: " + (why[HyprSync.barsMsg] ?? HyprSync.barsMsg)
-        }
-    }
-    SetSection {
-        property string tabKey: "classic"
-        visible: page.tab === "classic" && !!HyprConf.value("mine:float_all")
-        title: "Barra de botões"; icon: "tune"
-        subtitle: "Cada janela maximizada ocupa a área útil. Restaurar devolve seu tamanho e posição."
-        SetHypr { keys: ["mine:bars_style"] }
-        SetHypr { visible: HyprConf.value("mine:bars_style") === "mac"; keys: ["mine:bars_mac_colors"] }
-        SetHypr { keys: ["mine:bars_side", "mine:bars_hover", "mine:bars_height", "mine:bars_detect", "mine:bars_app_headers"] }
-    }
-    SetSection {
-        property string tabKey: "classic"
-        visible: page.tab === "classic"
-        title: "Gelatina"; icon: "animation"
-        subtitle: "A janela balança ao ser arrastada ou redimensionada"
-        SetHypr { keys: ["decoration:wobble:enabled"] }
-        SetExpander {
-            visible: !!HyprConf.value("decoration:wobble:enabled")
-            icon: "tune"; label: "Ajustes da gelatina"; description: "Intensidade, firmeza e amortecimento do balanço"
-            SetHypr { sub: true; keys: ["decoration:wobble:intensity", "decoration:wobble:stiffness", "decoration:wobble:damping"] }
-        }
-    }
-    SetSection {
-        property string tabKey: "classic"
-        visible: page.tab === "classic"
-        title: "Lâmpada mágica"; icon: "minimize"
-        subtitle: "Minimizar escorre a janela até o ícone dela na dock; restaurar faz o caminho de volta"
-        SetHypr { keys: ["mine:genie"] }
-    }
-
     // ---- foco e layout ----
     SetSection {
-        property string tabKey: "behave"
-        visible: page.tab === "behave"
         title: "Foco e arrasto"; icon: "target"
         SetHypr { keys: ["decoration:dim_inactive", "decoration:dim_strength", "general:resize_on_border", "general:extend_border_grab_area"] }
     }
     SetSection {
-        property string tabKey: "behave"
-        visible: page.tab === "behave"
         title: "Layout"; icon: "view_column"
         subtitle: "Como as janelas se organizam sozinhas"
         SetHypr { keys: ["general:layout"] }
@@ -240,52 +139,8 @@ SetPage {
         }
     }
 
-    // ---- widgets da area de trabalho (sombra) ----
-    SetSection {
-        property string tabKey: "look"
-        visible: page.tab === "look" && Settings.desktopShadow
-        title: "Sombra dos widgets"; icon: "dashboard"
-        subtitle: "Nos widgets sem fundo ela deixa o texto legível sobre qualquer wallpaper; liga e desliga em Área de trabalho"
-        SetChoice {
-            visible: Settings.desktopShadow
-            icon: "palette"; label: "Cor"
-            style: "tiles"; columns: 4; thumbHeight: 40
-            options: [["auto", "Automática", "magic"], ["dark", "Sombra escura", "night"], ["light", "Brilho claro", "sun"], ["accent", "Brilho do tema", "palette"]]
-            value: Settings.desktopShadowMode
-            onPicked: v => Settings.desktopShadowMode = v
-        }
-        SetExpander {
-            visible: Settings.desktopShadow
-            icon: "tune"; label: "Intensidade e tamanho"
-            SetSlider { sub: true; label: "Intensidade"; from: 0; to: 100; unit: " %"; value: Settings.desktopShadowStrength; onMoved: v => Settings.desktopShadowStrength = Math.round(v) }
-            SetSlider { sub: true; label: "Tamanho"; from: 0; to: 100; unit: " %"; value: Settings.desktopShadowSize; onMoved: v => Settings.desktopShadowSize = Math.round(v) }
-            SetSlider { sub: true; label: "Deslocamento para baixo"; from: 0; to: 10; unit: " px"; value: Settings.desktopShadowOffset; onMoved: v => Settings.desktopShadowOffset = Math.round(v) }
-            SetRow { sub: true; label: "Também nos cartões e no vidro"; checked: Settings.desktopShadowCards; onToggled: on => Settings.desktopShadowCards = on }
-        }
-    }
-
-    // ---- monitor (mudou para a pagina Monitores; mesmas chaves em Settings) ----
-    SetSection {
-        property string tabKey: "behave"
-        visible: page.tab === "behave"
-        title: "Monitor"; icon: "monitor"
-        subtitle: "Resolução, taxa de atualização, escala e posição das telas"
-        SetRow { icon: "monitor"; label: "Resolução, escala e posição"; description: "Ficam na página Monitores"; link: true; onClicked: Settings.settingsPage = "display" }
-    }
-
-    // ---- atalhos (a lista e o editor moraram aqui; agora ficam na pagina Atalhos de teclado) ----
-    SetSection {
-        property string tabKey: "behave"
-        visible: page.tab === "behave"
-        title: "Atalhos"; icon: "keyboard"
-        subtitle: "Ver, mudar e conferir os atalhos do shell e os seus"
-        SetRow { icon: "keyboard"; label: "Atalhos de teclado"; description: "Ver e mudar os atalhos do shell e os seus"; link: true; onClicked: Settings.settingsPage = "keys" }
-    }
-
     // ---- ajustes do Hyprland (o que sobra) ----
     SetSection {
-        property string tabKey: "behave"
-        visible: page.tab === "behave"
         title: "Sistema"; icon: "cog"
         subtitle: "Cursor, telas, jogos e pequenos comportamentos do Hyprland"
         SetExpander {

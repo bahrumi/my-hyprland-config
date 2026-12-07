@@ -1,12 +1,14 @@
-// Painel "Inicio" (secoes do kit dentro da pagina Paineis): botoes rapidos, faixa, controles, midia, posicao e animacao do painel (Super).
+// Painel "Inicio" (kit Set*): botoes rapidos, faixa, controles, midia, posicao e animacao do painel (Super).
 import QtQuick
 import qs.config
 import qs.services
 import qs.settings
 import qs.ui
 
-Column {
-    spacing: SetK.xl
+SetPage {
+    id: page
+    title: "Painel Início"
+    subtitle: "O painel de controle que abre com Super: botões rápidos, mídia e posição"
 
     SetSection {
         title: "Painel Início"; icon: "dashboard"; subtitle: "Início, mídia, notificações, agenda, áudio, sistema e conexões. Abre com Super"

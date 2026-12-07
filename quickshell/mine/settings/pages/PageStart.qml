@@ -55,7 +55,7 @@ SetPage {
                     }
                 }
                 UiSeg {
-                    enabled: Settings.themeOn; opacity: enabled ? 1 : 0.45   // claro e auto so existem com o tema do wallpaper (ver Tema e cores)
+                    enabled: Settings.themeOn; opacity: enabled ? 1 : 0.45   // claro e auto so existem com o tema do wallpaper (ver Tema)
                     options: [["dark", "Escuro", "night"], ["light", "Claro", "sun"], ["auto", "Auto", "themeAuto"]]
                     value: Settings.themeMode
                     onPicked: v => Settings.themeMode = v
@@ -138,7 +138,7 @@ SetPage {
             color: Theme.muted; font.pixelSize: SetK.fDesc
             textFormat: Text.RichText
             text: "Os mesmos do painel Início · <a href=\"edit\" style=\"color:" + Theme.accent + "\">Editar</a>"
-            onLinkActivated: { Settings.settingsSub = "home"; Settings.settingsReveal = "Painel Início"; Settings.settingsPage = "panels" }
+            onLinkActivated: { Settings.settingsReveal = "Painel Início"; Settings.settingsPage = "home" }
             HoverHandler { cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
         }
     }
@@ -152,8 +152,8 @@ SetPage {
             width: parent.width
             spacing: 6
             Repeater {
-                model: [["theme", "Tema e cores", "palette"], ["wall", "Wallpaper", "wallpaper"], ["bars", "Barras e moldura", "bars"],
-                        ["desktop", "Área de trabalho", "view_grid"], ["panels", "Painéis", "dock"], ["anim", "Animações", "animation"]]
+                model: [["theme", "Tema", "palette"], ["material", "Material", "glass"], ["wall", "Wallpaper", "wallpaper"], ["bars", "Barras", "bars"],
+                        ["frame", "Moldura", "frame"], ["home", "Início", "dashboard"], ["desktop", "Área de trabalho", "view_grid"], ["anim", "Animações", "animation"]]
                 delegate: Rectangle {
                     id: sc
                     required property var modelData

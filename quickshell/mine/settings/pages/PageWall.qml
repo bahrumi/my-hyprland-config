@@ -426,20 +426,6 @@ SetPage {
         SetRow { visible: Settings.wpVideos; sub: true; label: "Pausar com tela cheia"; description: "Para o vídeo quando há uma janela em tela cheia"; checked: Settings.wpVideoPause; onToggled: on => Settings.wpVideoPause = on }
     }
 
-    // ---- tela de bloqueio ----
-    SetSection {
-        title: "Tela de bloqueio"
-        icon: "lock"
-        SetRow {
-            icon: "lock"; label: "Wallpaper do bloqueio"
-            description: Settings.lockWallpaper ? Settings.lockWallpaper.split("/").pop() : "Usa o mesmo da área de trabalho"
-            canReset: Settings.lockWallpaper !== ""
-            onReset: Settings.lockWallpaper = ""
-            UiButton { icon: "eye"; text: "Prévia"; kind: "ghost"; onClicked: Quickshell.execDetached(["qs", "-c", "mine", "ipc", "call", "lockpreview", "toggle"]) }
-            UiButton { icon: "folderOpen"; text: "Escolher imagem"; onClicked: Pick.image("Wallpaper da tela de bloqueio", p => Settings.lockWallpaper = p) }
-        }
-    }
-
     // ---- seletor ----
     SetSection {
         title: "Seletor de wallpaper"
