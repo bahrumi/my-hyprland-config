@@ -83,7 +83,7 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
   1. **Vidro do compositor no minebars** (feito, desligado por padrão): `glass.cpp/.hpp` + `glassShaders.hpp`, porte do caminho de janela do hyprglass (BSD-3, aviso mantido) com o pomme fixo; `plugin:minebars:glass_enabled` (padrão false) e `glass_theme` (dark/light), tag `mine_noglass`, sem vidro em tela cheia/janelas opacas/lâmpada mágica; `no_blur` entra e sai com o vidro; cache do fundo por janela (zero reamostras parado, ~1 ms GPU por mudança do fundo, ~0,3 ms por janela). Testado num Hyprland aninhado e carregado no real em 06/12. Pendente: interruptor nas Configurações (etapa 2), cor da barra mais clara com o vidro, vidro durante a lâmpada mágica. O hyprglass foi descarregado (o hyprpm dele descarregava o minebars).
   2. **Material do shell** (feito em 06/12): `Settings.material` (solid/glass/liquid, vazio = deduzido de `glass`), `setMaterial`, `toggleGlass` (o botão Vidro volta ao último material com vidro); Liquid Glass liga `glass_enabled`/`glass_theme` ao vivo (reapplyLive, timer) e carrega o minebars também fora do modo tradicional (barras desligadas); barra da Minebar com alfa 0x2e no liquid; Arquivos lê `material` e tem os três materiais (Frost desenha o LiquidGlass com `Theme.liquid`; folha sob a barra, borda de rolagem num Loader, lateral flutuante, conteúdo sólido); blur do vidro do compositor no padrão do hyprglass (2.0 × 3 passes: o do pomme deixava texto de trás legível); escolha de três cartões no topo de Tema > Transparência. Antes: escolha "Sólido / Glassmorphism / Liquid Glass" nas Configurações; Liquid Glass liga o vidro do compositor nas janelas e o `LiquidGlass.qml` (pomme portado) nos controles; o Arquivos ganha a opção de verdade e a cópia `apps/files-liquid` some.
   2b. **Vidro do compositor nas barras e na moldura** (pedido do usuário em 06/12, depois da correção da lâmpada mágica): portar o caminho de camadas do hyprglass (`GlassLayerSurface`: hook de `renderLayer`, redirecionar a superfície para um quadro temporário e usar o alfa dela como máscara; modo `contour` para a borda seguir cada forma) para o minebars, ligado só no Liquid Glass e só nas camadas do shell (`mine-frame`, barras e painéis), com o FrameSdf desenhando a forma; testar no Hyprland aninhado.
-  3. **Configurações no modelo do Lucid** (3a e 3b feitas em 07/12: 36 páginas pequenas, cabeçalho que encolhe, um "Avançado" por página; falta 3c): páginas em grupos num modelo único, trilho lateral com busca e títulos de grupo, cabeçalho que encolhe, voltar/avançar, páginas montadas com cartão + linha e controles próprios, prévias reais; revisar os bugs de cada página no caminho.
+  3. **Configurações no modelo do Lucid** (3a, 3b e 3c feitas em 07/12): páginas em grupos num modelo único, trilho lateral com busca e títulos de grupo, cabeçalho que encolhe, voltar/avançar, páginas montadas com cartão + linha e controles próprios, prévias reais; revisar os bugs de cada página no caminho.
   4. **Movimento e minimalismo:** tokens do M3 Expressive (espacial só em transformação, efeitos 150–300 ms, entrar 320/sair 190, escala global), camada de estado comum (hover/press), tipografia por papéis; aplicar em painéis, popups e listas.
   Aprendizados e números em `LEARNINGS.md` (seções de 06/12).
 
@@ -116,6 +116,13 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 ---
 
 ## Registro (mais recente primeiro)
+
+### 2026-12-07, Claude — etapa 3c (bugs das Configurações)
+
+- Checagens por script (todas limpas): chaves `Settings.x` das páginas existem; nada grava em readonly/função; ids de página usados existem; `def` dos sliders batem com os padrões; pares lido/gravado iguais; membros de singletons existem. Agente abriu as 33+ páginas por IPC sem erro novo no log.
+- Corrigido: PageDisplay "Aplicar posição" lia `page.sel.name` sem monitor selecionado (TypeError) → `enabled: !!page.sel`; PageBars tinha dois "Esperar antes de mostrar" (barra e ilha) → os da barra viraram "... a barra"; PageTerminal "Transparência" com `Math.min(80, …)` no `def`/`value` (fundo base abaixo de 20 % saía do intervalo).
+- Falso alarme meu: `settingsReveal` é lido pela `SettingsWindow` (`takeReveal`), e o padrão do Terminal era expressão.
+- Aberto: "Verificar atualizações" em 3 lugares (Conta, Energia, Aplicativos), todos chamam `SystemGuard.checkUpdates`; sugestão: deixar em Energia e só status + link nas outras (decisão do usuário).
 
 ### 2026-12-07, Claude — Arquivos: janela toda de vidro, hover e borda de rolagem
 

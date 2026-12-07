@@ -112,7 +112,7 @@ SetPage {
                 SetSlider {
                     visible: Terminal.lookOk
                     icon: "opacity"; label: "Transparência"; description: "Do fundo do terminal; o texto continua nítido"
-                    from: 0; to: 80; unit: " %"; def: 100 - (Terminal.base.opacity ?? 100); value: 100 - (Terminal.look("opacity") ?? 100)
+                    from: 0; to: 80; unit: " %"; def: Math.min(80, 100 - (Terminal.base.opacity ?? 100)); value: Math.min(80, 100 - (Terminal.look("opacity") ?? 100))
                     onMoved: v => Terminal.setLook("opacity", 100 - v)
                 }
                 SetBlock {

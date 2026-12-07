@@ -244,8 +244,8 @@ SetPage {
                 value: page.bar ? (page.bar.reserve ?? "overlay") : "overlay"; onPicked: v => page.setBar("reserve", v)
             }
             SetBlock { sub: true; UiText { width: parent.width; wrapMode: Text.WordWrap; text: "Os ajustes abaixo valem para todas as barras que se escondem."; color: Theme.muted; font.pixelSize: SetK.fDesc } }
-            SetSlider { sub: true; label: "Esperar antes de mostrar"; from: 0; to: 1000; step: 10; unit: " ms"; def: 0; value: Settings.showDelay; onMoved: v => Settings.showDelay = Math.round(v) }
-            SetSlider { sub: true; label: "Esperar antes de esconder"; from: 0; to: 2000; step: 10; unit: " ms"; def: 450; value: Settings.hideDelay; onMoved: v => Settings.hideDelay = Math.round(v) }
+            SetSlider { sub: true; label: "Esperar antes de mostrar a barra"; from: 0; to: 1000; step: 10; unit: " ms"; def: 0; value: Settings.showDelay; onMoved: v => Settings.showDelay = Math.round(v) }
+            SetSlider { sub: true; label: "Esperar antes de esconder a barra"; from: 0; to: 2000; step: 10; unit: " ms"; def: 450; value: Settings.hideDelay; onMoved: v => Settings.hideDelay = Math.round(v) }
             SetSlider { sub: true; label: "Faixa que revela a barra"; description: "Espessura da área junto à borda que faz a barra aparecer"; from: 1; to: 16; unit: " px"; def: 8; value: Settings.barHoverStrip; onMoved: v => Settings.barHoverStrip = Math.round(v) }
             SetRow { sub: true; label: "Revelar em qualquer ponto da borda"; description: "A faixa corre o lado inteiro (todas as barras escondidas dele)"; checked: Settings.barEdgeReveal; onToggled: on => Settings.barEdgeReveal = on }
             SetRow { sub: true; label: "Revelar segurando a tecla Super"; description: "Usa o atalho “Segurar Super” da página Atalhos de teclado (grupo Barras)"; checked: Settings.superReveal; onToggled: on => Settings.superReveal = on }

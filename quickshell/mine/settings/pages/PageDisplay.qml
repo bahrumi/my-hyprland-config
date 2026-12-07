@@ -259,7 +259,7 @@ SetPage {
                     sub: true; label: "Posição exata"; description: "Em pixels, a partir do canto da primeira tela"
                     UiField { id: px; width: 70; horizontalAlignment: Text.AlignHCenter; placeholderText: "x"; text: page.sel ? String(page.sel.x) : ""; validator: IntValidator {} }
                     UiField { id: py; width: 70; horizontalAlignment: Text.AlignHCenter; placeholderText: "y"; text: page.sel ? String(page.sel.y) : ""; validator: IntValidator {} }
-                    UiButton { text: "Aplicar posição"; kind: "accent"; onClicked: Displays.apply(page.sel.name, { x: parseInt(px.text) || 0, y: parseInt(py.text) || 0 }) }
+                    UiButton { text: "Aplicar posição"; kind: "accent"; enabled: !!page.sel; onClicked: { if (page.sel) Displays.apply(page.sel.name, { x: parseInt(px.text) || 0, y: parseInt(py.text) || 0 }) } }
                 }
             }
         }
