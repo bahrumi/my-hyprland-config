@@ -47,14 +47,14 @@ Item {
         width: parent.width - x - SetK.pad
         height: 1
         color: Theme.border
-        opacity: 0.55
+        opacity: SetK.dividerA
     }
     // hover/press e o brilho da busca: pilula por dentro da caixa (nao vaza dos cantos)
     Rectangle {
         anchors { fill: parent; margins: SetK.xs }
         radius: SetK.innerRadius
         color: Theme.text
-        opacity: r.glow > 0 ? 0 : (r.rowClick && r.enabled ? (ma.pressed ? 0.08 : (hover.hovered ? 0.045 : 0)) : 0)
+        opacity: r.glow > 0 ? 0 : (r.rowClick && r.enabled ? (ma.pressed ? SetK.pressA : (hover.hovered ? SetK.hoverA : 0)) : 0)
         Behavior on opacity { NumberAnimation { duration: SetK.fast } }
     }
     Rectangle {
@@ -87,9 +87,9 @@ Item {
         UiIcon {
             id: tileBox
             visible: !r.sub && r.icon !== ""
-            x: SetK.pad + (SetK.tile - 18) / 2
+            x: SetK.pad + (SetK.tile - SetK.iconSize) / 2
             y: head.stacked ? labels.y : Math.round((head.height - height) / 2)
-            name: r.icon; size: 18; color: Theme.muted
+            name: r.icon; size: SetK.iconSize; color: Theme.muted
         }
         Column {
             id: labels
@@ -97,7 +97,7 @@ Item {
             width: Math.max(0, head.width - x - SetK.pad - (head.stacked || !ctrl.width ? 0 : ctrl.width + SetK.md))
             y: head.stacked ? SetK.sm : Math.round((head.height - height) / 2)
             spacing: 2
-            UiText { width: parent.width; wrapMode: Text.Wrap; text: r.label; color: Theme.text; font.pixelSize: r.sub ? 13 : SetK.fRow; font.weight: Font.Medium }
+            UiText { width: parent.width; wrapMode: Text.Wrap; text: r.label; color: Theme.text; font.pixelSize: r.sub ? SetK.fSub : SetK.fRow; font.weight: Font.Medium }
             UiText { visible: r.description !== ""; width: parent.width; wrapMode: Text.Wrap; text: r.description; color: Theme.muted; font.pixelSize: SetK.fDesc }
         }
         Row {
@@ -110,7 +110,7 @@ Item {
                 visible: r.canReset
                 anchors.verticalCenter: parent.verticalCenter
                 width: 28; height: 28; radius: 14
-                color: rm.containsMouse ? Theme.cardHi : "transparent"
+                color: rm.containsMouse ? Theme.fillHi : "transparent"
                 UiIcon { anchors.centerIn: parent; name: "restore"; size: 15; color: rm.containsMouse ? Theme.text : Theme.muted }
                 MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: r.reset() }
             }
@@ -120,8 +120,8 @@ Item {
                 visible: r.checked !== undefined
                 anchors.verticalCenter: parent.verticalCenter
                 width: 44; height: 24; radius: 12
-                color: r.checked ? Theme.accent : Theme.cardHi
-                border.width: 1; border.color: r.checked ? Theme.accent : Theme.border
+                color: r.checked ? Theme.accent : Theme.fillHi
+                border.width: r.checked ? 0 : 1; border.color: Theme.border
                 Behavior on color { enabled: targetProperty.object?.visible ?? false; ColorAnimation { duration: SetK.fast } }
                 Rectangle {
                     width: 18; height: 18; radius: 9

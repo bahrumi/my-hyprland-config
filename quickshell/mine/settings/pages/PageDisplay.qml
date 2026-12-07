@@ -178,15 +178,6 @@ SetPage {
                 UiButton { text: "Abaixo"; kind: "ghost"; onClicked: pr.put(pr.modelData.x, pr.modelData.y + pr.modelData.lh) }
             }
         }
-        SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Posição exata da tela, em pixels"
-            SetRow {
-                sub: true; label: "Posição exata"; description: "Em pixels, a partir do canto da primeira tela"
-                UiField { id: px; width: 70; horizontalAlignment: Text.AlignHCenter; placeholderText: "x"; text: page.sel ? String(page.sel.x) : ""; validator: IntValidator {} }
-                UiField { id: py; width: 70; horizontalAlignment: Text.AlignHCenter; placeholderText: "y"; text: page.sel ? String(page.sel.y) : ""; validator: IntValidator {} }
-                UiButton { text: "Aplicar posição"; kind: "accent"; onClicked: Displays.apply(page.sel.name, { x: parseInt(px.text) || 0, y: parseInt(py.text) || 0 }) }
-            }
-        }
     }
 
     // ---- brilho (brightnessctl na tela interna, ou ddcutil nas externas) ----
@@ -254,6 +245,23 @@ SetPage {
             options: [[0, "Desligada"], [1, "Sempre"], [2, "Só em tela cheia"]]
             value: HyprConf.value("misc:vrr") ?? 0
             onPicked: v => { if (SysAct.real("vrr " + v)) HyprConf.set("misc:vrr", v) }
+        }
+    }
+
+    // ---- avancado: um so bloco, no fim; cada grupo veio da secao de mesmo nome ----
+    SetSection {
+        title: "Avançado"; icon: "tune"
+        subtitle: "Posição exata da tela"
+        SetExpander {
+            icon: "tune"; label: "Mais ajustes"; description: "Posição exata da tela, em pixels"
+            SetGroup { label: "Posição"
+                SetRow {
+                    sub: true; label: "Posição exata"; description: "Em pixels, a partir do canto da primeira tela"
+                    UiField { id: px; width: 70; horizontalAlignment: Text.AlignHCenter; placeholderText: "x"; text: page.sel ? String(page.sel.x) : ""; validator: IntValidator {} }
+                    UiField { id: py; width: 70; horizontalAlignment: Text.AlignHCenter; placeholderText: "y"; text: page.sel ? String(page.sel.y) : ""; validator: IntValidator {} }
+                    UiButton { text: "Aplicar posição"; kind: "accent"; onClicked: Displays.apply(page.sel.name, { x: parseInt(px.text) || 0, y: parseInt(py.text) || 0 }) }
+                }
+            }
         }
     }
 }

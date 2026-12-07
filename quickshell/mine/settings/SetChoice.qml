@@ -51,11 +51,11 @@ SetRow {
                 required property var modelData
                 readonly property bool on: c.value === modelData[0]
                 width: grid.tw
-                height: c.thumbHeight + (c.tileDesc ? 46 : 30)
+                height: c.thumbHeight + (c.tileDesc ? 48 : 32)
                 Rectangle {
                     id: frame
                     width: parent.width; height: c.thumbHeight
-                    radius: 12
+                    radius: SetK.innerRadius
                     // escolhida: tinta do acento + selo; as outras: preenchimento neutro (sem contorno)
                     color: tile.on ? Theme.tint(0.2) : (tm.containsMouse ? Theme.fillHi : Theme.fill)
                     border.width: 0
@@ -87,7 +87,7 @@ SetRow {
                     }
                 }
                 UiText {
-                    anchors { top: frame.bottom; topMargin: 6; left: parent.left; right: parent.right }
+                    anchors { top: frame.bottom; topMargin: SetK.sm; left: parent.left; right: parent.right }
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                     text: tile.modelData[1]
@@ -97,7 +97,7 @@ SetRow {
                 }
                 UiText {
                     visible: c.tileDesc && (tile.modelData[3] ?? "") !== ""
-                    anchors { top: frame.bottom; topMargin: 24; left: parent.left; right: parent.right }
+                    anchors { top: frame.bottom; topMargin: 26; left: parent.left; right: parent.right }
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                     text: tile.modelData[3] ?? ""

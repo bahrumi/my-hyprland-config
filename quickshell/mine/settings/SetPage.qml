@@ -1,5 +1,5 @@
 // SetPage: pagina das configuracoes feita com o kit (substitui o cabecalho da janela).
-// Titulo grande + uma linha de descricao opcional, depois a previa ao vivo (preview: um SetPreview ou qualquer Item)
+// Titulo grande + uma linha de descricao opcional (a janela os desenha e os encolhe numa barra ao rolar), depois a previa ao vivo (preview: um SetPreview ou qualquer Item)
 // e as secoes (SetSection) como filhos. A janela centraliza a pagina com largura maxima SetK.maxWidth.
 // Exemplo:
 //   SetPage {
@@ -23,18 +23,18 @@ Column {
     default property alias sections: body.data
     // atalhos "Nesta pagina" (a janela desenha; aqui so se guarda o lugar deles, sob o titulo)
     property bool hasNav: true   // comeca reservado (as pilulas chegam um instante depois e empurravam a pagina)
+    // O titulo grande e a barra compacta sao desenhados pela janela (SettingsWindow), fixos acima da rolagem, a partir de
+    // pageFlick.contentY. Aqui so se reserva o lugar do titulo grande (headH) e o das pilulas.
+    readonly property int headH: subtitle !== "" ? 76 : 56
     readonly property real navY: head.height - SetK.lg - 32
 
     width: parent ? parent.width : SetK.maxWidth
     spacing: 0
 
-    Column {
+    Item {
         id: head
         width: parent.width
-        spacing: SetK.xs
-        bottomPadding: SetK.lg + (page.hasNav ? 32 + SetK.md : 0)
-        UiText { text: page.title; color: Theme.text; font.family: Theme.fontTitle; font.pixelSize: SetK.fPage; font.weight: Font.Bold }
-        UiText { visible: page.subtitle !== ""; width: parent.width; elide: Text.ElideRight; text: page.subtitle; color: Theme.muted; font.pixelSize: 13 }
+        height: page.headH + SetK.lg + (page.hasNav ? 32 + SetK.md : 0)
     }
     Column {
         id: prevBox
@@ -46,7 +46,7 @@ Column {
     Column {
         id: body
         width: parent.width
-        spacing: SetK.xxl - 4
+        spacing: SetK.xxl
         bottomPadding: SetK.xl
     }
 }

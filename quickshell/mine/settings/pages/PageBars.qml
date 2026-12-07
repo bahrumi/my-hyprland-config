@@ -83,6 +83,8 @@ SetPage {
     // ================= BARRAS =================
     // abas: so as secoes da aba escolhida aparecem (menos rolagem); a busca troca de aba sozinha (tabKey)
     property string tab: "bar"
+    // aba onde mora uma linha do "Avançado" (os dois grupos dele ficam em abas diferentes); a busca usa isto ao abrir o resultado
+    function tabFor(card, label) { return card === "Avançado" && ["Esperar antes de mostrar"].indexOf(label) >= 0 ? "extra" : "" }
     SetSection {
         SetChoice {
             style: "tiles"; columns: 3; thumbHeight: 52
@@ -249,32 +251,6 @@ SetPage {
             SetRow { sub: true; label: "Revelar segurando a tecla Super"; description: "Usa o atalho “Segurar Super” da página Atalhos de teclado (grupo Barras)"; checked: Settings.superReveal; onToggled: on => Settings.superReveal = on }
             SetSlider { visible: Settings.superReveal; sub: true; label: "Segurar por"; description: "Quanto tempo a tecla Super fica apertada até a barra aparecer"; from: 0; to: 600; step: 20; unit: " ms"; def: 140; value: Settings.superDelay; onMoved: v => Settings.superDelay = Math.round(v / 20) * 20 }
             lazy: Component { SetBlock { sub: true; UiLabel { text: "Animação" } AnimPicker { width: parent.width; target: "bars" } } }
-        }
-        SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Ajuste ao conteúdo, sem fundo, curvas, barra solta e divisão em abas"
-            SetRow { visible: page.bar ? !page.bar.full : true; sub: true; label: "Ajustar ao conteúdo"; description: "A barra cresce e encolhe conforme os módulos (bom para o dock)"; checked: page.bar ? !!page.bar.fit : false; onToggled: on => page.setBar("fit", on) }
-            SetRow { sub: true; label: "Sem fundo"; description: "Mostra só os módulos, soltos na tela (combine com pílulas)"; checked: page.bar ? !!page.bar.noBg : false; onToggled: on => page.setBar("noBg", on) }
-            SetSlider { visible: page.bar ? !!page.bar.detached : false; sub: true; label: "Distância da moldura"; from: 4; to: 24; unit: " px"; def: 8; value: page.bar ? (page.bar.gap ?? 8) : 8; onMoved: v => page.setBar("gap", Math.round(v)) }
-            SetSlider { visible: page.bar ? !!page.bar.detached : false; sub: true; label: "Arredondamento"; from: 0; to: 40; unit: " px"; def: 14; value: page.bar ? (page.bar.radius ?? 14) : 14; onMoved: v => page.setBar("radius", Math.round(v)) }
-            SetRow { visible: page.bar ? !!page.bar.detached : false; sub: true; label: "Contorno fino"; checked: page.bar ? !!page.bar.border : false; onToggled: on => page.setBar("border", on) }
-            SetRow { visible: page.bar ? !!page.bar.detached : false; sub: true; label: "Sombra"; checked: page.bar ? !!page.bar.shadow : false; onToggled: on => page.setBar("shadow", on) }
-            SetSlider { visible: page.bar ? !page.bar.detached && !page.bar.full : false; sub: true; label: "Curva da subida"; description: "Sem mexer, vale a da moldura"; from: 6; to: 24; unit: " px"; value: page.bar ? (page.bar.fillet ?? Settings.fillet) : 0; onMoved: v => page.setBar("fillet", Math.round(v)) }
-            SetSlider { visible: page.bar ? !page.bar.detached && !page.bar.full : false; sub: true; label: "Cantos do topo"; description: "Sem mexer, valem os da moldura"; from: 6; to: 20; unit: " px"; value: page.bar ? (page.bar.topRadius ?? Settings.topRadius) : 0; onMoved: v => page.setBar("topRadius", Math.round(v)) }
-            SetRow {
-                visible: page.bar ? !page.bar.detached && !page.bar.full : false
-                sub: true; label: "Formas prontas"; description: "Retangular tira as duas curvas; Da moldura volta a usar as dela"
-                UiButton { icon: "squareRounded"; text: "Retangular"; kind: "ghost"; onClicked: { page.setBar("fillet", 0); page.setBar("topRadius", 0) } }
-                UiButton { icon: "restore"; text: "Da moldura"; kind: "ghost"; enabled: page.bar ? page.bar.fillet !== undefined || page.bar.topRadius !== undefined : false
-                    onClicked: Settings.mutate(b => { if (b[page.idx]) { delete b[page.idx].fillet; delete b[page.idx].topRadius } }) }
-            }
-            SetRow {
-                sub: true; label: "Dividir em 3 abas"; description: "Cada seção vira uma barrinha própria, presa na moldura"
-                UiButton { icon: "view_column"; text: "Dividir"; kind: "ghost"; enabled: page.secs.length > 0; onClicked: { page.splitTabs(); page.curSec = 0; page.openMod = -1 } }
-            }
-            SetRow {
-                sub: true; label: "Mostrar ou esconder todas as barras"; description: "Também por atalho: qs -c mine ipc call bar toggle"
-                UiButton { text: BarState.barsOpen ? "Esconder todas" : "Mostrar todas"; kind: BarState.barsOpen ? "ghost" : "accent"; onClicked: BarState.barsOpen = !BarState.barsOpen }
-            }
         }
         SetRow {
             visible: Settings.bars.length > 1
@@ -529,10 +505,50 @@ SetPage {
             SetSlider { sub: true; label: "Limite da janela de 5 h"; description: "Tokens do Claude Code; 1000 mil = 1 milhão"; from: 100; to: 5000; step: 50; unit: " mil"; def: 1000; value: Math.round(Settings.aiLimit / 1000); onMoved: v => Settings.aiLimit = Math.round(v / 50) * 50000 }
             SetSlider { sub: true; label: "Ler de novo a cada"; from: 30; to: 600; step: 10; unit: " s"; def: 60; value: Settings.aiInterval; onMoved: v => Settings.aiInterval = Math.round(v / 10) * 10 }
         }
+    }
+
+    // ---- avancado: um so bloco, no fim; cada grupo veio da secao de mesmo nome ----
+    SetSection {
+        property string tabKey: "bar"   // a busca troca para a aba certa da linha (tabFor)
+        visible: page.tab !== "mods"
+        title: "Avançado"; icon: "tune"
+        subtitle: "Ajustes finos da barra escolhida e dos detalhes"
         SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Espera dos detalhes e animações da ilha"
-            SetSlider { visible: Settings.barPopups; sub: true; label: "Esperar antes de mostrar"; description: "Quanto o mouse precisa ficar parado para o cartão abrir"; from: 100; to: 1500; step: 50; unit: " ms"; def: 450; value: Settings.barPopupDelay; onMoved: v => Settings.barPopupDelay = Math.round(v / 50) * 50 }
-            lazy: Component { SetBlock { sub: true; UiLabel { text: "Detalhes" } AnimPicker { width: parent.width; target: "popups" } UiLabel { text: "Ilha (ao mudar de forma)" } AnimPicker { width: parent.width; target: "island" } } }
+            icon: "tune"; label: "Mais ajustes"; description: "Ajuste ao conteúdo, curvas, barra solta e divisão em abas; espera dos detalhes e animações da ilha"
+            SetGroup { label: "Barra escolhida"
+                visible: page.tab === "bar"
+                SetRow { visible: page.bar ? !page.bar.full : true; sub: true; label: "Ajustar ao conteúdo"; description: "A barra cresce e encolhe conforme os módulos (bom para o dock)"; checked: page.bar ? !!page.bar.fit : false; onToggled: on => page.setBar("fit", on) }
+                SetRow { sub: true; label: "Sem fundo"; description: "Mostra só os módulos, soltos na tela (combine com pílulas)"; checked: page.bar ? !!page.bar.noBg : false; onToggled: on => page.setBar("noBg", on) }
+                SetSlider { visible: page.bar ? !!page.bar.detached : false; sub: true; label: "Distância da moldura"; from: 4; to: 24; unit: " px"; def: 8; value: page.bar ? (page.bar.gap ?? 8) : 8; onMoved: v => page.setBar("gap", Math.round(v)) }
+                SetSlider { visible: page.bar ? !!page.bar.detached : false; sub: true; label: "Arredondamento"; from: 0; to: 40; unit: " px"; def: 14; value: page.bar ? (page.bar.radius ?? 14) : 14; onMoved: v => page.setBar("radius", Math.round(v)) }
+                SetRow { visible: page.bar ? !!page.bar.detached : false; sub: true; label: "Contorno fino"; checked: page.bar ? !!page.bar.border : false; onToggled: on => page.setBar("border", on) }
+                SetRow { visible: page.bar ? !!page.bar.detached : false; sub: true; label: "Sombra"; checked: page.bar ? !!page.bar.shadow : false; onToggled: on => page.setBar("shadow", on) }
+                SetSlider { visible: page.bar ? !page.bar.detached && !page.bar.full : false; sub: true; label: "Curva da subida"; description: "Sem mexer, vale a da moldura"; from: 6; to: 24; unit: " px"; value: page.bar ? (page.bar.fillet ?? Settings.fillet) : 0; onMoved: v => page.setBar("fillet", Math.round(v)) }
+                SetSlider { visible: page.bar ? !page.bar.detached && !page.bar.full : false; sub: true; label: "Cantos do topo"; description: "Sem mexer, valem os da moldura"; from: 6; to: 20; unit: " px"; value: page.bar ? (page.bar.topRadius ?? Settings.topRadius) : 0; onMoved: v => page.setBar("topRadius", Math.round(v)) }
+                SetRow {
+                    visible: page.bar ? !page.bar.detached && !page.bar.full : false
+                    sub: true; label: "Formas prontas"; description: "Retangular tira as duas curvas; Da moldura volta a usar as dela"
+                    UiButton { icon: "squareRounded"; text: "Retangular"; kind: "ghost"; onClicked: { page.setBar("fillet", 0); page.setBar("topRadius", 0) } }
+                    UiButton { icon: "restore"; text: "Da moldura"; kind: "ghost"; enabled: page.bar ? page.bar.fillet !== undefined || page.bar.topRadius !== undefined : false
+                        onClicked: Settings.mutate(b => { if (b[page.idx]) { delete b[page.idx].fillet; delete b[page.idx].topRadius } }) }
+                }
+                SetRow {
+                    sub: true; label: "Dividir em 3 abas"; description: "Cada seção vira uma barrinha própria, presa na moldura"
+                    UiButton { icon: "view_column"; text: "Dividir"; kind: "ghost"; enabled: page.secs.length > 0; onClicked: { page.splitTabs(); page.curSec = 0; page.openMod = -1 } }
+                }
+                SetRow {
+                    sub: true; label: "Mostrar ou esconder todas as barras"; description: "Também por atalho: qs -c mine ipc call bar toggle"
+                    UiButton { text: BarState.barsOpen ? "Esconder todas" : "Mostrar todas"; kind: BarState.barsOpen ? "ghost" : "accent"; onClicked: BarState.barsOpen = !BarState.barsOpen }
+                }
+            }
+            SetGroup { label: "Detalhes e ilha dinâmica"
+                visible: page.tab === "extra"
+                SetSlider { visible: Settings.barPopups; sub: true; label: "Esperar antes de mostrar"; description: "Quanto o mouse precisa ficar parado para o cartão abrir"; from: 100; to: 1500; step: 50; unit: " ms"; def: 450; value: Settings.barPopupDelay; onMoved: v => Settings.barPopupDelay = Math.round(v / 50) * 50 }
+                SetExpander {
+                    icon: "animation"; label: "Animações"; description: "Dos cartões de detalhes e da ilha"
+                    lazy: Component { SetBlock { sub: true; UiLabel { text: "Detalhes" } AnimPicker { width: parent.width; target: "popups" } UiLabel { text: "Ilha (ao mudar de forma)" } AnimPicker { width: parent.width; target: "island" } } }
+                }
+            }
         }
     }
 }

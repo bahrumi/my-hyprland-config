@@ -152,11 +152,6 @@ SetPage {
             value: Settings.desktopTone
             onPicked: v => Settings.desktopTone = v
         }
-        SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Sombra e desfoque dos widgets"
-            SetRow { sub: true; label: "Sombra nos widgets"; description: "Mantém o texto legível sobre qualquer wallpaper (mais ajustes em Janelas)"; checked: Settings.desktopShadow; onToggled: on => Settings.desktopShadow = on }
-            SetRow { sub: true; label: "Desfoque atrás dos widgets"; description: "Desfoca o que está atrás dos cartões e do vidro"; checked: Settings.desktopBlur; onToggled: on => Settings.desktopBlur = on }
-        }
     }
 
     // ---- widgets da area de trabalho (sombra) ----
@@ -225,11 +220,6 @@ SetPage {
                     }
                 }
             }
-        }
-        SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Arrastar sem editar e menu de clique direito"
-            SetRow { sub: true; label: "Arrastar sem modo de edição"; description: "Mover os widgets direto, sem abrir a edição (travar as posições desliga)"; checked: Settings.desktopAlwaysDrag; onToggled: on => Settings.desktopAlwaysDrag = on }
-            SetRow { sub: true; label: "Menu de clique direito"; description: "Clique direito no fundo abre um menu com widgets e atalhos"; checked: Settings.desktopMenu; onToggled: on => Settings.desktopMenu = on }
         }
     }
 
@@ -300,6 +290,23 @@ SetPage {
         SetExpander {
             icon: "animation"; label: "Animação dos widgets"; description: "Ao mudar de lugar ou tamanho, inclusive ao aplicar um layout"
             lazy: Component { SetBlock { sub: true; AnimPicker { width: parent.width; target: "desktop" } } }
+        }
+    }
+
+    // ---- avancado: um so bloco, no fim; cada grupo veio da secao de mesmo nome ----
+    SetSection {
+        title: "Avançado"; icon: "tune"
+        subtitle: "Sombra, desfoque e comportamento dos widgets"
+        SetExpander {
+            icon: "tune"; label: "Mais ajustes"; description: "Sombra e desfoque dos widgets, arrastar sem editar e menu de clique direito"
+            SetGroup { label: "Aparência"
+                SetRow { sub: true; label: "Sombra nos widgets"; description: "Mantém o texto legível sobre qualquer wallpaper (mais ajustes em Janelas)"; checked: Settings.desktopShadow; onToggled: on => Settings.desktopShadow = on }
+                SetRow { sub: true; label: "Desfoque atrás dos widgets"; description: "Desfoca o que está atrás dos cartões e do vidro"; checked: Settings.desktopBlur; onToggled: on => Settings.desktopBlur = on }
+            }
+            SetGroup { label: "Comportamento"
+                SetRow { sub: true; label: "Arrastar sem modo de edição"; description: "Mover os widgets direto, sem abrir a edição (travar as posições desliga)"; checked: Settings.desktopAlwaysDrag; onToggled: on => Settings.desktopAlwaysDrag = on }
+                SetRow { sub: true; label: "Menu de clique direito"; description: "Clique direito no fundo abre um menu com widgets e atalhos"; checked: Settings.desktopMenu; onToggled: on => Settings.desktopMenu = on }
+            }
         }
     }
 }

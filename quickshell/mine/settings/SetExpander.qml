@@ -62,7 +62,7 @@ Column {
             id: body
             width: parent.width
             // divisoria entre o cabecalho e as sub-linhas
-            Rectangle { x: SetK.pad; width: parent.width - SetK.pad * 2; height: 1; color: Theme.border; opacity: 0.55 }
+            Rectangle { x: SetK.pad; width: parent.width - SetK.pad * 2; height: 1; color: Theme.border; opacity: SetK.dividerA }
             Column { id: inner; width: parent.width }
             Loader {
                 width: parent.width

@@ -230,6 +230,7 @@ Scope {
                 findSec(page)
                 if (!sec) return
                 if (typeof sec.tabKey === "string" && page.tab !== undefined) page.tab = sec.tabKey   // pagina com abas: vai para a aba da secao
+                if (label !== "" && typeof page.tabFor === "function" && page.tab !== undefined) { const tb = page.tabFor(sec.title, label); if (tb) page.tab = tb }   // linha de um grupo noutra aba
                 if (label !== "") {
                     const findRow = o => { if (row || !o) return; if (o.label === label && o.pulse) { row = o; return } for (const ch of kids(o)) findRow(ch) }
                     findRow(sec)
@@ -239,7 +240,7 @@ Scope {
                 for (let p = target.parent; p && p !== page; p = p.parent) if (p.expander === true) p.open = true
                 Qt.callLater(() => {
                     const y = target.mapToItem(page, 0, 0).y
-                    pageFlick.contentY = Math.max(0, Math.min(Math.max(0, pageFlick.contentHeight - pageFlick.height), y - (content.kit && jumps.visible ? 76 : 24)))
+                    pageFlick.contentY = Math.max(0, Math.min(Math.max(0, pageFlick.contentHeight - pageFlick.height), y - (content.kit ? (jumps.visible ? 96 : 48) : 24)))
                     if (target.pulse) target.pulse()
                 })
             }
@@ -588,6 +589,13 @@ Scope {
             readonly property bool kit: !!(pageLoader.item && pageLoader.item.kitPage) && root.query === ""
             readonly property real colW: Math.min(kit ? SetK.maxWidth : 900, width - 72)
             readonly property real colX: Math.max(36, (width - colW) / 2)
+            // barra do titulo (paginas do kit): o titulo grande rola ate virar uma barra compacta fixa de SetK.bar de altura.
+            // Tudo sai de pageFlick.contentY (fracao barF limitada a 0..1); sem animacao nem timer proprio.
+            readonly property var kp: kit && pageLoader.item ? pageLoader.item : null
+            readonly property real headTop: 28 + (kp ? kp.headH : 56)          // fim do titulo grande, na rolagem 0
+            readonly property real barDist: Math.max(1, headTop - SetK.bar)    // rolagem ate a barra ficar compacta
+            readonly property real barF: kp ? Math.max(0, Math.min(1, pageFlick.contentY / barDist)) : 0
+            readonly property real barB: kp ? Math.max(SetK.bar, headTop - pageFlick.contentY) : 0   // borda de baixo da barra
             // fundo da coluna de conteudo: segue o Vidro, mas nunca abaixo de 0.86 (texto de outra janela nao atravessa os rotulos)
             Rectangle { anchors.fill: parent; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, Math.max(0.86, Theme.gl(Theme.bg, 1).a)) }
 
@@ -679,7 +687,7 @@ Scope {
             Item {
                 id: sbar
                 readonly property real maxY: Math.max(0, pageFlick.contentHeight - pageFlick.height)
-                readonly property real trackY: Math.max(64, pageFlick.y + 8)   // fixo: abaixo do X e da faixa de pilulas grudada (58 px)
+                readonly property real trackY: Math.max(content.kit && jumps.visible ? 108 : 64, pageFlick.y + 8)   // fixo: abaixo do X, da barra compacta e da faixa de pilulas grudada
                 readonly property real th: Math.max(40, height * pageFlick.height / Math.max(1, pageFlick.contentHeight))
                 visible: maxY > 1 && root.query === ""
                 z: 8
@@ -710,6 +718,45 @@ Scope {
                     Behavior on color { enabled: sbar.visible; ColorAnimation { duration: 180 } }
                 }
             }
+            // barra do titulo: fundo do painel, titulo que encolhe, descricao que some e uma separacao so com conteudo por baixo
+            Item {
+                id: titleBar
+                visible: content.kp !== null
+                z: 6.5
+                anchors { left: parent.left; right: parent.right; top: parent.top }
+                height: content.barB
+                clip: true
+                Rectangle { anchors.fill: parent; color: Theme.bg }
+                UiText {
+                    x: content.colX
+                    y: Math.round(28 + (Math.round((SetK.bar - SetK.fBar * 1.3) / 2) - 28) * content.barF)
+                    width: content.colW - 56
+                    elide: Text.ElideRight
+                    text: content.kp ? content.kp.title : ""
+                    color: Theme.text
+                    font.family: Theme.fontTitle
+                    font.weight: Font.Bold
+                    font.pixelSize: Math.round(SetK.fPage + (SetK.fBar - SetK.fPage) * content.barF)
+                }
+                UiText {
+                    x: content.colX
+                    y: 28 + 36 - 10 * content.barF
+                    width: content.colW - 56
+                    visible: content.barF < 0.6 && text !== ""
+                    opacity: 1 - content.barF / 0.6
+                    elide: Text.ElideRight
+                    text: content.kp ? content.kp.subtitle : ""
+                    color: Theme.muted
+                    font.pixelSize: SetK.fSub
+                }
+                Rectangle {
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                    height: 1
+                    color: Theme.border
+                    visible: !jumps.stuck
+                    opacity: 0.55 * Math.max(0, Math.min(1, (pageFlick.contentY - content.barDist) / 16))
+                }
+            }
             // "Nesta pagina": um atalho para cada secao (rola ate ela e acende a borda); marca a secao que esta na tela.
             // Paginas do kit: nasce sob o titulo e gruda no topo quando a pagina rola. Paginas antigas: fica no cabecalho fixo.
             Rectangle {
@@ -725,12 +772,12 @@ Scope {
                 property var cards: []
                 property int active: 0
                 readonly property real homeY: content.kit ? pageLoader.y + ((pageLoader.item && pageLoader.item.navY) || 0) - pageFlick.contentY : header.y + header.height - height
-                readonly property bool stuck: visible && content.kit && homeY < 14
+                readonly property bool stuck: visible && content.kit && homeY < content.barB + 8
                 visible: root.query === "" && cards.length >= 3
                 opacity: visible ? 1 : 0   // entram com um fade curto no lugar ja reservado
                 Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                 x: content.colX
-                y: content.kit ? Math.max(14, homeY) : homeY
+                y: content.kit ? Math.max(content.barB + 8, homeY) : homeY
                 z: 7
                 width: content.colW - (stuck ? 30 : 0)
                 height: 32
@@ -744,7 +791,7 @@ Scope {
                     if (!page || !cards.length) { active = 0; return }
                     let a = 0
                     if (pageFlick.contentY >= pageFlick.contentHeight - pageFlick.height - 2 && pageFlick.contentY > 0) a = cards.length - 1
-                    else for (let i = 0; i < cards.length; i++) { const it = cards[i].item; if (it && it.mapToItem && it.mapToItem(page, 0, 0).y - 110 <= pageFlick.contentY) a = i }
+                    else for (let i = 0; i < cards.length; i++) { const it = cards[i].item; if (it && it.mapToItem && it.mapToItem(page, 0, 0).y - 132 <= pageFlick.contentY) a = i }
                     active = a
                 }
                 onActiveChanged: {   // mantem o atalho da secao atual a vista
@@ -754,7 +801,6 @@ Scope {
                     else if (ch.x + ch.width > contentX + width) contentX = Math.min(contentWidth - width, ch.x + ch.width - width + 24)
                 }
                 Connections { target: pageFlick; function onContentYChanged() { jumps.spy() } }
-                Connections { target: Settings; function onSettingsSubChanged() { jumps.cards = []; jumpT.restart() } }
                 Connections { target: pageLoader.item; ignoreUnknownSignals: true; function onTabChanged() { jumps.cards = []; pageFlick.contentY = 0; jumpT.restart() } }
                 WheelHandler { onWheel: e => { const f = jumps; f.contentX = Math.max(0, Math.min(Math.max(0, f.contentWidth - f.width), f.contentX - e.angleDelta.y - e.angleDelta.x)) } }
                 Row {

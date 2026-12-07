@@ -9,13 +9,13 @@ Item {
     property int spacing: SetK.md
     property bool sub: false   // dentro de um expansor: alinha com o texto das linhas
     width: parent ? parent.width : 400
-    implicitHeight: col.implicitHeight + SetK.pad * 2 - 4
+    implicitHeight: col.implicitHeight + SetK.pad * 2
     height: implicitHeight
-    Rectangle { visible: b.y > 0; x: SetK.pad; width: parent.width - SetK.pad * 2; height: 1; color: Theme.border; opacity: 0.55 }
+    Rectangle { visible: b.y > 0; x: SetK.pad; width: parent.width - SetK.pad * 2; height: 1; color: Theme.border; opacity: SetK.dividerA }
     Column {
         id: col
         x: b.sub ? SetK.textX : SetK.pad
-        y: SetK.pad - 2
+        y: SetK.pad
         width: parent.width - x - SetK.pad
         spacing: b.spacing
     }

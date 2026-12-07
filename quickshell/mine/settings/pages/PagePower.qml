@@ -61,13 +61,6 @@ SetPage {
             UiButton { icon: "download"; text: "Atualizar sistema"; kind: "ghost"; onClicked: SystemGuard.runUpdate() }
         }
         SetRow { icon: "package"; label: "Contar também o AUR"; description: "Usa o yay (ou o paru) junto com o pacman"; checked: Settings.updAur; onToggled: on => { Settings.updAur = on; SystemGuard.checkUpdates() } }
-        SetExpander {
-            icon: "tune"; label: "Avançado"; description: "De quanto em quanto tempo verificar e a partir de quantos pacotes avisar"
-            summary: "A cada " + Settings.updHours + " h" + (Settings.updWarn > 0 ? " · avisa com " + Settings.updWarn : "")
-            SetSlider { sub: true; label: "Verificar a cada"; from: 1; to: 24; unit: " h"; value: Settings.updHours; onMoved: v => Settings.updHours = Math.round(v) }
-            SetSlider { sub: true; label: "Avisar a partir de"; from: 0; to: 200; step: 5; unit: " pacotes"; zeroLabel: "Nunca"; value: Settings.updWarn; onMoved: v => Settings.updWarn = Math.round(v / 5) * 5 }
-            SetSlider { sub: true; label: "Avisar em vermelho a partir de"; from: 0; to: 300; step: 5; unit: " pacotes"; zeroLabel: "Nunca"; value: Settings.updStrong; onMoved: v => Settings.updStrong = Math.round(v / 5) * 5 }
-        }
     }
     SetSection {
         title: "Sistema"; icon: "cog"
@@ -90,11 +83,25 @@ SetPage {
         SetRow { icon: "bell"; label: "Avisar com notificação"; checked: Settings.batNotify; onToggled: on => Settings.batNotify = on }
         SetSlider { icon: "batteryAlert"; label: "Nível de bateria baixa"; description: "Avisa quando a carga chega a esse valor"; from: 5; to: 50; unit: " %"; value: Settings.batLow; onMoved: v => { Settings.batLow = Math.round(v); if (Settings.batCritical > Settings.batLow) Settings.batCritical = Settings.batLow } }
         SetSlider { icon: "batteryAlert"; label: "Nível de bateria crítica"; description: "Último aviso, antes de a bateria acabar"; from: 1; to: Math.min(20, Settings.batLow); unit: " %"; value: Settings.batCritical; onMoved: v => Settings.batCritical = Math.round(v) }
+    }
+
+    // ---- avancado: um so bloco, no fim; cada grupo veio da secao de mesmo nome ----
+    SetSection {
+        title: "Avançado"; icon: "tune"
+        subtitle: "Verificação de atualizações e cuidados da bateria"
         SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Carga completa, suspender na carga crítica e aviso de periféricos"
-            SetRow { sub: true; label: "Avisar quando carregar por completo"; checked: Settings.batFullNotify; onToggled: on => Settings.batFullNotify = on }
-            SetRow { sub: true; label: "Suspender sozinho na carga crítica"; description: "Espera 30 segundos depois do aviso"; checked: Settings.batAutoSuspend; onToggled: on => Settings.batAutoSuspend = on }
-            SetSlider { sub: true; label: "Aviso de mouse, teclado e fones"; description: "Avisa quando a bateria deles chega a esse valor"; from: 5; to: 50; unit: " %"; value: Settings.batPeripheralLow; onMoved: v => Settings.batPeripheralLow = Math.round(v) }
+            icon: "tune"; label: "Mais ajustes"; description: "Intervalo e aviso de pacotes, carga completa, carga crítica e aviso de periféricos"
+            SetGroup { label: "Atualizações"
+                SetSlider { sub: true; label: "Verificar a cada"; from: 1; to: 24; unit: " h"; value: Settings.updHours; onMoved: v => Settings.updHours = Math.round(v) }
+                SetSlider { sub: true; label: "Avisar a partir de"; from: 0; to: 200; step: 5; unit: " pacotes"; zeroLabel: "Nunca"; value: Settings.updWarn; onMoved: v => Settings.updWarn = Math.round(v / 5) * 5 }
+                SetSlider { sub: true; label: "Avisar em vermelho a partir de"; from: 0; to: 300; step: 5; unit: " pacotes"; zeroLabel: "Nunca"; value: Settings.updStrong; onMoved: v => Settings.updStrong = Math.round(v / 5) * 5 }
+            }
+            SetGroup { label: "Bateria"
+                visible: Battery.present
+                SetRow { sub: true; label: "Avisar quando carregar por completo"; checked: Settings.batFullNotify; onToggled: on => Settings.batFullNotify = on }
+                SetRow { sub: true; label: "Suspender sozinho na carga crítica"; description: "Espera 30 segundos depois do aviso"; checked: Settings.batAutoSuspend; onToggled: on => Settings.batAutoSuspend = on }
+                SetSlider { sub: true; label: "Aviso de mouse, teclado e fones"; description: "Avisa quando a bateria deles chega a esse valor"; from: 5; to: 50; unit: " %"; value: Settings.batPeripheralLow; onMoved: v => Settings.batPeripheralLow = Math.round(v) }
+            }
         }
     }
 }

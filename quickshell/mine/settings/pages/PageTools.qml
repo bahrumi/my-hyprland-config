@@ -37,29 +37,6 @@ SetPage {
             UiField { width: 240; text: Settings.shotDir; placeholderText: "Vazio: só copiar"; onEditingFinished: Settings.shotDir = text.trim() }
         }
         SetRow { visible: Capture.lastMsg !== ""; icon: "info"; label: "Última"; description: Capture.lastMsg }
-        SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Contornos e linhas-guia do seletor, busca por imagem e idioma da tradução"
-            summary: [Settings.regionOutlines ? "Contornos" : "", Settings.regionAimLines ? "Linhas-guia" : ""].filter(s => s).join(" · ") || "Tudo desligado"
-            SetRow { sub: true; label: "Contornar todas as janelas"; description: "No seletor de área, desenha o contorno de cada janela"; checked: Settings.regionOutlines; onToggled: on => Settings.regionOutlines = on }
-            SetRow { sub: true; label: "Linhas-guia seguindo o cursor"; description: "No seletor de área, duas linhas que cruzam no cursor"; checked: Settings.regionAimLines; onToggled: on => Settings.regionAimLines = on }
-            SetRow { sub: true; label: "Endereço da busca por imagem"; description: "A imagem enviada vai no fim do endereço"; UiField { width: 260; text: Settings.imageSearchUrl; placeholderText: "https://lens.google.com/uploadbyurl?url="; onEditingFinished: Settings.imageSearchUrl = text.trim() } }
-            SetRow {
-                sub: true; label: "Traduzir para"; description: "O mesmo idioma do tradutor do painel: " + page.langName(Settings.screenTranslationTarget)
-                below: Flow {
-                    width: parent ? parent.width : 300; spacing: 6; bottomPadding: SetK.sm
-                    Repeater {
-                        model: page.langs
-                        delegate: UiButton {
-                            required property var modelData
-                            text: modelData[1]
-                            checked: Settings.screenTranslationTarget === modelData[0]
-                            onClicked: { Settings.trTarget = modelData[0]; Settings.translateTarget = "" }
-                        }
-                    }
-                }
-            }
-            SetRow { sub: true; label: "Atalhos de captura"; description: "Print Screen e os outros ficam em Atalhos de teclado"; link: true; onClicked: Settings.settingsPage = "keys" }
-        }
     }
 
     // ---- gravacao ----
@@ -122,6 +99,36 @@ SetPage {
             }
             SetSlider { sub: true; label: "Tamanho da mira"; from: 8; to: 60; unit: " px"; value: Settings.overlayCrossSize; onMoved: v => Settings.overlayCrossSize = Math.round(v) }
             SetColor { sub: true; label: "Cor da mira"; mode: "hex"; value: Settings.overlayCrossColor; onPicked: v => Settings.overlayCrossColor = v.toString() }
+        }
+    }
+
+    // ---- avancado: um so bloco, no fim; cada grupo veio da secao de mesmo nome ----
+    SetSection {
+        title: "Avançado"; icon: "tune"
+        subtitle: "Seletor de área, busca por imagem e tradução"
+        SetExpander {
+            icon: "tune"; label: "Mais ajustes"; description: "Contornos e linhas-guia do seletor, busca por imagem e idioma da tradução"
+            SetGroup { label: "Captura"
+                SetRow { sub: true; label: "Contornar todas as janelas"; description: "No seletor de área, desenha o contorno de cada janela"; checked: Settings.regionOutlines; onToggled: on => Settings.regionOutlines = on }
+                SetRow { sub: true; label: "Linhas-guia seguindo o cursor"; description: "No seletor de área, duas linhas que cruzam no cursor"; checked: Settings.regionAimLines; onToggled: on => Settings.regionAimLines = on }
+                SetRow { sub: true; label: "Endereço da busca por imagem"; description: "A imagem enviada vai no fim do endereço"; UiField { width: 260; text: Settings.imageSearchUrl; placeholderText: "https://lens.google.com/uploadbyurl?url="; onEditingFinished: Settings.imageSearchUrl = text.trim() } }
+                SetRow {
+                    sub: true; label: "Traduzir para"; description: "O mesmo idioma do tradutor do painel: " + page.langName(Settings.screenTranslationTarget)
+                    below: Flow {
+                        width: parent ? parent.width : 300; spacing: 6; bottomPadding: SetK.sm
+                        Repeater {
+                            model: page.langs
+                            delegate: UiButton {
+                                required property var modelData
+                                text: modelData[1]
+                                checked: Settings.screenTranslationTarget === modelData[0]
+                                onClicked: { Settings.trTarget = modelData[0]; Settings.translateTarget = "" }
+                            }
+                        }
+                    }
+                }
+                SetRow { sub: true; label: "Atalhos de captura"; description: "Print Screen e os outros ficam em Atalhos de teclado"; link: true; onClicked: Settings.settingsPage = "keys" }
+            }
         }
     }
 }

@@ -36,7 +36,7 @@ SetRow {
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
         readonly property real ratio: s.to > s.from ? Math.max(0, Math.min(1, (s.value - s.from) / (s.to - s.from))) : 0
         readonly property int nTicks: s.ticks && s.step > 0 ? Math.round((s.to - s.from) / s.step) : 0
-        Rectangle { id: trk; anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6; radius: 3; color: Theme.cardHi }
+        Rectangle { id: trk; anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6; radius: 3; color: Theme.fillHi }
         Rectangle { anchors.verticalCenter: parent.verticalCenter; width: knob.x + knob.width / 2; height: 6; radius: 3; color: Theme.accent }
         Repeater {
             model: area.nTicks > 0 && area.nTicks <= 20 ? area.nTicks + 1 : 0
@@ -86,8 +86,8 @@ SetRow {
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
         width: Math.max(56, (editing ? input.contentWidth + 12 : valText.implicitWidth) + 18)
         height: 28; radius: 9
-        color: editing ? Theme.bg : (cm.containsMouse ? Theme.cardHi : Theme.track)
-        border.width: 1; border.color: editing ? Theme.accent : Theme.border
+        color: editing ? Theme.bg : (cm.containsMouse ? Theme.fillHi : Theme.fill)
+        border.width: editing ? 1 : 0; border.color: Theme.accent
         UiText {
             id: valText; visible: !chip.editing; anchors.centerIn: parent
             text: s.fmt(s.value); color: Theme.text; font.pixelSize: SetK.fChip; font.weight: Font.DemiBold

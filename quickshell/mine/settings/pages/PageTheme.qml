@@ -312,37 +312,6 @@ SetPage {
                 }
             }
         }
-        SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Cor-base da paleta e cores fixas para o tema desligado"
-            SetRow {
-                visible: Settings.themeSource === "wallpaper"
-                enabled: Settings.themeOn
-                sub: true; label: "Cor-base da paleta"
-                description: Settings.themeSeed !== "" ? "Fixada em " + Settings.themeSeed : "A do wallpaper; clique numa amostra para fixar outra"
-                canReset: Settings.themeSeed !== ""
-                onReset: Settings.themeSeed = ""
-                // cores que existem no wallpaper: clique para usar uma como origem
-                Row {
-                    spacing: 4
-                    anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                    Repeater {
-                        model: ThemeColors.wall.slice(0, 5)
-                        delegate: Rectangle {
-                            required property string modelData
-                            width: 22; height: 22; radius: 11; color: modelData
-                            border.width: Settings.themeSeed === modelData.toLowerCase() ? 2 : 1
-                            border.color: Settings.themeSeed === modelData.toLowerCase() ? Theme.accent : Qt.rgba(1, 1, 1, 0.18)
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Settings.themeSeed = modelData.toLowerCase() }
-                        }
-                    }
-                }
-                UiButton { icon: "eyedropper"; text: picker.running ? "Esc cancela" : "Da tela"; enabled: !picker.running; onClicked: picker.running = true }
-            }
-            SetRow { sub: true; label: "Cores fixas"; description: "Valem só com o tema de cores desligado" }
-            SetColor { enabled: !Settings.themeOn; sub: true; mode: "hex"; label: "Moldura e barras (fixa)"; roles: ["background", "surface", "surfaceHigh", "primaryContainer"]; value: Settings.userBarColor; onPicked: v => Settings.userBarColor = v }
-            SetColor { enabled: !Settings.themeOn; sub: true; mode: "hex"; label: "Texto dos módulos (fixa)"; roles: ["text", "muted", "primary"]; value: Settings.userTextColor; onPicked: v => Settings.userTextColor = v }
-            SetColor { enabled: !Settings.themeOn; sub: true; mode: "hex"; label: "Destaque (fixa)"; roles: ["primary", "secondary", "tertiary"]; value: Settings.userAccent; onPicked: v => Settings.userAccent = v }
-        }
     }
 
     // ---- o tema fora do shell ----
@@ -411,6 +380,45 @@ SetPage {
             SetSlider { visible: Settings.themeBorders; sub: true; label: "Opacidade da borda ativa"; from: 10; to: 100; step: 5; unit: " %"; def: 100; value: Settings.themeBorderAlpha; onMoved: v => Settings.themeBorderAlpha = Math.round(v) }
             SetColor { visible: Settings.themeBorders; sub: true; label: "Borda da janela inativa"; value: Settings.themeBorderIn; onPicked: v => Settings.themeBorderIn = v }
             SetSlider { visible: Settings.themeBorders; sub: true; label: "Opacidade da borda inativa"; from: 0; to: 100; step: 5; unit: " %"; def: 100; value: Settings.themeBorderInAlpha; onMoved: v => Settings.themeBorderInAlpha = Math.round(v) }
+        }
+    }
+
+    // ---- avancado: um so bloco, no fim; cada grupo veio da secao de mesmo nome ----
+    SetSection {
+        title: "Avançado"; icon: "tune"
+        subtitle: "Cor-base e cores fixas"
+        SetExpander {
+            icon: "tune"; label: "Mais ajustes"; description: "Cor-base da paleta e cores fixas para o tema desligado"
+            SetGroup { label: "Cores"
+                SetRow {
+                    visible: Settings.themeSource === "wallpaper"
+                    enabled: Settings.themeOn
+                    sub: true; label: "Cor-base da paleta"
+                    description: Settings.themeSeed !== "" ? "Fixada em " + Settings.themeSeed : "A do wallpaper; clique numa amostra para fixar outra"
+                    canReset: Settings.themeSeed !== ""
+                    onReset: Settings.themeSeed = ""
+                    // cores que existem no wallpaper: clique para usar uma como origem
+                    Row {
+                        spacing: 4
+                        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                        Repeater {
+                            model: ThemeColors.wall.slice(0, 5)
+                            delegate: Rectangle {
+                                required property string modelData
+                                width: 22; height: 22; radius: 11; color: modelData
+                                border.width: Settings.themeSeed === modelData.toLowerCase() ? 2 : 1
+                                border.color: Settings.themeSeed === modelData.toLowerCase() ? Theme.accent : Qt.rgba(1, 1, 1, 0.18)
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Settings.themeSeed = modelData.toLowerCase() }
+                            }
+                        }
+                    }
+                    UiButton { icon: "eyedropper"; text: picker.running ? "Esc cancela" : "Da tela"; enabled: !picker.running; onClicked: picker.running = true }
+                }
+                SetRow { sub: true; label: "Cores fixas"; description: "Valem só com o tema de cores desligado" }
+                SetColor { enabled: !Settings.themeOn; sub: true; mode: "hex"; label: "Moldura e barras (fixa)"; roles: ["background", "surface", "surfaceHigh", "primaryContainer"]; value: Settings.userBarColor; onPicked: v => Settings.userBarColor = v }
+                SetColor { enabled: !Settings.themeOn; sub: true; mode: "hex"; label: "Texto dos módulos (fixa)"; roles: ["text", "muted", "primary"]; value: Settings.userTextColor; onPicked: v => Settings.userTextColor = v }
+                SetColor { enabled: !Settings.themeOn; sub: true; mode: "hex"; label: "Destaque (fixa)"; roles: ["primary", "secondary", "tertiary"]; value: Settings.userAccent; onPicked: v => Settings.userAccent = v }
+            }
         }
     }
 }

@@ -161,39 +161,6 @@ SetPage {
             UiButton { id: saveB; icon: "plus"; text: "Salvar visual"; kind: "accent"; enabled: page.pick.length > 0
                 onClicked: { const n = Looks.save(nameF.text, page.pick, descF.text); nameF.text = ""; descF.text = ""; page.say("Salvo como “" + n + "”") } }
         }
-        SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Escolher os grupos que o visual guarda e dar uma descrição"
-            SetRow {
-                sub: true; label: "Descrição"
-                UiField { id: descF; width: 240; placeholderText: "Opcional"; onAccepted: saveB.clicked() }
-            }
-            SetBlock {
-                sub: true
-                Flow {
-                    width: parent.width
-                    spacing: 6
-                    Repeater {
-                        model: Looks.groups
-                        delegate: Rectangle {
-                            required property var modelData
-                            readonly property bool on: page.pick.indexOf(modelData.id) >= 0
-                            height: 32; width: gr.implicitWidth + 22; radius: 16
-                            color: on ? Theme.tint(0.2) : (gm.containsMouse ? Theme.cardHi : Theme.track)
-                            border.width: 0
-                            Row {
-                                id: gr
-                                anchors.centerIn: parent
-                                spacing: 6
-                                UiIcon { name: parent.parent.on ? "check" : parent.parent.modelData.icon; size: 14; color: parent.parent.on ? Theme.accent : Theme.muted; anchors.verticalCenter: parent.verticalCenter }
-                                UiText { text: parent.parent.modelData.label; color: Theme.text; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
-                            }
-                            MouseArea { id: gm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: { const l = page.pick.slice(), i = l.indexOf(parent.modelData.id); if (i >= 0) l.splice(i, 1); else l.push(parent.modelData.id); page.pick = l } }
-                        }
-                    }
-                }
-            }
-        }
     }
 
     // ---- importar ----
@@ -210,6 +177,47 @@ SetPage {
                 required property var modelData
                 icon: "layers"; label: modelData.name; description: modelData.path
                 UiButton { icon: "download"; text: "Importar visual"; onClicked: Looks.importZip(modelData.path) }
+            }
+        }
+    }
+
+    // ---- avancado: um so bloco, no fim; cada grupo veio da secao de mesmo nome ----
+    SetSection {
+        title: "Avançado"; icon: "tune"
+        subtitle: "Grupos do visual salvo"
+        SetExpander {
+            icon: "tune"; label: "Mais ajustes"; description: "Escolher os grupos que o visual guarda e dar uma descrição"
+            SetGroup { label: "Salvar o visual de agora"
+                SetRow {
+                    sub: true; label: "Descrição"
+                    UiField { id: descF; width: 240; placeholderText: "Opcional"; onAccepted: saveB.clicked() }
+                }
+                SetBlock {
+                    sub: true
+                    Flow {
+                        width: parent.width
+                        spacing: 6
+                        Repeater {
+                            model: Looks.groups
+                            delegate: Rectangle {
+                                required property var modelData
+                                readonly property bool on: page.pick.indexOf(modelData.id) >= 0
+                                height: 32; width: gr.implicitWidth + 22; radius: 16
+                                color: on ? Theme.tint(0.2) : (gm.containsMouse ? Theme.cardHi : Theme.track)
+                                border.width: 0
+                                Row {
+                                    id: gr
+                                    anchors.centerIn: parent
+                                    spacing: 6
+                                    UiIcon { name: parent.parent.on ? "check" : parent.parent.modelData.icon; size: 14; color: parent.parent.on ? Theme.accent : Theme.muted; anchors.verticalCenter: parent.verticalCenter }
+                                    UiText { text: parent.parent.modelData.label; color: Theme.text; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
+                                }
+                                MouseArea { id: gm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: { const l = page.pick.slice(), i = l.indexOf(parent.modelData.id); if (i >= 0) l.splice(i, 1); else l.push(parent.modelData.id); page.pick = l } }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

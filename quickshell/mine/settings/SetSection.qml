@@ -18,7 +18,7 @@ Column {
     function pulse() { glowAnim.restart() }
 
     width: parent ? parent.width : 400
-    spacing: SetK.sm + 2
+    spacing: SetK.md
 
     Row {
         visible: sec.title !== ""

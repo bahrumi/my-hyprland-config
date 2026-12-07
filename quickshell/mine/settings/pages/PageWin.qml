@@ -87,10 +87,6 @@ SetPage {
         title: "Espaços e bordas"; icon: "window"
         subtitle: page.nChanged > 0 ? (page.nChanged === 1 ? "1 ajuste seu por cima" : page.nChanged + " ajustes seus por cima") + " dos arquivos do Hyprland" : "Valem na hora; \"Restaurar\" volta ao que está nos arquivos do Hyprland"
         SetHypr { keys: ["general:gaps_in", "general:gaps_out", "mine:single_gaps_out", "general:border_size"].concat(Settings.roundCustom ? ["decoration:rounding"] : []).concat(["decoration:active_opacity"]) }
-        SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Forma dos cantos, opacidade das outras janelas e espaço entre workspaces"
-            SetHypr { sub: true; keys: ["decoration:rounding_power", "decoration:inactive_opacity", "general:gaps_workspaces"] }
-        }
         SetRow {
             visible: page.nChanged > 0
             icon: "restore"; label: "Restaurar tudo"; description: "Desfaz o que você mudou aqui e no monitor; volta ao que está nos seus arquivos do Hyprland"
@@ -113,13 +109,6 @@ SetPage {
         }
         SetColor { visible: page.shOn && Settings.winShadowMode === "theme"; sub: true; label: "Cor do tema"; value: Settings.winShadowRole; roles: ["primary", "secondary", "tertiary", "primaryContainer", "secondaryContainer", "tertiaryContainer", "outline", "text"]; onPicked: v => Settings.winShadowRole = v }
         SetColor { visible: page.shOn && Settings.winShadowMode === "custom"; sub: true; label: "Minha cor"; mode: "hex"; value: Settings.winShadowColor; onPicked: v => Settings.winShadowColor = v.toString() }
-        SetExpander {
-            visible: page.shOn && Settings.winShadowMode !== ""
-            icon: "tune"; label: "Avançado"; description: "Intensidade, deslocamento e sombra só na janela em foco"
-            SetSlider { sub: true; label: "Intensidade"; from: 0; to: 100; unit: " %"; value: Settings.winShadowAlpha; onMoved: v => Settings.winShadowAlpha = Math.round(v) }
-            SetSlider { sub: true; label: "Deslocamento para baixo"; description: "Afasta a sombra da janela, para baixo"; from: 0; to: 20; unit: " px"; value: Settings.winShadowOffset; onMoved: v => Settings.winShadowOffset = Math.round(v) }
-            SetRow { sub: true; label: "Só na janela em foco"; description: "As outras ficam sem sombra"; checked: Settings.winShadowFocusOnly; onToggled: on => Settings.winShadowFocusOnly = on }
-        }
     }
 
     // ---- foco e layout ----
@@ -131,22 +120,12 @@ SetPage {
         title: "Layout"; icon: "view_column"
         subtitle: "Como as janelas se organizam sozinhas"
         SetHypr { keys: ["general:layout"] }
-        SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Ajustes da espiral, do mestre, dos grupos e dos workspaces"
-            SetHypr { sub: true; keys: ["dwindle:preserve_split", "dwindle:smart_split", "dwindle:force_split", "dwindle:default_split_ratio"] }
-            SetHypr { sub: true; keys: ["master:orientation", "master:mfact", "master:new_status"] }
-            SetHypr { sub: true; keys: ["group:auto_group", "binds:workspace_back_and_forth", "binds:allow_workspace_cycles"] }
-        }
     }
 
     // ---- ajustes do Hyprland (o que sobra) ----
     SetSection {
         title: "Sistema"; icon: "cog"
         subtitle: "Cursor, telas, jogos e pequenos comportamentos do Hyprland"
-        SetExpander {
-            icon: "tune"; label: "Avançado"; description: "Cursor, telas, jogos e pequenos comportamentos"
-            SetHypr { id: sysH; sub: true; group: "system" }
-        }
         SetRow {
             visible: sysH.changed > 0
             icon: "restore"; label: "Restaurar esta seção"; description: sysH.changed === 0 ? "Nada mudado aqui" : sysH.changed === 1 ? "1 opção trocada aqui" : sysH.changed + " opções trocadas aqui"
@@ -155,6 +134,32 @@ SetPage {
         SetRow {
             icon: "refresh"; label: "Ler os valores de novo"; description: "Pergunta ao Hyprland o que está valendo agora"
             UiButton { text: "Ler"; kind: "ghost"; onClicked: HyprConf.refresh() }
+        }
+    }
+
+    // ---- avancado: um so bloco, no fim; cada grupo veio da secao de mesmo nome ----
+    SetSection {
+        title: "Avançado"; icon: "tune"
+        subtitle: "Cantos, sombras, layout e ajustes do Hyprland"
+        SetExpander {
+            icon: "tune"; label: "Mais ajustes"; description: "Forma dos cantos, sombra da janela em foco, ajustes do layout e pequenos comportamentos do Hyprland"
+            SetGroup { label: "Espaços e bordas"
+                SetHypr { sub: true; keys: ["decoration:rounding_power", "decoration:inactive_opacity", "general:gaps_workspaces"] }
+            }
+            SetGroup { label: "Sombras"
+                visible: page.shOn && Settings.winShadowMode !== ""
+                SetSlider { sub: true; label: "Intensidade"; from: 0; to: 100; unit: " %"; value: Settings.winShadowAlpha; onMoved: v => Settings.winShadowAlpha = Math.round(v) }
+                SetSlider { sub: true; label: "Deslocamento para baixo"; description: "Afasta a sombra da janela, para baixo"; from: 0; to: 20; unit: " px"; value: Settings.winShadowOffset; onMoved: v => Settings.winShadowOffset = Math.round(v) }
+                SetRow { sub: true; label: "Só na janela em foco"; description: "As outras ficam sem sombra"; checked: Settings.winShadowFocusOnly; onToggled: on => Settings.winShadowFocusOnly = on }
+            }
+            SetGroup { label: "Layout"
+                SetHypr { sub: true; keys: ["dwindle:preserve_split", "dwindle:smart_split", "dwindle:force_split", "dwindle:default_split_ratio"] }
+                SetHypr { sub: true; keys: ["master:orientation", "master:mfact", "master:new_status"] }
+                SetHypr { sub: true; keys: ["group:auto_group", "binds:workspace_back_and_forth", "binds:allow_workspace_cycles"] }
+            }
+            SetGroup { label: "Sistema"
+                SetHypr { id: sysH; sub: true; group: "system" }
+            }
         }
     }
 }

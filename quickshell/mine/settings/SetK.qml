@@ -5,6 +5,7 @@ pragma Singleton
 
 import Quickshell
 import QtQuick
+import qs.config
 
 Singleton {
     // espacos
@@ -23,14 +24,22 @@ Singleton {
     readonly property int tile: 20          // icone das linhas (sem caixa)
     readonly property int pad: 16           // margem interna das linhas
     readonly property int textX: pad + tile + 12   // onde comeca o texto das linhas (sub-linhas alinham aqui)
-    readonly property int boxRadius: 18     // caixa das secoes
-    readonly property int innerRadius: 12   // destaque de hover dentro da caixa
+    readonly property int boxRadius: Settings.rs(18)     // caixa das secoes (segue o arredondamento do tema)
+    readonly property int innerRadius: Settings.rs(12)   // destaque de hover/press dentro da caixa
+    readonly property int iconSize: 18      // icone das linhas (todas do mesmo tamanho, cor apagada)
+    readonly property int bar: 56           // altura da barra compacta do titulo (pagina rolada)
+    // estados (hover/press) iguais em todo o kit: veu do texto sobre o cartao
+    readonly property real hoverA: 0.05
+    readonly property real pressA: 0.09
+    readonly property real dividerA: 0.45   // unica divisoria entre linhas
     // texto
     readonly property int fPage: 26
     readonly property int fSection: 13
     readonly property int fRow: 14
     readonly property int fDesc: 12
     readonly property int fChip: 12
+    readonly property int fSub: 13          // nome de sub-linha e subtitulo da pagina
+    readonly property int fBar: 18          // titulo na barra compacta
     // movimento (ease-out forte, curto: e uma tela de uso, nao de vitrine)
     readonly property int fast: 140
     readonly property int base: 200

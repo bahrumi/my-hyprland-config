@@ -59,24 +59,6 @@ SetPage {
             from: 0; to: 100; step: 5; unit: " %"; def: 55
             value: Settings.glassRim; onMoved: v => Settings.glassRim = Math.round(v)
         }
-        SetExpander {
-            visible: Settings.glass
-            icon: "tune"; label: "Avançado"; description: "Opacidade automática e camadas separadas"
-            SetRow {
-                sub: true; label: "Opacidade automática"; description: "Ajusta sozinha pelo wallpaper (agora " + Settings.glassOpacityAuto + " %)"
-                checked: Settings.glassAuto; onToggled: on => Settings.glassAuto = on
-            }
-            SetRow {
-                sub: true; label: "Separar fundo e cartões"; description: "Fundo e cartões com opacidades diferentes"
-                checked: Settings.glassSplit; onToggled: on => Settings.glassSplit = on
-            }
-            SetSlider {
-                visible: Settings.glassSplit
-                sub: true; label: "Opacidade dos cartões"
-                from: 10; to: 100; step: 5; unit: " %"; def: 60
-                value: Settings.glassContent; onMoved: v => Settings.glassContent = Math.round(v)
-            }
-        }
     }
 
 
@@ -89,18 +71,43 @@ SetPage {
         SetSlider { enabled: Settings.blurManaged; icon: "resize"; label: "Tamanho"; from: 1; to: 20; def: 3; value: Settings.blurSize; onMoved: v => Settings.blurSize = Math.round(v) }
         SetSlider { enabled: Settings.blurManaged; icon: "layers"; label: "Passes"; description: "Mais passes dão um desfoque mais suave, mas gastam mais da placa de vídeo"; from: 1; to: 8; def: 4; value: Settings.blurPasses; onMoved: v => Settings.blurPasses = Math.round(v) }
         SetRow { icon: "wallpaper"; label: "Vidro leve na moldura"; description: "A moldura e os painéis desfocam só o wallpaper, já pronto, em vez de tudo o que está atrás: gasta bem menos da placa de vídeo. Sobre janelas, o vidro mostra o wallpaper"; checked: Settings.frameXray; onToggled: on => Settings.frameXray = on }
-        SetExpander {
-            enabled: Settings.blurManaged
-            icon: "tune"; label: "Avançado"; description: "Ruído, contraste, brilho e vibração de cor do desfoque"
-            SetSlider { sub: true; label: "Ruído"; from: 0; to: 100; unit: " ‰"; value: Settings.blurNoise; onMoved: v => Settings.blurNoise = Math.round(v) }
-            SetSlider { sub: true; label: "Contraste"; from: 0; to: 200; unit: " %"; value: Settings.blurContrast; onMoved: v => Settings.blurContrast = Math.round(v) }
-            SetSlider { sub: true; label: "Brilho"; from: 0; to: 200; unit: " %"; value: Settings.blurBrightness; onMoved: v => Settings.blurBrightness = Math.round(v) }
-            SetSlider { sub: true; label: "Vibração de cor"; from: 0; to: 100; unit: " %"; value: Settings.blurVibrancy; onMoved: v => Settings.blurVibrancy = Math.round(v) }
-        }
     }
     SetSection {
         title: "Desfoque da moldura"; icon: "grain"
         subtitle: "Só da moldura e das barras; a força segue o desfoque das janelas"
         SetRow { icon: "blur"; label: "Desfocar o fundo da moldura"; description: "Borra o que fica atrás da moldura e das barras"; checked: Settings.shellBlur; onToggled: on => Settings.shellBlur = on }
+    }
+
+    // ---- avancado: um so bloco, no fim; cada grupo veio da secao de mesmo nome ----
+    SetSection {
+        title: "Avançado"; icon: "tune"
+        subtitle: "Opacidade automática e ajustes finos do desfoque"
+        SetExpander {
+            icon: "tune"; label: "Mais ajustes"; description: "Opacidade automática e camadas separadas, ruído, contraste, brilho e vibração do desfoque"
+            SetGroup { label: "Transparência"
+                visible: Settings.glass
+                SetRow {
+                    sub: true; label: "Opacidade automática"; description: "Ajusta sozinha pelo wallpaper (agora " + Settings.glassOpacityAuto + " %)"
+                    checked: Settings.glassAuto; onToggled: on => Settings.glassAuto = on
+                }
+                SetRow {
+                    sub: true; label: "Separar fundo e cartões"; description: "Fundo e cartões com opacidades diferentes"
+                    checked: Settings.glassSplit; onToggled: on => Settings.glassSplit = on
+                }
+                SetSlider {
+                    visible: Settings.glassSplit
+                    sub: true; label: "Opacidade dos cartões"
+                    from: 10; to: 100; step: 5; unit: " %"; def: 60
+                    value: Settings.glassContent; onMoved: v => Settings.glassContent = Math.round(v)
+                }
+            }
+            SetGroup { label: "Desfoque das janelas"
+                enabled: Settings.blurManaged
+                SetSlider { sub: true; label: "Ruído"; from: 0; to: 100; unit: " ‰"; value: Settings.blurNoise; onMoved: v => Settings.blurNoise = Math.round(v) }
+                SetSlider { sub: true; label: "Contraste"; from: 0; to: 200; unit: " %"; value: Settings.blurContrast; onMoved: v => Settings.blurContrast = Math.round(v) }
+                SetSlider { sub: true; label: "Brilho"; from: 0; to: 200; unit: " %"; value: Settings.blurBrightness; onMoved: v => Settings.blurBrightness = Math.round(v) }
+                SetSlider { sub: true; label: "Vibração de cor"; from: 0; to: 100; unit: " %"; value: Settings.blurVibrancy; onMoved: v => Settings.blurVibrancy = Math.round(v) }
+            }
+        }
     }
 }
