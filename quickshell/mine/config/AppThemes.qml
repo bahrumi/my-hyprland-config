@@ -173,7 +173,7 @@ Singleton {
             border: s(Theme.border), text: s(Theme.text), muted: s(Theme.muted), accent: s(Theme.accent), accentText: s(Theme.accentText),
             danger: s(Theme.danger), secondary: s(Theme.secondary), tertiary: s(Theme.tertiary), primaryContainer: s(Theme.primaryContainer),
             primaryContainerInk: s(Theme.primaryContainerInk), surfaceLow: s(Theme.surfaceLow), surfaceHighest: s(Theme.surfaceHighest),
-            rimLight: s(Theme.rimLight), glass: Settings.glass, glassOpacity: Settings.glassOpacityEff, glassContent: Settings.glassContentEff,
+            rimLight: s(Theme.rimLight), glass: Settings.glass, material: Settings.materialEff, glassOpacity: Settings.glassOpacityEff, glassContent: Settings.glassContentEff,
             glassRim: Settings.glassRim, roundness: Settings.roundness, font: Theme.font, mono: Theme.mono, animSpeed: Motion.speed,
             terminal: Terminal.term, iconStyle: Settings.filesIconStyle,
             // a Minebar vale (modo tradicional, com a deteccao dos que desenham os proprios botoes): o Arquivos desenha a propria

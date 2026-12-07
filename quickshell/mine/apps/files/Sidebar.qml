@@ -81,7 +81,7 @@ Item {
         radius: 12
         color: on ? "transparent" : drop.containsDrag ? Theme.tint(0.14) : ma.containsMouse ? Theme.hover : "transparent"
         Behavior on color { enabled: e.visible; ColorAnimation { duration: 110 } }
-        Frost { anchors.fill: parent; visible: e.on; radius: 12; sheen: 0.6; upper: Theme.pillTop; lower: Theme.pillBot }
+        Frost { anchors.fill: parent; visible: e.on; radius: 12; sheen: 0.6; upper: Theme.pillTop; lower: Theme.pillBot; liquidRadius: height / 2; lens: false; prominent: true }
         Glyph { x: 11; anchors.verticalCenter: parent.verticalCenter; name: e.icon; size: 18; color: e.on ? Theme.accent : e.dim ? Theme.muted : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.78) }
         Txt {
             x: 40

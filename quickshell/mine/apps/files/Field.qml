@@ -15,7 +15,7 @@ TextField {
     rightPadding: 10
     selectByMouse: true
     background: Item {
-        Frost { anchors.fill: parent; radius: 12; sheen: 0.4 }
+        Frost { anchors.fill: parent; radius: 12; sheen: 0.4; liquidRadius: height / 2; liquidShadow: 10 }
         Rectangle { anchors.fill: parent; radius: 12; color: "transparent"; border.width: f.activeFocus ? 1.5 : 0; border.color: Theme.accent }
     }
 }

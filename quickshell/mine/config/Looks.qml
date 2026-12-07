@@ -30,7 +30,7 @@ Singleton {
           keys: ["bars", "edge", "roundness", "roundCustom", "cornerRadius", "fillet", "topRadius", "outline", "frameElastic", "barsPanelMode", "hideDelay", "showDelay"] },
         { id: "colors", label: "Cores e vidro", icon: "palette", def: true,
           keys: ["themeOn", "themeMode", "themeSource", "themePreset", "themePresetPrimary", "themePresetSecondary", "themeVariant", "userAccent", "userBarColor", "userTextColor",
-                 "glass", "glassOpacity", "glassRim", "glintLen", "glintFreq", "glintPower", "glintShift", "glintThick", "frameRole", "glassAuto", "glassSplit", "glassContent", "uiOled", "cornerMode", "shellBlur", "shellGrain", "shellIgnoreAlpha",
+                 "glass", "material", "lastGlassMaterial", "glassOpacity", "glassRim", "glintLen", "glintFreq", "glintPower", "glintShift", "glintThick", "frameRole", "glassAuto", "glassSplit", "glassContent", "uiOled", "cornerMode", "shellBlur", "shellGrain", "shellIgnoreAlpha",
                  "themeBorders", "themeBorderA", "themeBorderB", "themeBorderIn", "themeBorderAngle", "themeBorderAlpha", "themeBorderInAlpha",
                  "themeGtk", "themeQt", "themeKitty", "themeBrave"] },
         { id: "anims", label: "Animações", icon: "animation", def: true, keys: ["animCfg"] },

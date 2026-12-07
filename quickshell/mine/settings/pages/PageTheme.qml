@@ -394,9 +394,13 @@ SetPage {
     SetSection {
         title: "Transparência"
         icon: "opacity"
-        SetRow {
-            icon: "glass"; label: "Vidro"; description: "Deixa a moldura e os painéis translúcidos"
-            checked: Settings.glass; onToggled: on => Settings.glass = on
+        SetChoice {
+            icon: "glass"; label: "Material"
+            description: Settings.materialEff === "liquid" ? "Vidro do compositor atrás das janelas e lentes nos controles"
+                : Settings.materialEff === "glass" ? "Moldura e painéis foscos e translúcidos, sobre o desfoque do Hyprland" : "Moldura e painéis opacos, sem transparência"
+            style: "tiles"; tileDesc: true; minTile: 150; thumbHeight: 40; columns: 3
+            options: [["solid", "Sólido", "layers", "Painéis opacos"], ["glass", "Glassmorphism", "blur", "Foscos e translúcidos"], ["liquid", "Liquid Glass", "glass", "Vidro e lentes"]]
+            value: Settings.materialEff; onPicked: v => Settings.setMaterial(v)
         }
         SetSlider {
             visible: Settings.glass && !Settings.glassAuto
@@ -405,7 +409,8 @@ SetPage {
             value: Settings.glassOpacity; onMoved: v => Settings.glassOpacity = Math.round(v)
         }
         SetSlider {
-            icon: "sparkle"; label: "Brilho do vidro"; description: "Um fio de luz no topo das barras, painéis e janelas flutuantes (0 = sem)"
+            enabled: Settings.materialEff !== "solid"
+            icon: "sparkle"; label: "Brilho do vidro"; description: Settings.materialEff === "solid" ? "Só vale com Glassmorphism ou Liquid Glass" : "Um fio de luz no topo das barras, painéis e janelas flutuantes (0 = sem)"
             from: 0; to: 100; step: 5; unit: " %"; def: 55
             value: Settings.glassRim; onMoved: v => Settings.glassRim = Math.round(v)
         }

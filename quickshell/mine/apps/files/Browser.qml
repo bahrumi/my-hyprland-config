@@ -20,6 +20,7 @@ FocusScope {
     property string sortKey: "name"           // name | time | size | type
     property bool rev: false
     readonly property bool grid: viewMode === "grid"
+    property real topInset: 0   // a barra de vidro flutua por cima: o conteudo comeca abaixo dela e rola por baixo
     readonly property bool compact: viewMode === "compact"
     readonly property int rowH: compact ? 28 : 40
     signal sortBy(string key)
@@ -305,6 +306,7 @@ FocusScope {
     Item {
         id: head
         visible: !br.grid
+        y: br.topInset
         width: parent.width
         height: visible ? 34 : 0
         Row {
@@ -344,7 +346,7 @@ FocusScope {
     // ---------- vistas ----------
     Loader {
         id: loader
-        anchors { fill: parent; topMargin: head.height }
+        anchors { fill: parent; topMargin: br.grid ? 0 : head.y + head.height }
         sourceComponent: br.grid ? gridC : listC
         onLoaded: br.hoverIdx = -1
     }
@@ -355,7 +357,7 @@ FocusScope {
             pixelAligned: true   // rolagem em pixel inteiro: icones sem meio pixel (borrados)
             readonly property int pad: 10
             readonly property int cols: Math.max(1, Math.floor((width - pad * 2) / (Prefs.icon + 46)))
-            leftMargin: pad; rightMargin: pad; topMargin: 6; bottomMargin: 10
+            leftMargin: pad; rightMargin: pad; topMargin: 6 + br.topInset; bottomMargin: 10
             cellWidth: Math.floor((width - pad * 2) / cols)
             cellHeight: Prefs.icon + 64
             model: br.model
@@ -458,7 +460,7 @@ FocusScope {
             if (m.button === Qt.RightButton) {
                 if (i >= 0 && !br.isSel(br.roleAt(i, "filePath"))) br.clickAt(i, 0)
                 if (i < 0) br.clearSel()
-                br.menuAt(i >= 0 ? br.selRows : [], m.x, m.y + head.height)
+                br.menuAt(i >= 0 ? br.selRows : [], m.x, m.y + loader.y)
                 return
             }
             if (m.button === Qt.MiddleButton) {
@@ -505,7 +507,7 @@ FocusScope {
             const v = br.view
             const cx = lastX + v.contentX, cy = lastY + v.contentY
             const x0 = Math.min(bx, cx), x1 = Math.max(bx, cx), y0 = Math.min(by, cy), y1 = Math.max(by, cy)
-            band.x = x0 - v.contentX; band.y = y0 - v.contentY + head.height
+            band.x = x0 - v.contentX; band.y = y0 - v.contentY + loader.y
             band.width = x1 - x0; band.height = y1 - y0
             band.visible = band.width > 3 || band.height > 3
             const s = Object.assign({}, base)

@@ -4,6 +4,7 @@
 // 94% valem contra o fundo de verdade (e nao 97,6% de duas camadas somadas).
 import Quickshell
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Shapes
 import "util.js" as U
 
@@ -385,14 +386,25 @@ FloatingWindow {
     // ---------- moldura de vidro ----------
     readonly property int gut: 10
     readonly property int winR: Math.round(13 * Theme.v("roundness", 100) / 100)
-    Rectangle {   // vidro fosco claro da janela inteira (o Hyprland desfoca o que esta atras)
-        anchors.fill: parent
+    Rectangle {   // vidro fosco claro da janela inteira (o Hyprland desfoca o que esta atras); no Liquid Glass so do lado do conteudo,
+        // que fica como antes (a Apple: vidro na navegacao, nunca no conteudo); a lateral mostra o vidro do compositor
+        x: Theme.liquid && Prefs.side ? side.width : 0
+        width: parent.width - x
+        height: parent.height
         gradient: Gradient {
             GradientStop { position: 0; color: Theme.winTop }
             GradientStop { position: 1; color: Theme.winBot }
         }
     }
-    Frost { x: sheet.x; y: sheet.y; width: sheet.width; height: sheet.height; radius: sheet.radius; shadow: 18 }
+    Rectangle {   // Liquid Glass: atras da lateral de vidro, quase transparente, ela mostra o desktop desfocado (como o Finder do macOS Tahoe)
+        visible: Theme.liquid && Prefs.side
+        width: side.width
+        height: parent.height
+        color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, Theme.light ? 0.18 : 0.22)
+    }
+    Frost { x: sheet.x; y: sheet.y; width: sheet.width; height: sheet.height; radius: sheet.radius; shadow: 18; lens: false
+        liquidFill: Qt.rgba(1, 1, 1, Theme.light ? 0.24 : 0.05) }
+    Frost { visible: Theme.liquid && Prefs.side; x: 8; y: 8; width: side.width - 8; height: parent.height - 16; radius: 20; lens: false; shadow: 14 }   // lateral flutuante (Liquid Glass)
 
     // barra da janela (so sem a Minebar): o vazio da faixa das abas e o topo da lateral arrastam; clique duplo maximiza. O
     // arrasto so comeca depois de 4 px (comecar no clique tirava o segundo clique do clique duplo)
@@ -409,7 +421,7 @@ FloatingWindow {
     }
     Sidebar {
         id: side
-        topPad: win.ownBar && wbtn.atLeft && Prefs.side ? strip.height - 6 : 0
+        topPad: (win.ownBar && wbtn.atLeft && Prefs.side ? strip.height - 6 : 0) + (Theme.liquid ? 12 : 0)
         visible: Prefs.side
         width: visible ? 224 : 0
         height: parent.height
@@ -422,11 +434,13 @@ FloatingWindow {
     // ---------- barra de ferramentas ----------
     Item {
         id: bar
+        z: Theme.liquid ? 3 : 0   // Liquid Glass: flutua por cima da folha (o conteudo passa por baixo)
+        property var liquidBlur: win.liquidBlurSrc
         y: strip.height
         x: side.width + (Prefs.side ? 0 : 8)
         width: parent.width - x - 8
         height: 54
-        Frost { anchors.fill: lefts; anchors.margins: -3; radius: 13; sheen: 0.5 }
+        Frost { anchors.fill: lefts; anchors.margins: -3; radius: 13; sheen: 0.5; liquidRadius: height / 2; liquidShadow: 10 }
         Row {
             id: lefts
             x: 3
@@ -471,7 +485,7 @@ FloatingWindow {
             IconBtn { chip: true; icon: "console"; tip: "Abrir terminal aqui (F4)"; enabled: !win.inTrash; onClicked: win.openTerminal(win.path) }
             Item {
                 width: modes.width + 6; height: 42
-                Frost { anchors.fill: parent; radius: 13; sheen: 0.5 }
+                Frost { anchors.fill: parent; radius: 13; sheen: 0.5; liquidRadius: height / 2; liquidShadow: 10 }
                 Row {
                     id: modes
                     anchors.centerIn: parent
@@ -527,10 +541,10 @@ FloatingWindow {
                 readonly property string tpath: (win.tabsRev, on ? win.path : (win.tabs[index] ? win.tabs[index].path : ""))
                 width: strip.tabW
                 height: 34
-                radius: 11
+                radius: Theme.liquid ? 17 : 11
                 color: on ? "transparent" : tdrop.containsDrag ? Theme.tint(0.14) : tma.containsMouse ? Theme.hover : "transparent"
                 Behavior on color { enabled: tb.visible; ColorAnimation { duration: 110 } }
-                Frost { anchors.fill: parent; visible: tb.on; radius: tb.radius; sheen: 0.6; upper: Theme.pillTop; lower: Theme.pillBot }
+                Frost { anchors.fill: parent; visible: tb.on; radius: tb.radius; sheen: 0.6; upper: Theme.pillTop; lower: Theme.pillBot; lens: false; prominent: true }
                 Glyph { x: 10; anchors.verticalCenter: parent.verticalCenter; name: tb.tpath === "trash:" ? "trash" : "folder"; size: 16; color: tb.on ? Theme.accent : Theme.muted }
                 Txt {
                     x: 34
@@ -611,11 +625,63 @@ FloatingWindow {
         function onCountChanged() { if (Helper.jobs.count === 0) { win.jobsLate = false; jobsPop.visible = false } }
     }
 
+    // Liquid Glass: borda de rolagem (Apple: "desfoca e reduz a opacidade do conteudo" sob a barra): na faixa de cima o conteudo nitido
+    // some por baixo do fundo da janela, em rampa, e volta desfocado (MultiEffect com mascara). A mesma camada desfocada e a textura
+    // que as lentes de vidro da barra leem; ela fica visivel na tela (escondida, o MultiEffect entregava a imagem sem desfoque).
+    // So existe com Theme.liquid (Loader): senao o MultiEffect e a textura viva ficariam trabalhando a toa
+    readonly property bool scrolled: !!br.view && br.view.contentY > br.view.originY - br.view.topMargin + 1
+    readonly property real bandH: bar.height + 24
+    readonly property var liquidBlurSrc: bandLoader.item ? bandLoader.item.blur : null
+    Loader {
+        id: bandLoader
+        z: 2
+        active: Theme.liquid
+        sourceComponent: Item {
+            readonly property var blur: contentBlur
+            Rectangle {
+                x: sheet.x; y: sheet.y; width: sheet.width; height: win.bandH
+                visible: win.scrolled
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 1) }
+                    GradientStop { position: 0.55; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 1) }
+                    GradientStop { position: 1; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0) }
+                }
+            }
+            Item {
+                id: bandMaskItem
+                width: sheet.width; height: sheet.height
+                Rectangle {
+                    width: parent.width; height: win.bandH
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "white" }
+                        GradientStop { position: 0.55; color: "white" }
+                        GradientStop { position: 1; color: "transparent" }
+                    }
+                }
+            }
+            ShaderEffectSource { id: bandMask; sourceItem: bandMaskItem; hideSource: true; width: 0; height: 0 }
+            MultiEffect {
+                id: contentBlurFx
+                x: sheet.x; y: sheet.y; width: sheet.width; height: sheet.height
+                opacity: win.scrolled ? 1 : 0.001   // sempre na cena: as lentes leem dela mesmo antes de rolar
+                source: sheet
+                autoPaddingEnabled: false
+                blurEnabled: true
+                blur: 1
+                blurMax: 48
+                saturation: 0.15
+                maskEnabled: true
+                maskSource: bandMask
+            }
+            ShaderEffectSource { id: contentBlur; sourceItem: contentBlurFx; live: true; width: 0; height: 0 }
+        }
+    }
+
     // ---------- conteudo (quase solido) ----------
     Rectangle {
         id: sheet
         x: bar.x - (Prefs.side ? 0 : 2)
-        y: bar.y + bar.height
+        y: Theme.liquid ? bar.y : bar.y + bar.height   // Liquid Glass: a folha passa por baixo da barra de ferramentas
         width: parent.width - x - win.gut
         height: parent.height - y - win.gut
         radius: Theme.frostR - 2
@@ -625,6 +691,7 @@ FloatingWindow {
         // faixa da lixeira / da busca recursiva
         Rectangle {
             id: banner
+            y: Theme.liquid ? bar.height : 0
             visible: win.inTrash || br.mode === "search"
             width: parent.width
             height: visible ? 44 : 0
@@ -648,7 +715,8 @@ FloatingWindow {
         }
         Browser {
             id: br
-            anchors { top: banner.bottom; left: parent.left; right: inspector.left; rightMargin: inspector.active ? 4 : 0; bottom: status.top }
+            anchors { top: Theme.liquid ? parent.top : banner.bottom; left: parent.left; right: inspector.left; rightMargin: inspector.active ? 4 : 0; bottom: status.top }
+            topInset: Theme.liquid ? banner.y + banner.height : 0
             path: win.path
             viewMode: win.viewMode
             sortKey: win.sortKey

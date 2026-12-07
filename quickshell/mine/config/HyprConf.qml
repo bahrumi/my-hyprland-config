@@ -207,7 +207,9 @@ Singleton {
         // (vermelho/amarelo/verde, icone so ao passar o mouse) e so icones (sem circulo). Esquerda segue a ordem do macOS
         const style = value("mine:bars_style"), left = value("mine:bars_side") === "left", h = Math.round(value("mine:bars_height"))
         const L = Theme.lightMode, mac = style === "mac", icons = style === "icons", plain = mac && value("mine:bars_mac_colors") === "none"
-        const bar = L ? "rgba(f6f7f9b3)" : "rgba(14141a80)", btn = L ? "rgba(0000001a)" : "rgba(ffffff21)", ink = L ? "rgb(2a2a2e)" : "rgb(ececf0)"
+        // com o Liquid Glass a barra quase some (alfa ~18%): o vidro do compositor passa por baixo, sem escurecer nem clarear
+        const lq = Settings.materialEff === "liquid"
+        const bar = lq ? (L ? "rgba(f6f7f92e)" : "rgba(14141a2e)") : (L ? "rgba(f6f7f9b3)" : "rgba(14141a80)"), btn = L ? "rgba(0000001a)" : "rgba(ffffff21)", ink = L ? "rgb(2a2a2e)" : "rgb(ececf0)"
         const size = mac ? Math.round(h * 0.42) : Math.round(h * 0.56)
         const b = (icon, cmd, bg, fg) => '    hl.plugin.minebars.add_button({ bg_color = "' + (icons ? "rgba(00000000)" : bg) + '", fg_color = "' + fg + '", size = ' + size
             + ', icon = "' + icon + '", action = [[' + cmd + ']] })\n'
@@ -239,6 +241,12 @@ Singleton {
     end
 end`
     }
+    // vidro do compositor (plugin minebars, glass.cpp): so no Liquid Glass; o tom segue o tema efetivo do shell. Nao vai no arquivo
+    // (mudar de material nao recarrega a config): vai ao vivo pelo HyprSync e volta a cada recarga/carga do plugin (reapplyLive)
+    function glassLua() {
+        return 'if hl.plugin and hl.plugin.minebars then\n    hl.config({ plugin = { minebars = { glass_enabled = ' + (Settings.materialEff === "liquid")
+            + ', glass_theme = "' + (Theme.lightMode ? "light" : "dark") + '" } } })\nend'
+    }
     // "Cores do tema": botoes e barra na paleta do wallpaper, aplicados ao vivo (hyprctl eval, HyprSync) a cada troca de cores
     // macOS "Do tema": cada botao num tom da paleta (fechar = erro, maximizar = principal, minimizar = terciario), pela ordem em que
     // foram adicionados (fechar e o 1; a esquerda vem minimizar e depois maximizar)
@@ -256,7 +264,7 @@ end`
         }
         return g
             + '    hl.plugin.minebars.restyle({ bg_color = "' + hx("primaryContainer", 0.9) + '", fg_color = "' + hx("onPrimaryContainer", 1) + '"' + d + ' })\n'
-            + '    hl.config({ plugin = { minebars = { bar_color = "' + hx("surface", 0.55) + '" } } })\n'
+            + '    hl.config({ plugin = { minebars = { bar_color = "' + hx("surface", Settings.materialEff === "liquid" ? 0.18 : 0.55) + '" } } })\n'
             + 'end'
     }
     // sombra das janelas: a cor padrao do Hyprland (ee1a1a1a) e pesada; uma sombra preta bem translucida da profundidade sem sujar (como em end4/caelestia)

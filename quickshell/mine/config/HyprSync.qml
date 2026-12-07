@@ -121,6 +121,10 @@ Singleton {
         return 'hl.config({ decoration = { shadow = { color = "' + c + '", color_inactive = "' + (Settings.winShadowFocusOnly ? "rgba(00000000)" : c) + '", offset = "0 ' + Settings.winShadowOffset + '" } } })'
     }
     readonly property string shadowSig: shadowLua()
+    // vidro do compositor (Liquid Glass): ao vivo, como as bordas (ver HyprConf.glassLua)
+    readonly property bool liquidOn: Settings.materialEff === "liquid"
+    readonly property string glassSig: HyprConf.glassLua()
+    onGlassSigChanged: if (ready) timer.restart()
     property bool lastShadow: false
     onShadowSigChanged: if (ready) timer.restart()
     readonly property string cursorSig: cursorLua()
@@ -166,7 +170,7 @@ Singleton {
         writeFile()
         ready = true
         Qt.callLater(reapplyLive)   // bordas/sombra/botoes ao vivo: o arquivo nao traz mais as cores do tema
-        if (floatOn) plugins.running = true
+        if (needPlugin) plugins.running = true
         syncAppButtons()
         checkT.restart()
     }
@@ -219,6 +223,7 @@ Singleton {
         const parts = []
         if (borderLive) parts.push(borderLua())
         if (shadowSig !== "") parts.push(shadowSig)
+        parts.push(glassSig)
         if (Toggles.gameMode) parts.push(Toggles.gameLua)   // o modo jogo vive so ao vivo: uma recarga o desfaria
         const b = barsLoaded ? HyprConf.barsLive(0) : ""
         if (b !== "") parts.push(b)
@@ -251,7 +256,11 @@ Singleton {
             root.reapplyLive()
         }
     }
+    // o plugin tambem carrega fora do modo tradicional quando o Liquid Glass precisa do vidro (as barras ficam desligadas: o arquivo
+    // traz enabled = false por HyprConf.floatLua); sem Liquid Glass nem modo tradicional, nada o carrega
+    readonly property bool needPlugin: floatOn || liquidOn
     onFloatOnChanged: if (ready) { floatT.restart(); if (floatOn) plugins.running = true }
+    onLiquidOnChanged: if (ready && liquidOn && !plugins.running) plugins.running = true
     // botoes dos apps que desenham o proprio cabecalho (GTK, Electron): no modo tradicional ganham minimizar e maximizar, na
     // ordem do lado da Minebar. O valor de antes fica guardado e volta ao desligar (ou no inicio, se o shell caiu ligado)
     readonly property string appButtons: !floatOn ? "" : HyprConf.value("mine:bars_side") === "left" ? "close,minimize,maximize:appmenu" : "appmenu:minimize,maximize,close"
@@ -334,7 +343,7 @@ Singleton {
                 const want = {
                     theme: root.borderLive ? root.borderLua() : "",
                     blur: Settings.blurManaged ? "hl.config({ decoration = { blur = " + root.blurTable() + " } })" : "",
-                    anim: root.animSig, shadow: root.shadowSig, cfg: HyprConf.configLua(), mon: HyprConf.monitorLua()
+                    anim: root.animSig, shadow: root.shadowSig, glass: root.glassSig, cfg: HyprConf.configLua(), mon: HyprConf.monitorLua()
                 }
                 const parts = []
                 for (const k in want) if (want[k] !== "" && want[k] !== root.sent[k]) parts.push(want[k])

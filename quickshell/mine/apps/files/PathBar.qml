@@ -11,7 +11,7 @@ Rectangle {
     implicitHeight: 38
     radius: 12
     color: "transparent"
-    Frost { anchors.fill: parent; visible: !pb.editing; radius: 12; sheen: 0.4 }
+    Frost { anchors.fill: parent; visible: !pb.editing; radius: 12; sheen: 0.4; liquidRadius: height / 2; liquidShadow: 10 }
 
     readonly property var crumbs: {
         if (path === "trash:") return [{ name: "Lixeira", path: "trash:", icon: "trash" }]

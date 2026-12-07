@@ -75,7 +75,7 @@ Item {
     readonly property string thumbSrc: one && !one.dir && Mime.thumbable(one.name) ? (Helper.thumbRev, Helper.thumb(one.path, 256, info ? info.mtime * 1000 : 0) ?? "") : ""
     onInfoChanged: if (info && one && !one.dir && Mime.thumbable(one.name)) Helper.want(one.path, 256, info.mtime * 1000)
 
-    Frost { anchors.fill: parent; visible: pp.inspector; radius: 14; sheen: 0.7 }
+    Frost { anchors.fill: parent; visible: pp.inspector; radius: 14; sheen: 0.7; liquidRadius: 18; lens: false }
     Item {
         id: heading
         anchors { top: parent.top; left: parent.left; right: parent.right }
@@ -170,7 +170,7 @@ Item {
                 radius: Theme.frostR
                 color: Theme.glassy(Theme.bg)
                 border.width: 1; border.color: Theme.line
-                Frost { anchors.fill: parent; visible: Theme.glass && !pp.inspector; radius: parent.radius; sheen: 0.65 }
+                Frost { anchors.fill: parent; visible: Theme.glass && !pp.inspector; radius: parent.radius; sheen: 0.65; lens: false }
                 Column {
                     id: page
                     x: 14; y: 12; width: parent.width - 28; spacing: 10

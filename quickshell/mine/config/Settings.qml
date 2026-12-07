@@ -62,6 +62,18 @@ Singleton {
     property alias themeBorderInAlpha: adapter.themeBorderInAlpha
     property alias outline: adapter.outline             // contorno fino em todas as bordas
     property alias glass: adapter.glass
+    // material das superficies: "solid" | "glass" (Glassmorphism) | "liquid" (Liquid Glass); vazio = deduzido de `glass` (migracao sem mexer no salvo)
+    property alias material: adapter.material
+    property alias lastGlassMaterial: adapter.lastGlassMaterial   // ultimo material com vidro: o botao rapido "Vidro" volta a ele
+    readonly property string materialEff: material === "solid" || material === "glass" || material === "liquid" ? material : (glass ? "glass" : "solid")
+    function setMaterial(m: string): void {
+        if (m !== "solid" && m !== "glass" && m !== "liquid") return
+        if (m !== "solid") adapter.lastGlassMaterial = m
+        adapter.material = m
+        adapter.glass = m !== "solid"
+    }
+    // liga/desliga o vidro (botao rapido): desligar = solido; ligar = o ultimo material com vidro
+    function toggleGlass(): void { setMaterial(materialEff === "solid" ? (lastGlassMaterial === "liquid" ? "liquid" : "glass") : "solid") }
     property alias glassOpacity: adapter.glassOpacity
     property alias glassAuto: adapter.glassAuto          // opacidade pelo wallpaper (como no end4): calmo = mais transparente
     // wallpaper vivo (saturado e claro) pede mais opacidade para o texto continuar legivel; curva do end4 (0..22% de transparencia)
@@ -684,6 +696,8 @@ Singleton {
         adapter.accent = "#bb9af7"
         adapter.outline = true
         adapter.glass = false
+        adapter.material = ""
+        adapter.lastGlassMaterial = "glass"
         adapter.glassOpacity = 60
         adapter.glassSplit = false
         adapter.glassContent = 60
@@ -880,6 +894,8 @@ Singleton {
             property string accent: "#bb9af7"
             property bool outline: true
             property bool glass: false
+            property string material: ""
+            property string lastGlassMaterial: "glass"
             property int glassOpacity: 60
             property bool glassAuto: false
             property bool blurManaged: false

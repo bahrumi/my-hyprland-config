@@ -29,7 +29,7 @@ Singleton {
     FileView {
         path: Quickshell.env("HOME") + "/.config/quickshell/mine/settings.json"
         printErrors: false
-        onLoaded: { try { const j = JSON.parse(text()); root.s = { glass: j.glass, glassOpacity: j.glassOpacity, accent: j.accent } } catch (e) {} }
+        onLoaded: { try { const j = JSON.parse(text()); root.s = { glass: j.glass, material: j.material, glassOpacity: j.glassOpacity, accent: j.accent } } catch (e) {} }
     }
     function v(k: string, d: var): var { return t[k] !== undefined ? t[k] : (s[k] !== undefined ? s[k] : d) }
 
@@ -57,6 +57,9 @@ Singleton {
 
     // vidro: a mesma opacidade da moldura do shell; conteudo a 94% (contraste fixo da lista, so tingido pelo fundo)
     readonly property bool glass: v("glass", false)
+    // material das superficies: "solid" | "glass" (Glassmorphism, o visual atual) | "liquid" (Liquid Glass); sem o campo, deduzido de `glass`
+    readonly property string material: { const m = v("material", ""); return m === "solid" || m === "glass" || m === "liquid" ? m : (glass ? "glass" : "solid") }
+    readonly property bool liquid: material === "liquid"
     readonly property real frameA: glass ? Math.max(0.5, Math.min(1, v("glassOpacity", 60) / 100)) : 1
     readonly property real contentA: glass ? 0.94 : 1
     function glassy(c: color): color { return Qt.rgba(c.r, c.g, c.b, frameA) }
