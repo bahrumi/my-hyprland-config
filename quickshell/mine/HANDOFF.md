@@ -121,7 +121,7 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 - **Causa:** o campo do contorno do vidro das camadas (`CField`, glassLayer.cpp) reconstruía no máximo a cada 33 ms. Com a moldura mudando de forma todo quadro, a faixa que acabava de crescer ficava "fora" do contorno velho e saía com a refração inteira da borda: uma listra (com o vermelho do wallpaper) andando aos trancos.
 - **Correção:** rajadas curtas reconstroem todo quadro (`LIVE_BURST` 1,2 s; a rajada termina após `BURST_GAP` 250 ms sem mudanças). O que muda sem parar volta aos 33 ms depois disso.
-- Conferido: compilou, carregou, smoke ok. A captura da subida pegou uma janela do usuário atrás do painel e foi apagada sem análise: o usuário confere.
+- Conferido: compilou, carregou. Smoke: a 1ª rodada acusou CAIU no Arquivos "menu (fechar)" (o IPC do app não respondeu em 0,4 s), a 2ª passou inteira; fique de olho se repetir. A captura da subida pegou uma janela do usuário atrás do painel e foi apagada sem análise: o usuário confere.
 
 ### 2026-12-07, Claude — Início e seletor de wallpaper sem elástico
 
