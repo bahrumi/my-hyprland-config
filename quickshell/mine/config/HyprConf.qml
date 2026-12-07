@@ -246,7 +246,15 @@ end`
     function glassLua() {
         // no Liquid Glass o vidro vai tambem na moldura, nas barras e nos cartoes delas (camadas do shell)
         const on = Settings.materialEff === "liquid"
+        // o vidro na paleta: a tinta e o fundo do tema puxado para a cor principal (a "surface tint" do Material 3) e a linha da borda
+        // e a cor principal clareada; sem isso o tom era um cinza fixo e o vidro quase nao mudava com o wallpaper
+        const lt = Theme.lightMode
+        const mix = (a, b, k) => Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1)
+        const hex8 = (c, a) => [c.r, c.g, c.b, a].map(v => ("0" + Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16)).slice(-2)).join("")
+        const tint = hex8(mix(Theme.bg, Theme.primary, lt ? 0.10 : 0.16), lt ? 0.42 : 0.34)
+        const rim = hex8(mix(Theme.primary, Qt.rgba(1, 1, 1, 1), lt ? 0.15 : 0.55), lt ? 0.45 : 0.6)
         return 'if hl.plugin and hl.plugin.minebars then\n    hl.config({ plugin = { minebars = { glass_enabled = ' + on
+            + ', glass_tint = "' + tint + '", glass_rim_color = "' + rim + '"'
             + ', glass_theme = "' + (Theme.lightMode ? "light" : "dark") + '", glass_layers = "' + (on ? "mine-frame,mine-bar,mine-popup" : "") + '"'
             + ', glass_blur = ' + (Settings.liquidBlur / 100).toFixed(2) + ', glass_refraction = ' + (Settings.liquidDistort / 50).toFixed(2)
             + ', glass_window_boost = ' + (Settings.liquidWindowDistort / 100).toFixed(2) + ', glass_rim = ' + (Settings.liquidRim / 100).toFixed(2) + ' } } })\nend'

@@ -117,6 +117,12 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-12-07, Claude — Arquivos mais limpo e vidro na paleta
+
+- **Arquivos (agente, apps/files):** uma barra só, sem pílulas: [lateral] [voltar] [avançar] [caminho em texto com chevrons] … [busca que abre no lugar] [um botão de modo com menu] [menu]; o terminal foi para o menu (F4 continua). Faixa de abas só com 2+ abas (com uma, só a faixa baixa dos botões da janela). Lateral de ponta a ponta com os cantos da própria janela (saiu o cartão afastado com raio 20 do Liquid Glass). `IconBtn` com fundo no pressionado. Arquivos: `FilesWindow.qml`, `PathBar.qml`, `IconBtn.qml`; backup em `backups/files-clean/`. Não visto na tela (o usuário confere). Pendente apontado pelo agente: a folha de conteúdo usa `frostR - 2`, não concêntrico.
+- **Vidro na paleta:** plugin com `glass_tint` e `glass_rim_color` ("rrggbbaa", vazio = o tom fixo/branco), ao vivo, só redesenho. `HyprConf.glassLua` manda a tinta (fundo do tema puxado 16 % para a principal, alfa 0,34 escuro / 0,42 claro) e a borda (principal clareada). No QML, `Theme.glassLight` (o branco do vidro puxado para o destaque) nas pílulas/cápsulas foscas e `Theme.glassTone` em `gl`/`glc` (6 % do destaque + a luz leitosa). Paleta neutra continua neutra.
+- **Por que o usuário via cinza:** `themeVariant` "auto" escolhe `neutral` quando a colorfulness do wallpaper < 40 (material.py); o wallpaper atual cai aí e a paleta inteira sai cinza (destaque #c1c7ce). Decisão dele se quer outro limite ou outra variante.
+
 ### 2026-12-07, Claude — listra no vidro do seletor subindo
 
 - **Causa:** o campo do contorno do vidro das camadas (`CField`, glassLayer.cpp) reconstruía no máximo a cada 33 ms. Com a moldura mudando de forma todo quadro, a faixa que acabava de crescer ficava "fora" do contorno velho e saía com a refração inteira da borda: uma listra (com o vermelho do wallpaper) andando aos trancos.

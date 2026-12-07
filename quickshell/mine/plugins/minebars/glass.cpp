@@ -38,6 +38,8 @@
 #include <hyprland/src/desktop/state/FadingOutState.hpp>
 #include <hyprland/src/desktop/rule/windowRule/WindowRuleApplicator.hpp>
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
+#include <string>
+#include <cctype>
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
 #include <hyprland/src/managers/eventLoop/EventLoopTimer.hpp>
 #include <hyprland/src/protocols/XDGShell.hpp>
@@ -175,6 +177,9 @@ namespace GlassCore {
         bool                                  seenOn      = false;   // as chaves na ultima conferida
         std::string                           seenTheme;
         std::array<float, 4>                  seenLook = {-1.F, -1.F, -1.F, -1.F};
+        // a tinta e a cor da borda vindas da paleta do shell (glass_tint, glass_rim_color); sem elas, o tom fixo de cada tema
+        std::optional<uint32_t>               tint, rimColor;
+        std::string                           seenTint = "-", seenRim = "-";
     } S;
 
     uint64_t generationOf(const PHLMONITOR& m) {
@@ -509,10 +514,11 @@ namespace GlassCore {
         glUniform1f(L.bevelAngle, BEVEL_ANGLE);
         glUniform1f(L.bevelShadow, BEVEL_SHADOW);
         glUniform1f(L.monitorScale, monitorScale);
-        color3(L.fresnelColor, FRESNEL_COLOR);
-        glUniform1f(L.fresnelColorAlpha, alphaOf(FRESNEL_COLOR));
-        color3(L.bevelColor, BEVEL_COLOR);
-        glUniform1f(L.bevelColorAlpha, alphaOf(BEVEL_COLOR));
+        const uint32_t RIM = S.rimColor.value_or(BEVEL_COLOR);
+        color3(L.fresnelColor, S.rimColor.value_or(FRESNEL_COLOR));
+        glUniform1f(L.fresnelColorAlpha, alphaOf(S.rimColor.value_or(FRESNEL_COLOR)));
+        color3(L.bevelColor, RIM);
+        glUniform1f(L.bevelColorAlpha, alphaOf(RIM));
         glUniform1f(L.brightness, T.brightness);
         glUniform1f(L.contrast, T.contrast);
         glUniform1f(L.saturation, T.saturation);
@@ -520,8 +526,9 @@ namespace GlassCore {
         glUniform1f(L.vibrancyDarkness, T.vibrancyDarkness);
         glUniform1f(L.adaptiveDim, T.adaptiveDim);
         glUniform1f(L.adaptiveBoost, T.adaptiveBoost);
-        color3(L.tintColor, T.tint);
-        glUniform1f(L.tintAlpha, alphaOf(T.tint));
+        const uint32_t TINT = S.tint.value_or(T.tint);
+        color3(L.tintColor, TINT);
+        glUniform1f(L.tintAlpha, alphaOf(TINT));
         glUniform2f(L.texUVOffset, map.uvOffset.x, map.uvOffset.y);
         glUniform2f(L.texUVScale, map.uvScale.x, map.uvScale.y);
         glUniform4f(L.validUV, map.validMin.x, map.validMin.y, map.validMax.x, map.validMax.y);
@@ -798,6 +805,19 @@ namespace GlassCore {
         }
     }
 
+    // "rrggbbaa" (ou "rrggbb", com # ou 0x na frente) -> 0xRRGGBBAA; vazio ou invalido = sem valor
+    std::optional<uint32_t> hexColor(std::string s) {
+        if (s.starts_with("#"))
+            s.erase(0, 1);
+        else if (s.starts_with("0x") || s.starts_with("0X"))
+            s.erase(0, 2);
+        if (s.size() == 6)
+            s += "ff";
+        if (s.size() != 8 || !std::ranges::all_of(s, [](char c) { return std::isxdigit(sc<unsigned char>(c)); }))
+            return std::nullopt;
+        return sc<uint32_t>(std::stoul(s, nullptr, 16));
+    }
+
     // o hyprctl eval nao recarrega a config: as chaves do vidro sao conferidas a cada refresh de propriedades. Janelas em outros
     // workspaces tambem largam o no_blur ao desligar
     void configChanged(bool force) {
@@ -810,6 +830,16 @@ namespace GlassCore {
         if (LOOK != S.seenLook) {
             S.seenLook = LOOK;
             bumpAll();
+            GlassLayer::invalidate();
+            force = true;
+        }
+        // a tinta vai no passe final (nao na amostra): basta redesenhar
+        const std::string TINT = g_pGlobalState->config.glassTint->value(), RIM = g_pGlobalState->config.glassRimColor->value();
+        if (TINT != S.seenTint || RIM != S.seenRim) {
+            S.seenTint = TINT;
+            S.seenRim  = RIM;
+            S.tint     = hexColor(TINT);
+            S.rimColor = hexColor(RIM);
             GlassLayer::invalidate();
             force = true;
         }

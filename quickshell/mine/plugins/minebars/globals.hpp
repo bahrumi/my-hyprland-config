@@ -66,6 +66,8 @@ struct SGlobalState {
         SP<Config::Values::CFloatValue>      glassRefraction; // quanto a borda puxa o fundo (x 50 px)
         SP<Config::Values::CFloatValue>      glassWindowBoost; // o corpo das janelas distorce isso a mais que as barras
         SP<Config::Values::CFloatValue>      glassRim;       // a linha clara da borda
+        SP<Config::Values::CStringValue>     glassTint;      // "rrggbbaa": a tinta do vidro (vazio = o tom de glass_theme)
+        SP<Config::Values::CStringValue>     glassRimColor;  // "rrggbbaa": a cor da linha da borda e do brilho (vazio = branco)
     } config;
 };
 

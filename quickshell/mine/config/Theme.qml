@@ -104,6 +104,16 @@ Singleton {
     // claro so existe com o tema ligado: sem ele a paleta fixa e escura (claro sobre fundo escuro deixava vidro e blur lavados)
     readonly property bool lightMode: Settings.themeOn && Settings.themeModeEff === "light"
     function wash(c: color, k: real): color { return Qt.rgba(c.r + (1 - c.r) * k, c.g + (1 - c.g) * k, c.b + (1 - c.b) * k, c.a) }
+    // a luz do vidro na paleta: o branco do vidro (moldura, barras, pilulas e capsulas foscas) puxado para a cor de destaque. Com o
+    // branco puro o vidro ficava igual em toda paleta; destaque sem saturacao (paleta neutra) fica no branco
+    readonly property color glassLight: accent.hslSaturation < 0.08 ? Qt.rgba(1, 1, 1, 1)
+        : Qt.hsla(accent.hslHue, Math.min(1, 0.35 + accent.hslSaturation * 0.5), lightMode ? 0.96 : 0.88, 1)
+    function glow(c: color, k: real): color { return Qt.rgba(c.r + (glassLight.r - c.r) * k, c.g + (glassLight.g - c.g) * k, c.b + (glassLight.b - c.b) * k, c.a) }
+    // superficie de vidro com um pouco da cor de destaque (a "surface tint" do Material 3), depois a luz leitosa do vidro
+    function glassTone(c: color, a: real): color {
+        const t = 0.06
+        return glow(Qt.rgba(c.r + (accent.r - c.r) * t, c.g + (accent.g - c.g) * t, c.b + (accent.b - c.b) * t, a), 0.07)
+    }
     readonly property color frostRim: Qt.tint(Qt.rgba(1, 1, 1, 1), Qt.rgba(rimLight.r, rimLight.g, rimLight.b, 0.25))
     readonly property color frostRimHi: Qt.rgba(frostRim.r, frostRim.g, frostRim.b, lightMode ? 0.7 : 0.40)
     // cintilos (Configuracoes > Material > Transparencia): x comprimento, y espacamento, z forca, w deslocamento em px
@@ -111,16 +121,16 @@ Singleton {
     readonly property real glintT: Settings.glintThick   // espessura dos cintilos (1 = a do fio de luz)
     readonly property color frostRimLo: Qt.rgba(frostRim.r, frostRim.g, frostRim.b, lightMode ? 0.24 : 0.09)
     // pilula fosca (item escolhido: lateral, segmentos, linha do launcher) e capsula (campo, grupo de controles)
-    readonly property color frostPillTop: Qt.rgba(1, 1, 1, lightMode ? 0.55 : 0.17)
-    readonly property color frostPillBot: Qt.rgba(1, 1, 1, lightMode ? 0.42 : 0.10)
-    readonly property color frostCapTop: Qt.rgba(1, 1, 1, lightMode ? 0.32 : 0.085)
-    readonly property color frostCapBot: Qt.rgba(1, 1, 1, lightMode ? 0.22 : 0.04)
+    readonly property color frostPillTop: Qt.rgba(glassLight.r, glassLight.g, glassLight.b, lightMode ? 0.55 : 0.17)
+    readonly property color frostPillBot: Qt.rgba(glassLight.r, glassLight.g, glassLight.b, lightMode ? 0.42 : 0.10)
+    readonly property color frostCapTop: Qt.rgba(glassLight.r, glassLight.g, glassLight.b, lightMode ? 0.32 : 0.085)
+    readonly property color frostCapBot: Qt.rgba(glassLight.r, glassLight.g, glassLight.b, lightMode ? 0.22 : 0.04)
     // destaque translucido (fundo de item selecionado)
     function tint(a: real): color { return Qt.rgba(accent.r, accent.g, accent.b, a) }
 
     // cor com a transparencia do vidro (Aparencia > Vidro); k escala a opacidade (1 = a mesma da moldura)
     // conteudo (cartoes): usa a transparencia propria quando "separar fundo e conteudo" esta ligado
     // no vidro a cor sai um pouco leitosa (wash): e o que faz o vidro parecer fosco em vez de escuro
-    function glc(c: color, k: real): color { return Settings.glass ? wash(Qt.rgba(c.r, c.g, c.b, Math.min(1, Settings.glassContentEff / 100 * k)), 0.07) : Qt.rgba(c.r, c.g, c.b, 1) }
-    function gl(c: color, k: real): color { return Settings.glass ? wash(Qt.rgba(c.r, c.g, c.b, Math.min(1, Settings.glassOpacityEff / 100 * k)), 0.07) : Qt.rgba(c.r, c.g, c.b, 1) }
+    function glc(c: color, k: real): color { return Settings.glass ? glassTone(c, Math.min(1, Settings.glassContentEff / 100 * k)) : Qt.rgba(c.r, c.g, c.b, 1) }
+    function gl(c: color, k: real): color { return Settings.glass ? glassTone(c, Math.min(1, Settings.glassOpacityEff / 100 * k)) : Qt.rgba(c.r, c.g, c.b, 1) }
 }
