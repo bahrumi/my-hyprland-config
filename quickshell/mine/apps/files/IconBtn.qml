@@ -17,7 +17,7 @@ Rectangle {
     color: "transparent"
     Frost { anchors.fill: parent; visible: b.on || b.chip; radius: b.radius; sheen: 0.5; upper: b.on ? Theme.pillTop : Theme.paneTop; lower: b.on ? Theme.pillBot : Theme.paneBot
         liquidRadius: Math.min(b.radius, height / 2); lens: b.chip && !b.on; prominent: b.on }
-    Rectangle { anchors.fill: parent; radius: b.radius; color: Theme.hover; visible: ma.containsMouse && !b.on }
+    Rectangle { anchors.fill: parent; radius: b.radius; color: ma.pressed ? Theme.fillHi : Theme.hover; visible: (ma.containsMouse || ma.pressed) && !b.on }
     opacity: enabled ? 1 : 0.38
     Behavior on color { enabled: b.visible; ColorAnimation { duration: 110 } }
     scale: ma.pressed ? 0.93 : 1

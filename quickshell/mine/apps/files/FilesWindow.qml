@@ -227,6 +227,16 @@ FloatingWindow {
         })
     }
 
+    // busca: um icone na barra que abre o campo no lugar (Ctrl+F); fecha sozinha ao perder o foco sem texto
+    property bool searchOpen: false
+    function openSearch(): void { if (inTrash) return; searchOpen = true; search.forceActiveFocus(); search.selectAll() }
+    function viewIcon(): string { return viewMode === "list" ? "list" : viewMode === "compact" ? "compact" : "grid" }
+    function viewPick(): void {
+        const p = viewBtn.mapToItem(win.contentItem, viewBtn.width - 252, viewBtn.height + 6)
+        const viewAs = (v, t, ic, keys) => ({ text: t, icon: ic, on: viewMode === v, keys: keys, act: () => setView(v) })
+        menu.show([viewAs("grid", "Grade", "grid", "Ctrl+1"), viewAs("list", "Lista", "list", "Ctrl+2"), viewAs("compact", "Lista compacta", "compact", "Ctrl+3")], p.x, p.y)
+    }
+
     property bool inspectorOpen: false
     Component { id: propertiesWindow; PropertiesWindow {} }
     function showProperties(rows: var): void {
@@ -347,7 +357,7 @@ FloatingWindow {
     component Key: Shortcut { context: Qt.WindowShortcut }
     Key { sequence: "Ctrl+L"; onActivated: pathBar.edit() }
     Key { sequence: "F6"; onActivated: pathBar.edit() }
-    Key { sequence: "Ctrl+F"; onActivated: { search.forceActiveFocus(); search.selectAll() } }
+    Key { sequence: "Ctrl+F"; onActivated: win.openSearch() }
     Key { sequence: "Ctrl+H"; onActivated: Prefs.hidden = !Prefs.hidden }
     Key { sequence: "Alt+."; onActivated: Prefs.hidden = !Prefs.hidden }
     Key { sequence: "Ctrl+N"; onActivated: win.spawn(win.path) }
@@ -396,7 +406,8 @@ FloatingWindow {
             GradientStop { position: 1; color: Theme.liquid ? Qt.rgba(Theme.winBot.r, Theme.winBot.g, Theme.winBot.b, 1) : Theme.winBot }
         }
     }
-    Rectangle {   // Liquid Glass: atras da lateral de vidro, quase transparente, ela mostra o desktop desfocado (como o Finder do macOS Tahoe)
+    Rectangle {   // Liquid Glass: lateral de ponta a ponta na altura da janela, encostada na borda: os cantos de fora sao os da propria
+        // janela (o compositor recorta), o lado do conteudo e reto; quase transparente, mostra o desktop desfocado (Finder do macOS Tahoe)
         visible: Theme.liquid && Prefs.side
         width: side.width
         height: parent.height
@@ -404,7 +415,6 @@ FloatingWindow {
     }
     Frost { x: sheet.x; y: sheet.y; width: sheet.width; height: sheet.height; radius: sheet.radius; shadow: 18; lens: false
         liquidFill: Qt.rgba(1, 1, 1, Theme.light ? 0.24 : 0.05) }
-    Frost { visible: Theme.liquid && Prefs.side; x: 8; y: 8; width: side.width - 8; height: parent.height - 16; radius: 20; lens: false; shadow: 14 }   // lateral flutuante (Liquid Glass)
 
     // barra da janela (so sem a Minebar): o vazio da faixa das abas e o topo da lateral arrastam; clique duplo maximiza. O
     // arrasto so comeca depois de 4 px (comecar no clique tirava o segundo clique do clique duplo)
@@ -421,7 +431,7 @@ FloatingWindow {
     }
     Sidebar {
         id: side
-        topPad: (win.ownBar && wbtn.atLeft && Prefs.side ? strip.height - 6 : 0) + (Theme.liquid ? 12 : 0)
+        topPad: win.ownBar && wbtn.atLeft && Prefs.side ? strip.height - 6 : 0
         visible: Prefs.side
         width: visible ? 224 : 0
         height: parent.height
@@ -440,60 +450,53 @@ FloatingWindow {
         x: side.width + (Prefs.side ? 0 : 8)
         width: parent.width - x - 8
         height: 54
-        Frost { anchors.fill: lefts; anchors.margins: -3; radius: 13; sheen: 0.5; liquidRadius: height / 2; liquidShadow: 10 }
         Row {
             id: lefts
-            x: 3
+            x: Prefs.side ? 10 : 0
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 0
+            spacing: 2
             IconBtn { icon: "menu"; tip: Prefs.side ? "Esconder a barra lateral (F9)" : "Mostrar a barra lateral (F9)"; onClicked: Prefs.side = !Prefs.side }
             IconBtn { icon: "back"; tip: "Voltar (Alt+←)"; enabled: (win.histRev, win.hist.length > 0); onClicked: win.back() }
             IconBtn { icon: "forward"; tip: "Avançar (Alt+→)"; enabled: (win.histRev, win.fut.length > 0); onClicked: win.forward() }
         }
         PathBar {
             id: pathBar
-            anchors { left: lefts.right; leftMargin: 8; right: search.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            anchors { left: lefts.right; leftMargin: 10; right: rights.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
             path: win.path
             onGo: p => win.go(p, false)
             onDone: br.forceActiveFocus()
         }
-        Field {
-            id: search
-            anchors { right: rights.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-            width: activeFocus || text !== "" ? Math.min(300, bar.width * 0.3) : Math.min(210, bar.width * 0.22)
-            Behavior on width { NumberAnimation { duration: Theme.dur(160); easing.type: Easing.OutCubic } }
-            leftPadding: 32
-            rightPadding: text !== "" ? 30 : 10
-            placeholderText: br.deep ? "Buscar nas subpastas" : "Buscar nesta pasta"
-            enabled: !win.inTrash
-            onTextChanged: { br.filter = text; if (text === "") br.deep = false }
-            onAccepted: if (text !== "") br.deep = true
-            Keys.onEscapePressed: { text = ""; br.forceActiveFocus() }
-            Keys.onDownPressed: { br.forceActiveFocus(); br.step(0, 0, false) }
-            Glyph { x: 9; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 16; color: br.deep ? Theme.accent : Theme.muted }
-            IconBtn {
-                visible: search.text !== ""
-                anchors { right: parent.right; rightMargin: 3; verticalCenter: parent.verticalCenter }
-                width: 26; height: 26; icon: "close"; size: 14; tone: Theme.muted
-                onClicked: { search.text = ""; br.forceActiveFocus() }
-            }
-        }
         Row {
             id: rights
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            spacing: 8
-            IconBtn { chip: true; icon: "console"; tip: "Abrir terminal aqui (F4)"; enabled: !win.inTrash; onClicked: win.openTerminal(win.path) }
+            spacing: 2
+            IconBtn { id: searchBtn; visible: !win.searchOpen; icon: "search"; tip: "Buscar (Ctrl+F)"; on: br.deep; enabled: !win.inTrash; onClicked: win.openSearch() }
             Item {
-                width: modes.width + 6; height: 42
-                Frost { anchors.fill: parent; radius: 13; sheen: 0.5; liquidRadius: height / 2; liquidShadow: 10 }
-                Row {
-                    id: modes
-                    anchors.centerIn: parent
-                    IconBtn { icon: "grid"; tip: "Grade (Ctrl+1)"; on: win.viewMode === "grid"; onClicked: win.setView("grid") }
-                    IconBtn { icon: "list"; tip: "Lista (Ctrl+2)"; on: win.viewMode === "list"; onClicked: win.setView("list") }
-                    IconBtn { icon: "compact"; tip: "Lista compacta (Ctrl+3)"; on: win.viewMode === "compact"; onClicked: win.setView("compact") }
+                visible: win.searchOpen
+                width: Math.min(280, bar.width * 0.3); height: 38
+                anchors.verticalCenter: parent.verticalCenter
+                Field {
+                    id: search
+                    anchors.fill: parent
+                    leftPadding: 32
+                    rightPadding: text !== "" ? 30 : 10
+                    placeholderText: br.deep ? "Buscar nas subpastas" : "Buscar nesta pasta"
+                    enabled: !win.inTrash
+                    onTextChanged: { br.filter = text; if (text === "") br.deep = false; else win.searchOpen = true }
+                    onAccepted: if (text !== "") br.deep = true
+                    onActiveFocusChanged: if (!activeFocus && text === "") win.searchOpen = false
+                    Keys.onEscapePressed: { text = ""; win.searchOpen = false; br.forceActiveFocus() }
+                    Keys.onDownPressed: { br.forceActiveFocus(); br.step(0, 0, false) }
+                    Glyph { x: 9; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 16; color: br.deep ? Theme.accent : Theme.muted }
+                    IconBtn {
+                        visible: search.text !== ""
+                        anchors { right: parent.right; rightMargin: 3; verticalCenter: parent.verticalCenter }
+                        width: 26; height: 26; icon: "close"; size: 14; tone: Theme.muted
+                        onClicked: { search.text = ""; win.searchOpen = false; br.forceActiveFocus() }
+                    }
                 }
             }
+            IconBtn { id: viewBtn; icon: win.viewIcon(); tip: "Modo de exibição"; onClicked: win.viewPick() }
             Item {
                 id: jobsBtn
                 width: visible ? 36 : 0; height: 34
@@ -509,7 +512,7 @@ FloatingWindow {
                     ShapePath { strokeColor: Theme.accent; strokeWidth: 3; fillColor: "transparent"; capStyle: ShapePath.RoundCap; PathAngleArc { centerX: 10; centerY: 10; radiusX: 8; radiusY: 8; startAngle: -90; sweepAngle: Math.max(8, 360 * jobsBtn.frac) } }
                 }
             }
-            IconBtn { id: moreBtn; chip: true; icon: "dots"; tip: "Menu"; onClicked: win.mainMenu() }
+            IconBtn { id: moreBtn; icon: "dots"; tip: "Menu"; onClicked: win.mainMenu() }
         }
     }
     // ---------- abas: no topo, sempre a vista (com uma so, sem o X: fechar a ultima fecha a janela); sem a Minebar, e a barra ----------
@@ -521,7 +524,8 @@ FloatingWindow {
         readonly property real tabW: Math.max(110, Math.min(240, (room - (win.tabs.length - 1) * 4) / win.tabs.length))
         x: bar.x
         width: bar.width
-        height: 46
+        visible: height > 0
+        height: win.tabs.length > 1 ? 46 : win.ownBar ? Math.max(wbtn.height + 8, 36) : 0
         ListView {
             id: tabList
             x: strip.lead
@@ -533,6 +537,7 @@ FloatingWindow {
             clip: true
             interactive: contentWidth > width
             boundsBehavior: Flickable.StopAtBounds
+            visible: win.tabs.length > 1
             model: win.tabs.length
             delegate: Rectangle {
                 id: tb
@@ -541,13 +546,11 @@ FloatingWindow {
                 readonly property string tpath: (win.tabsRev, on ? win.path : (win.tabs[index] ? win.tabs[index].path : ""))
                 width: strip.tabW
                 height: 34
-                radius: Theme.liquid ? 17 : 11
-                color: on ? "transparent" : tdrop.containsDrag ? Theme.tint(0.14) : tma.containsMouse ? Theme.hover : "transparent"
+                radius: 9
+                color: tdrop.containsDrag ? Theme.tint(0.14) : on ? Theme.fillHi : tma.containsMouse ? Theme.hover : "transparent"
                 Behavior on color { enabled: tb.visible; ColorAnimation { duration: 110 } }
-                Frost { anchors.fill: parent; visible: tb.on; radius: tb.radius; sheen: 0.6; upper: Theme.pillTop; lower: Theme.pillBot; lens: false; prominent: true }
-                Glyph { x: 10; anchors.verticalCenter: parent.verticalCenter; name: tb.tpath === "trash:" ? "trash" : "folder"; size: 16; color: tb.on ? Theme.accent : Theme.muted }
                 Txt {
-                    x: 34
+                    x: 14
                     width: parent.width - x - 32
                     anchors.verticalCenter: parent.verticalCenter
                     text: Places.title(tb.tpath)
@@ -596,6 +599,7 @@ FloatingWindow {
         }
         IconBtn {
             id: addTab
+            visible: win.tabs.length > 1
             x: tabList.x + tabList.width + 4
             y: tabList.y
             width: 34; height: 34; radius: 11; icon: "plus"; size: 17; tone: Theme.muted

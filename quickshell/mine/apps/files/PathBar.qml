@@ -11,7 +11,6 @@ Rectangle {
     implicitHeight: 38
     radius: 12
     color: "transparent"
-    Frost { anchors.fill: parent; visible: !pb.editing; radius: 12; sheen: 0.4; liquidRadius: height / 2; liquidShadow: 10 }
 
     readonly property var crumbs: {
         if (path === "trash:") return [{ name: "Lixeira", path: "trash:", icon: "trash" }]
@@ -42,7 +41,7 @@ Rectangle {
     Flickable {
         id: fl
         visible: !pb.editing
-        anchors { fill: parent; leftMargin: 4; rightMargin: 4 }
+        anchors { fill: parent; leftMargin: 2; rightMargin: 4 }
         contentWidth: row.width
         contentX: Math.max(0, contentWidth - width)
         interactive: false
@@ -62,14 +61,14 @@ Rectangle {
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         height: 26
-                        width: inner.width + 14
-                        radius: Theme.radius - 3
-                        color: cm.containsMouse ? Theme.fillHi : "transparent"
+                        width: inner.width + 16
+                        radius: 8
+                        color: cm.containsMouse ? Theme.hover : "transparent"
                         Row {
                             id: inner
                             anchors.centerIn: parent
                             spacing: 5
-                            Glyph { visible: cr.modelData.icon !== ""; anchors.verticalCenter: parent.verticalCenter; name: cr.modelData.icon; size: 15; color: Theme.accent }
+                            Glyph { visible: cr.modelData.icon !== ""; anchors.verticalCenter: parent.verticalCenter; name: cr.modelData.icon; size: 16; color: cr.last ? Theme.text : Theme.muted }
                             Txt { visible: cr.modelData.name !== ""; anchors.verticalCenter: parent.verticalCenter; text: cr.modelData.name; font.weight: cr.last ? Font.DemiBold : Font.Normal; color: cr.last ? Theme.text : Theme.muted }
                         }
                         MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; onClicked: pb.go(cr.modelData.path) }
