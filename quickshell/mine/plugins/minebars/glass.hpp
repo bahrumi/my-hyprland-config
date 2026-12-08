@@ -96,6 +96,8 @@ class CMineGlass : public IHyprWindowDecoration {
     bool                               wantsResample(Render::CRenderContext& ctx, PHLMONITOR monitor, const CBox& box) const;
     // caixa do vidro (janela e barra), em pixels do monitor
     std::optional<CBox>                glassBox(PHLMONITOR monitor) const;
+    // a parte da caixa que a amostra cobre (janela opaca com barra: a faixa e o alcance da refracao), em pixels do monitor
+    std::optional<CBox>                sampleBox(PHLMONITOR monitor) const;
     // algo atras mudou: amostra de novo (no maximo 30 vezes por segundo)
     void                               markDirty();
     void                               flushDeferred(std::chrono::steady_clock::time_point now);
@@ -114,6 +116,7 @@ class CMineGlass : public IHyprWindowDecoration {
     SP<Render::IFramebuffer>                             m_meshSample; // o fundo sob a lampada magica, amostrado a cada quadro
     Glass::SSampleMap                                    m_meshMap;
     bool                                                 m_hasCache = false;
+    bool                                                 m_sampleStrip = false; // a amostra guardada e so da faixa da barra
     bool                                                 m_dirty    = false;
     bool                                                 m_noBlur   = false; // no_blur posto por nos
     MONITORID                                            m_cacheMonitor = -1;

@@ -322,6 +322,50 @@ namespace GlassCore {
         return &prog;
     }
 
+    // a faixa da barra dentro da caixa do vidro, quando so um lado reserva espaco (in: topo, direita, base, esquerda)
+    std::optional<CBox> barStrip(const CBox& box, const std::array<float, 4>& in) {
+        int  n = 0;
+        CBox s = box;
+        if (in[0] > 0) { s = CBox{box.x, box.y, box.w, in[0]}; ++n; }
+        if (in[1] > 0) { s = CBox{box.x + box.w - in[1], box.y, in[1], box.h}; ++n; }
+        if (in[2] > 0) { s = CBox{box.x, box.y + box.h - in[2], box.w, in[2]}; ++n; }
+        if (in[3] > 0) { s = CBox{box.x, box.y, in[3], box.h}; ++n; }
+        if (n != 1)
+            return std::nullopt;
+        return s.round();
+    }
+
+    // janela opaca com barra: so a faixa mostra o vidro. A amostra (e o redesenho do fundo que ela pede ao Hyprland) cobre a faixa e o
+    // quanto a refracao da borda puxa para dentro dela, nao a janela inteira; mudancas atras do corpo deixam de pedir amostra nova
+    std::optional<CBox> stripReach(const CBox& box, const std::array<float, 4>& in, double reach) {
+        const auto S = barStrip(box, in);
+        if (!S)
+            return std::nullopt;
+        CBox r = *S;
+        if (in[0] > 0)
+            r.h += reach;
+        else if (in[2] > 0) {
+            r.y -= reach;
+            r.h += reach;
+        } else if (in[3] > 0)
+            r.w += reach;
+        else {
+            r.x -= reach;
+            r.w += reach;
+        }
+        return r.intersection(box);
+    }
+    // o quanto a refracao da faixa puxa para dentro, em px da caixa
+    double stripReachPx() {
+        return refractionStrength() * 50.0 + 4.0;
+    }
+
+    // uma amostra de parte da caixa: o mapa passa a converter o UV da caixa inteira (o que o shader recebe) para a amostra
+    void mapToBox(Glass::SSampleMap& m, const CBox& box) {
+        m.uvScale  = {box.w / m.fullWidth, box.h / m.fullHeight};
+        m.uvOffset = {(box.x - m.srcX0) / m.fullWidth, (box.y - m.srcY0) / m.fullHeight};
+    }
+
     // ---- GlassRenderer ----
     Glass::SSampleMap sampleMapFor(const CBox& box, const Vector2D& fbSize, int downscale) {
         // so a parte da caixa dentro do quadro tem pixels; o tamanho nao segue a posicao (sem realocar a amostra na borda da tela)
@@ -693,7 +737,13 @@ namespace GlassCore {
             CBox       padded = W->getWindowMainSurfaceBox();
             const auto EXT    = g_pDecorationPositioner->getWindowDecorationReserved(W);
             padded = CBox{padded.x - EXT.topLeft.x, padded.y - EXT.topLeft.y, padded.w + EXT.topLeft.x + EXT.bottomRight.x, padded.h + EXT.topLeft.y + EXT.bottomRight.y};
-            padded.translate(W->presentation().floatingOffset()).expand(Glass::SAMPLE_PADDING_PX / (M ? M->m_scale : 1.F));
+            const float SCALE = M && M->m_scale > 0 ? M->m_scale : 1.F;
+            if (W->presentation().opaque()) {
+                const std::array<float, 4> IN = {sc<float>(EXT.topLeft.y), sc<float>(EXT.bottomRight.x), sc<float>(EXT.bottomRight.y), sc<float>(EXT.topLeft.x)};
+                if (const auto R = stripReach(padded, IN, stripReachPx() / SCALE))
+                    padded = *R;
+            }
+            padded.translate(W->presentation().floatingOffset()).expand(Glass::SAMPLE_PADDING_PX / SCALE);
             if (padded.overlaps(DAMAGED))
                 d->markDirty();
         }
@@ -1056,19 +1106,6 @@ static std::array<float, 4> barInsetOf(const PHLWINDOW& w, float scale) {
     return {sc<float>(EXT.topLeft.y * scale), sc<float>(EXT.bottomRight.x * scale), sc<float>(EXT.bottomRight.y * scale), sc<float>(EXT.topLeft.x * scale)};
 }
 
-// a faixa da barra dentro da caixa do vidro, quando so um lado reserva espaco
-static std::optional<CBox> barStrip(const CBox& box, const std::array<float, 4>& in) {
-    int  n = 0;
-    CBox s = box;
-    if (in[0] > 0) { s = CBox{box.x, box.y, box.w, in[0]}; ++n; }
-    if (in[1] > 0) { s = CBox{box.x + box.w - in[1], box.y, in[1], box.h}; ++n; }
-    if (in[2] > 0) { s = CBox{box.x, box.y + box.h - in[2], box.w, in[2]}; ++n; }
-    if (in[3] > 0) { s = CBox{box.x, box.y, in[3], box.h}; ++n; }
-    if (n != 1)
-        return std::nullopt;
-    return s.round();
-}
-
 std::optional<CBox> CMineGlass::glassBox(PHLMONITOR monitor) const {
     const auto W = m_window.lock();
     if (!W || !monitor)
@@ -1083,6 +1120,16 @@ std::optional<CBox> CMineGlass::glassBox(PHLMONITOR monitor) const {
     if (!std::isfinite(box.x) || !std::isfinite(box.y) || !std::isfinite(box.w) || !std::isfinite(box.h))
         return std::nullopt;
     return box;
+}
+
+std::optional<CBox> CMineGlass::sampleBox(PHLMONITOR monitor) const {
+    const auto GB = glassBox(monitor);
+    const auto W  = m_window.lock();
+    if (!GB || !W || !monitor || !W->presentation().opaque())
+        return GB;
+    if (const auto R = stripReach(*GB, barInsetOf(W, monitor->m_scale), stripReachPx()))
+        return R;
+    return GB;
 }
 
 void CMineGlass::draw(Render::CRenderContext& ctx, PHLMONITOR monitor, const float& a, const Render::SWindowRenderPresentation&) {
@@ -1191,10 +1238,12 @@ void CMineGlass::renderPass(Render::CRenderContext& ctx, PHLMONITOR monitor, flo
     if (const auto WS = W->m_workspace; WS && !(W->m_state & Desktop::View::WINDOW_STATE_PINNED))
         alpha *= WS->m_alpha->value();
 
-    if (wantsResample(ctx, monitor, BOX)) {
-        if (sampleCovered(BOX, SOURCE, ctx.m_data.damage)) {
-            sampleBackground(m_sample, SOURCE, BOX, m_map);
+    const CBox SB = sampleBox(monitor).value_or(BOX);
+    if (wantsResample(ctx, monitor, SB)) {
+        if (sampleCovered(SB, SOURCE, ctx.m_data.damage)) {
+            sampleBackground(m_sample, SOURCE, SB, m_map);
             blurBackground(m_sample, SOURCE, m_map);
+            m_sampleStrip  = SB.w < BOX.w || SB.h < BOX.h;
             m_hasCache     = true;
             m_cacheMonitor = monitor->m_id;
             m_cacheGen     = generationOf(monitor);
@@ -1207,6 +1256,8 @@ void CMineGlass::renderPass(Render::CRenderContext& ctx, PHLMONITOR monitor, flo
         }
     }
 
+    // a amostra pode ser so da faixa: o shader recebe o UV da caixa inteira
+    mapToBox(m_map, BOX);
     const float RADIUS = Fullscreen::controller()->getFullscreenModes(W).internal == Fullscreen::FSMODE_FULLSCREEN ? 0.F : W->presentation().rounding() * monitor->m_scale;
     const auto INSET = barInsetOf(W, monitor->m_scale);
     // janela opaca: o corpo esconde o vidro, so a faixa da barra aparece (varias faixas: a caixa inteira)
@@ -1242,8 +1293,12 @@ void CMineGlass::renderFrozen(Render::CRenderContext& ctx, PHLMONITOR monitor) {
     if (const auto WS = W->m_workspace; WS && !(W->m_state & Desktop::View::WINDOW_STATE_PINNED))
         alpha *= WS->m_alpha->value();
     const auto INSET = barInsetOf(W, monitor->m_scale);
+    // amostra so da faixa (janela opaca): o vidro so nela; fora dela a amostra nao tem o fundo
+    std::optional<CBox> clip;
+    if (m_sampleStrip)
+        clip = barStrip(box, INSET);
     applyGlass(ctx, m_sample, TARGET, box, alpha, W->presentation().rounding() * monitor->m_scale, W->presentation().roundingPower(), m_map, monitor->m_scale,
-               g_pGlobalState->config.glassTheme->value() != "light", nullptr, &INSET);
+               g_pGlobalState->config.glassTheme->value() != "light", nullptr, &INSET, clip ? &*clip : nullptr);
 }
 
 // a malha da lampada magica: o fundo sob a caixa de saida inteira (o quadro principal ja tem tudo que esta atras da janela), desfocado,
@@ -1369,7 +1424,8 @@ std::optional<CBox> CMineGlassPassElement::paddedLogicalBox(Render::CRenderConte
     if (!m_data.deco)
         return std::nullopt;
     const auto M = ctx.m_data.pMonitor.lock();
-    auto       box = m_data.deco->glassBox(M);
+    // a caixa da amostra (janela opaca: so a faixa da barra): o redesenho do fundo que o live blur pede fica nela
+    auto       box = m_data.deco->sampleBox(M);
     if (!box)
         return std::nullopt;
     // o boundingBox do passe e logico e relativo ao monitor
@@ -1391,6 +1447,6 @@ bool CMineGlassPassElement::needsLiveBlur(Render::CRenderContext& ctx) {
     if (m_data.frozen || !paddedLogicalBox(ctx))
         return false;
     const auto M   = ctx.m_data.pMonitor.lock();
-    const auto BOX = m_data.deco->glassBox(M);
+    const auto BOX = m_data.deco->sampleBox(M);
     return BOX && m_data.deco->wantsResample(ctx, M, *BOX);
 }
