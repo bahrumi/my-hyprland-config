@@ -30,7 +30,6 @@ SetPage {
                 return SystemGuard.checking ? "Verificando atualizações…" : u < 0 ? "Atualizações indisponíveis: falta o checkupdates (pacman-contrib)" : u === 0 ? "Tudo em dia" : u + (u === 1 ? " atualização pendente" : " atualizações pendentes")
             }
             description: "Veja a lista e atualize tudo na aba Atualizações"
-            UiButton { text: "Verificar agora"; kind: "ghost"; enabled: !SystemGuard.checking; onClicked: SystemGuard.checkUpdates() }
             UiButton { icon: "download"; text: "Ver atualizações"; onClicked: Apps.openWindow("updates") }
         }
         SetRow { visible: Apps.dry; icon: "info"; label: "Modo de teste"; description: "Nenhum comando é executado de verdade; só aparece o que rodaria" }

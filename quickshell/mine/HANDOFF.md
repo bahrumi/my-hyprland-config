@@ -117,6 +117,14 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-12-08, Claude — vidro de janela opaca só na faixa, botões do Arquivos, paleta "auto", atualizações num lugar
+
+- **Janela opaca com barra (pedido do usuário: verificar gasto):** a amostra cobria a janela inteira (cópia + desfoque + o Hyprland redesenhando todo o fundo dela no live blur) e qualquer mudança atrás do corpo pedia amostra nova. Agora `CMineGlass::sampleBox` = faixa da barra + alcance da refração (`stripReach`, `refractionStrength*50+4` px); o `boundingBox`/`needsLiveBlur` usam essa caixa; o `onCommit` só marca a janela opaca pela faixa; `mapToBox` converte o mapa para o UV da caixa inteira a cada quadro; `renderFrozen` com amostra só da faixa recorta nela (`m_sampleStrip`). Conferido: faixa da barra do Brave idêntica pixel a pixel antes/depois.
+- **Arquivos:** botões da janela no canto (x 0 / largura, y 0), como nos apps com a Minebar, e `z: 10` — a folha, que no Liquid Glass vai até o alto, estava por cima deles e roubava os cliques. O processo do usuário precisa reabrir (sem `watchFiles` fora do modo dev).
+- **Paleta "auto" (decisão delegada pelo usuário):** neutral só com colorfulness < 20 (era 40; o wallpaper vermelho media 38 e saía cinza); cache `-v4`. Agora o destaque é #a6cbe6.
+- **Atualizações num lugar só (decisão delegada):** ações em Energia; Aplicativos mantém o estado e "Ver atualizações"; Conta virou link para Energia › Atualizações.
+- **Aberto:** a listra no vidro do seletor subindo continua; o campo do contorno em rajada não resolveu. Falta ver a subida acontecendo (o Brave cobria a tela).
+
 ### 2026-12-07, Claude — widgets da área de trabalho com Liquid Glass
 
 - No Liquid Glass os cartões de estilo fosco usam `shaders/deskliquid.frag` (wallpaper desfocado da região do cartão, refração da borda do pomme na escala do cartão — `refrFor`: Distorção × 100 px × min(lado/400, 1) —, tinta do cartão e linha de luz na `Theme.glassLight` com a força de "Reflexo na borda" × 2); o `GlassRim` sai nesse caso (não dobra o contorno). Feito em QML de propósito: atrás dos widgets só há o wallpaper, e a camada do compositor (`mine-desktop` em glass_layers) poria vidro dentro das letras do relógio e da data, além do custo do campo de contorno em tela cheia.

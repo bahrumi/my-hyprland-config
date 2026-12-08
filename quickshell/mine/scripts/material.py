@@ -4,7 +4,7 @@ quantiza o wallpaper (Celebi), escolhe a cor-fonte pela pontuacao do Material e 
 
 uso: material.py <imagem> [dark|light] [variante] [#semente]
 variantes: tonalspot (padrao) vibrant expressive fidelity content neutral monochrome rainbow fruitsalad wallpaper
-  auto = decide pelo colorido da imagem (Hasler-Suesstrunk): abaixo de 40 usa neutral, senao tonalspot
+  auto = decide pelo colorido da imagem (Hasler-Suesstrunk): abaixo de 20 (quase sem cor) usa neutral, senao tonalspot
   #semente = cor-fonte escolhida (conta-gotas): ignora a imagem e monta o esquema so dessa cor
   wallpaper = primaria da cor principal e secundaria/terciaria de outras cores que existem na imagem (sem girar o matiz)
 saida extra: _wall = ate 8 cores marcantes da imagem (para os widgets escolherem)
@@ -159,14 +159,15 @@ def main() -> None:
     else:
         key = hashlib.sha1(f"{p.resolve()}:{p.stat().st_mtime_ns}".encode()).hexdigest()[:16]
     shown = variant
-    cache = cache_dir / f"{key}-{shown}-{mode}-v3.json"   # v3: secundaria/terciaria pela area
+    cache = cache_dir / f"{key}-{shown}-{mode}-v4.json"   # v4: auto so cai no neutral abaixo de 20 (era 40); v3: secundaria/terciaria pela area
     if cache.exists():
         print(cache.read_text())
         return
     small = None if seed_hex else reduced(image)
     if variant == "auto":
         try:
-            variant = "neutral" if (seed_hex or colorfulness(small) < 40) and not seed_hex else "tonalspot"
+            # 40 deixava wallpapers com cor de verdade (vermelho num fundo escuro, ~38) numa paleta cinza
+            variant = "neutral" if (seed_hex or colorfulness(small) < 20) and not seed_hex else "tonalspot"
         except Exception:
             variant = "tonalspot"
 

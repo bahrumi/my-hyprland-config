@@ -110,7 +110,9 @@ SetPage {
         SetRow {
             icon: "download"; label: "Atualizações"
             description: SystemGuard.updates < 0 ? (SystemGuard.checking ? "Verificando…" : "Indisponível (falta o checkupdates)") : (SystemGuard.updates === 0 ? "Tudo em dia" : SystemGuard.updates === 1 ? "1 pendente" : SystemGuard.updates.toLocaleString(Qt.locale("pt_BR"), "f", 0) + " pendentes")
-            UiButton { text: SystemGuard.updates > 0 ? "Atualizar" : "Verificar"; kind: "ghost"; onClicked: SystemGuard.updates > 0 ? SystemGuard.runUpdate() : SystemGuard.checkUpdates() }
+            // verificar e atualizar ficam em Energia (um lugar so); aqui so o estado e o caminho ate la
+            link: true
+            onClicked: { Settings.settingsReveal = "Atualizações"; Settings.settingsPage = "power" }
         }
         SetRow { icon: "tune"; label: "Shell"; description: "Quickshell “mine” · " + page.qsVer
             UiButton { icon: "refresh"; text: "Reiniciar shell"; kind: "ghost"; onClicked: Quickshell.execDetached(["mine-shell", "restart"]) } }
