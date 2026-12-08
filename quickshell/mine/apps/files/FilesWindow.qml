@@ -616,8 +616,10 @@ FloatingWindow {
         id: wbtn
         visible: win.ownBar
         barHovered: barHov.hovered
-        x: atLeft ? 8 : parent.width - width - 8
-        y: strip.height > 0 ? Math.max(0, (strip.height - height) / 2) : bar.y + (bar.height - height) / 2
+        // no canto, como nos apps com a Minebar; por cima da folha (que no Liquid Glass vai ate o alto e roubava os cliques)
+        z: 10
+        x: atLeft ? 0 : parent.width - width
+        y: 0
         onMinimize: win.minimized = true
         onMaximize: win.toggleMax()
         onClose: win.visible = false
