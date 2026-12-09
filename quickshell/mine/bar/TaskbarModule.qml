@@ -158,6 +158,16 @@ Item {
         Quickshell.execDetached(["hyprctl", "eval", HyprSync.barsLoaded ? "hl.plugin.minebars.minimize(" + w + ")"
             : "hl.dispatch(hl.dsp.window.move({ workspace = 'special:min', follow = false, window = " + w + " }))"])
     }
+    // traz o app para a frente sem minimizar (arrastar um arquivo e segurar sobre o icone): a janela mais recente, de volta do
+    // special:min se estava minimizada, com foco e por cima das outras
+    function raise(a) {
+        if (!a.wins.length) return
+        const t = a.wins.find(x => x.activated) ?? a.wins[0], w = '"address:' + addrOf(t) + '"'
+        const wsName = String(t.workspace ? t.workspace.name : (t.lastIpcObject && t.lastIpcObject.workspace ? t.lastIpcObject.workspace.name : ""))
+        const here = Hyprland.focusedMonitor && Hyprland.focusedMonitor.activeWorkspace ? Hyprland.focusedMonitor.activeWorkspace.id : 0
+        const back = wsName.startsWith("special:min") && here ? "hl.dispatch(hl.dsp.window.move({ workspace = " + here + ", follow = false, window = " + w + " }))\n" : ""
+        Quickshell.execDetached(["hyprctl", "eval", back + "hl.dispatch(hl.dsp.focus({ window = " + w + " }))\nhl.dispatch(hl.dsp.window.alter_zorder({ mode = 'top', window = " + w + " }))"])
+    }
     function activate(a) {
         if (!a.wins.length) { const e = entryFor(a.id); if (e) e.execute(); return }
         // a janela do app ja esta na tela com o foco: o clique minimiza (como no Windows); o proximo traz de volta. A minimizada
@@ -261,7 +271,7 @@ Item {
                     width: root.isz + 8; height: root.isz + 8
                     Rectangle {
                         anchors.fill: parent; radius: 9
-                        color: app.focused ? Qt.rgba(Settings.accent.r, Settings.accent.g, Settings.accent.b, 0.22) : (am.containsMouse ? Qt.rgba(Settings.textColor.r, Settings.textColor.g, Settings.textColor.b, 0.12) : "transparent")
+                        color: app.focused ? Qt.rgba(Settings.accent.r, Settings.accent.g, Settings.accent.b, 0.22) : (am.containsMouse || spring.containsDrag ? Qt.rgba(Settings.textColor.r, Settings.textColor.g, Settings.textColor.b, 0.12) : "transparent")
                         Behavior on color { ColorAnimation { duration: 140 } }
                     }
                     Image {
@@ -325,6 +335,17 @@ Item {
                         y: root.vertical ? (dh.active ? dh.activeTranslation.y : app.shiftAnim) : 0
                     }
                     z: dh.active ? 10 : 0
+                    // arrastar um arquivo (do Arquivos, do navegador) e segurar sobre um app aberto: depois de um instante ele vem para a
+                    // frente, para soltar o arquivo nele (como no macOS). Soltar na dock nao faz nada (o arrasto volta para a origem)
+                    DropArea {
+                        id: spring
+                        anchors.fill: parent
+                        enabled: app.modelData.wins.length > 0
+                        onEntered: springT.restart()
+                        onExited: springT.stop()
+                        onDropped: springT.stop()
+                    }
+                    Timer { id: springT; interval: 650; onTriggered: root.raise(app.modelData) }
                     MouseArea {
                         id: am
                         anchors.fill: parent
