@@ -337,6 +337,14 @@ namespace GlassCore {
         e.bottomRight  = {std::max(0.0, e.bottomRight.x - B), std::max(0.0, e.bottomRight.y - B)};
         return e;
     }
+    // a zona da barra em cada lado (topo, direita, base, esquerda), medida da beirada do vidro: o espaco reservado inteiro (com a borda,
+    // que o vidro tambem cobre) so nos lados que tem barra de verdade; lado so com borda = 0
+    std::array<float, 4> barSides(const PHLWINDOW& w) {
+        const auto F = g_pDecorationPositioner->getWindowDecorationReserved(w);
+        const auto B = barExtents(w);
+        return {B.topLeft.y > 0 ? sc<float>(F.topLeft.y) : 0.F, B.bottomRight.x > 0 ? sc<float>(F.bottomRight.x) : 0.F,
+                B.bottomRight.y > 0 ? sc<float>(F.bottomRight.y) : 0.F, B.topLeft.x > 0 ? sc<float>(F.topLeft.x) : 0.F};
+    }
 
     // a faixa da barra dentro da caixa do vidro, quando so um lado reserva espaco (in: topo, direita, base, esquerda)
     std::optional<CBox> barStrip(const CBox& box, const std::array<float, 4>& in) {
@@ -755,12 +763,11 @@ namespace GlassCore {
                     continue;
             const auto M = W->m_monitor.lock();
             CBox       padded = W->getWindowMainSurfaceBox();
-            const auto EXT    = barExtents(W);
+            const auto EXT    = g_pDecorationPositioner->getWindowDecorationReserved(W);
             padded = CBox{padded.x - EXT.topLeft.x, padded.y - EXT.topLeft.y, padded.w + EXT.topLeft.x + EXT.bottomRight.x, padded.h + EXT.topLeft.y + EXT.bottomRight.y};
             const float SCALE = M && M->m_scale > 0 ? M->m_scale : 1.F;
             if (W->presentation().opaque()) {
-                const std::array<float, 4> IN = {sc<float>(EXT.topLeft.y), sc<float>(EXT.bottomRight.x), sc<float>(EXT.bottomRight.y), sc<float>(EXT.topLeft.x)};
-                if (const auto R = stripReach(padded, IN, stripReachPx() / SCALE))
+                if (const auto R = stripReach(padded, barSides(W), stripReachPx() / SCALE))
                     padded = *R;
             }
             padded.translate(W->presentation().floatingOffset()).expand(Glass::SAMPLE_PADDING_PX / SCALE);
@@ -1147,8 +1154,8 @@ std::string CMineGlass::getDisplayName() {
 
 // o que as decoracoes (a barra) reservam em volta da janela, em px do monitor: topo, direita, base, esquerda
 static std::array<float, 4> barInsetOf(const PHLWINDOW& w, float scale) {
-    const auto EXT = barExtents(w);
-    return {sc<float>(EXT.topLeft.y * scale), sc<float>(EXT.bottomRight.x * scale), sc<float>(EXT.bottomRight.y * scale), sc<float>(EXT.topLeft.x * scale)};
+    const auto IN = barSides(w);
+    return {IN[0] * scale, IN[1] * scale, IN[2] * scale, IN[3] * scale};
 }
 
 std::optional<CBox> CMineGlass::glassBox(PHLMONITOR monitor) const {
@@ -1157,8 +1164,8 @@ std::optional<CBox> CMineGlass::glassBox(PHLMONITOR monitor) const {
         return std::nullopt;
     const auto WS     = W->m_workspace;
     const auto OFFSET = WS && !(W->m_state & Desktop::View::WINDOW_STATE_PINNED) ? WS->m_renderOffset->value() : Vector2D();
-    // a barra (e o que mais reservar espaco) fica fora da caixa da janela; o vidro passa por baixo dela
-    const auto EXT = barExtents(W);
+    // a barra (e o que mais reservar espaco, a borda tambem) fica fora da caixa da janela; o vidro passa por baixo dela
+    const auto EXT = g_pDecorationPositioner->getWindowDecorationReserved(W);
     CBox       box = W->getWindowMainSurfaceBox();
     box            = CBox{box.x - EXT.topLeft.x, box.y - EXT.topLeft.y, box.w + EXT.topLeft.x + EXT.bottomRight.x, box.h + EXT.topLeft.y + EXT.bottomRight.y};
     box.translate(OFFSET).translate(-monitor->m_position + W->presentation().floatingOffset()).scale(monitor->m_scale).round();
@@ -1440,7 +1447,7 @@ void CMineGlass::damageEntire() {
     if (!W)
         return;
     const auto WS  = W->m_workspace;
-    const auto EXT = barExtents(W);
+    const auto EXT = g_pDecorationPositioner->getWindowDecorationReserved(W);
     CBox       box = W->getWindowMainSurfaceBox();
     box            = CBox{box.x - EXT.topLeft.x, box.y - EXT.topLeft.y, box.w + EXT.topLeft.x + EXT.bottomRight.x, box.h + EXT.topLeft.y + EXT.bottomRight.y};
     if (WS && WS->m_renderOffset->isBeingAnimated() && !(W->m_state & Desktop::View::WINDOW_STATE_PINNED))
