@@ -33,7 +33,44 @@ Item {
     readonly property var mon: Hyprland.monitors.values.find(m => m.name === scrName) ?? Hyprland.focusedMonitor
     readonly property int curWs: mon && mon.activeWorkspace ? mon.activeWorkspace.id : (Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1)
     readonly property int grp: Math.floor((Math.max(1, curWs) - 1) / 10) * 10
-    readonly property string special: { const o = mon ? mon.lastIpcObject : null; const n = o && o.specialWorkspace ? (o.specialWorkspace.name ?? "") : ""; return n.replace(/^special:/, "") }
+    // o workspace especial aberto nesta tela: pelo evento "activespecial" do Hyprland (nome,tela; vazio = fechou). O lastIpcObject do
+    // monitor so atualiza quando algo pede, e a pilula ficava presa depois de fechar; ele so vale ate o primeiro evento
+    property string specialLive: ""
+    property bool specialSeen: false
+    Connections {
+        target: Hyprland
+        function onRawEvent(e) {
+            if (e.name !== "activespecial") return
+            const i = e.data.lastIndexOf(",")
+            if (root.mon && e.data.slice(i + 1) !== root.mon.name) return
+            root.specialLive = e.data.slice(0, i).replace(/^special:/, "")
+            root.specialSeen = true
+        }
+    }
+    // apps em segundo plano: os workspaces especiais com janela (Discord, Spotify, monitor do sistema...), com o app da primeira janela.
+    // O special:min fica de fora (as minimizadas estao na dock). Opcao bgApps (padrao ligada)
+    readonly property var bgApps: {
+        if (opts.bgApps === false) return []
+        const out = []
+        for (const ws of Hyprland.workspaces.values) {
+            const n = ws.name ?? ""
+            if (!n.startsWith("special:") || n === "special:min") continue
+            const tl = ws.toplevels.values
+            if (!tl.length) continue
+            const o = tl[0].lastIpcObject || {}
+            const cls = o.class ?? ""
+            const e = cls !== "" ? DesktopEntries.heuristicLookup(cls) : null
+            const id = n.replace(/^special:/, "")
+            out.push({ ws: id, cls: cls, name: e && e.name ? e.name : (cls || id) })
+        }
+        return out
+    }
+    readonly property string special: {
+        if (specialSeen) return specialLive
+        const o = mon ? mon.lastIpcObject : null
+        const n = o && o.specialWorkspace ? (o.specialWorkspace.name ?? "") : ""
+        return n.replace(/^special:/, "")
+    }
 
     readonly property string style: opts.style ?? "numbers"
     readonly property real size: opts.size ?? 22
@@ -335,12 +372,41 @@ Item {
             }
         }
     }
-        // workspace especial aberto
-        Rectangle {
-            visible: root.special !== ""
-            width: sp.implicitWidth + 14; height: root.size * 0.9; radius: height / 2
-            color: root.accentCol
-            UiText { id: sp; anchors.centerIn: parent; text: root.special; color: root.accentInk; font.pixelSize: root.size * 0.45; font.weight: Font.DemiBold }
+        // apps em segundo plano (no lugar da pilula com o nome do workspace especial, que nao cabia e era cortada pela barra): o icone de
+        // cada um, do tamanho de um workspace; clicar abre ou esconde, e o aberto nesta tela fica marcado
+        Item { visible: root.bgApps.length > 0; width: root.vertical ? root.size : 2; height: root.vertical ? 2 : root.size }
+        Repeater {
+            model: root.bgApps
+            delegate: Item {
+                id: bg
+                required property var modelData
+                readonly property bool open: root.special === modelData.ws
+                width: root.size; height: root.size
+                Rectangle {
+                    anchors.fill: parent; radius: width / 2
+                    color: bg.open ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.3)
+                        : bgm.containsMouse ? Qt.rgba(root.base.r, root.base.g, root.base.b, 0.14) : "transparent"
+                    Behavior on color { ColorAnimation { duration: 140 } }
+                }
+                Image {
+                    readonly property var entry: bg.modelData.cls !== "" ? (Icons.entriesN, DesktopEntries.heuristicLookup(bg.modelData.cls)) : null
+                    anchors.centerIn: parent
+                    source: bg.modelData.cls === "" ? "" : Icons.path(entry && entry.icon ? entry.icon : bg.modelData.cls, "")
+                    width: root.size * 0.72; height: width
+                    sourceSize: Qt.size(48, 48); smooth: true
+                    opacity: bg.open || bgm.containsMouse ? 1 : 0.72
+                    layer.enabled: !!root.opts.mono
+                    layer.effect: MultiEffect { colorization: 1; colorizationColor: root.base; brightness: 0.35 }
+                }
+                MouseArea {
+                    id: bgm
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Quickshell.execDetached(["hyprctl", "eval", 'hl.dispatch(hl.dsp.workspace.toggle_special("' + bg.modelData.ws + '"))'])
+                }
+                TipHover { text: bg.modelData.name + (bg.open ? " · aberto" : " · em segundo plano"); side: root.side; origin: root.origin }
+            }
         }
     }
 }
