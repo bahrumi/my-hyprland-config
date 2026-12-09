@@ -173,15 +173,26 @@ Singleton {
     }
     // janelas soltas: toda janela nova abre flutuando (Super+V continua alternando cada uma)
     // e quem abre quase do tamanho da tela (navegador, editores: lembram o tamanho de quando estavam encaixados) vira uma
-    // janela normal, ~62% x 70% da tela e centralizada, como no Windows/Fedora; as pequenas (dialogos, calculadora) ficam como vieram
+    // janela normal, ~62% x 70% da tela e centralizada, como no Windows/Fedora; as pequenas (dialogos, calculadora) ficam como vieram.
+    // Navegadores abrem maiores (82% x 86%, pedido do usuario); as janelas pequenas deles (login, picture-in-picture) ficam como vieram
     // janelas tradicionais: todas soltas (regra + tamanho de janela ao abrir), encaixe nas bordas e a barra do plugin minebars (plugins/minebars)
     // so com os botoes. Desligado, o bloco do plugin (se carregado) so desliga as barras
     function floatLua() {
         if (!value("mine:float_all")) return barsLua(false)
         return 'hl.window_rule({ name = "mine-float-all", match = { class = ".*" }, float = true })\n'
+            + 'local mineBrowsers = { "brave", "firefox", "chromium", "google-chrome", "zen", "librewolf", "vivaldi", "microsoft-edge", "opera", "floorp", "thorium", "waterfox" }\n'
             + 'hl.on("window.open", function(w)\n'
             + '    if not w or not w.floating or w.fullscreen ~= 0 or not w.monitor then return end\n'
             + '    local m = w.monitor\n'
+            + '    local c = string.lower(w.class or "")\n'
+            + '    for _, k in ipairs(mineBrowsers) do\n'
+            + '        if string.find(c, k, 1, true) then\n'
+            + '            if w.size.x < m.width * 0.45 and w.size.y < m.height * 0.45 then return end\n'
+            + '            hl.dispatch(hl.dsp.window.resize({ x = math.floor(m.width * 0.82), y = math.floor(m.height * 0.86), window = w }))\n'
+            + '            hl.dispatch(hl.dsp.window.center({ window = w }))\n'
+            + '            return\n'
+            + '        end\n'
+            + '    end\n'
             + '    if w.size.x < m.width * 0.8 and w.size.y < m.height * 0.8 then return end\n'
             + '    hl.dispatch(hl.dsp.window.resize({ x = math.floor(m.width * 0.62), y = math.floor(m.height * 0.7), window = w }))\n'
             + '    hl.dispatch(hl.dsp.window.center({ window = w }))\n'
