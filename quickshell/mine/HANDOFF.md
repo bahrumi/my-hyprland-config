@@ -117,6 +117,13 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-12-08, Claude — linha quadrada no canto do vidro, lente comum em QML, painel de edição dos widgets
+
+- **Linha quadrada no canto (Arquivos e qualquer janela sem barra do plugin):** a borda do Hyprland (1 px) também reserva espaço e o plugin a contava como barra nos quatro lados; o limite da "zona da barra" com o corpo (que refrata mais, `bodyBoost`) virava uma moldura reta a ~5 px da borda. `barExtents()` desconta a borda em todos os usos (glassBox, barInset, wanted, onCommit). A/B por captura de uma janela de teste: some com Distorção 0, não muda com Reflexo 0; depois da correção, canto uniforme. Testadas e descartadas: direção da refração pela normal do bisel (vinco na diagonal) e `edgeDir` com expoente 3 (sem efeito).
+- **Liquid Glass em QML num lugar só:** `ui/LiquidLens.qml` + `shaders/liquidlens.frag` (era `deskliquid`), com os controles do Material e a luz da paleta embutidos; os cartões da área de trabalho e o painel de edição usam só ele. O vidro do compositor (janelas, barras, moldura, painéis, lâmpada mágica) já era um código só no plugin. O Arquivos fica com a cópia dele (`apps/files/shaders/liquid.frag`): `qs -p` não lê fora da pasta do app.
+- **Painel de edição do widget:** lado oposto pela posição salva do widget (`fx`), não pela busca do cartão na tela (às vezes falhava e o painel abria por cima); no Liquid Glass o fundo é a `LiquidLens` (tinta 0,72), sem a borda de 1 px.
+- Conferido: smoke ok; edição aberta e fechada por IPC sem erro no log. O painel não foi visto na tela.
+
 ### 2026-12-08, Claude — apps em segundo plano com a bandeja do sistema
 
 - O grupo de apps em segundo plano do `WorkspacesModule` junta, sem configurar app por app, os itens da bandeja (`SystemTray.items`, menos passivos e `Settings.trayHidden`) e os workspaces especiais com janela. O mesmo app nos dois aparece uma vez (casamento: id do item sem `_status_icon_N`, ex. `discord_status_icon_1` → `discord`, contra a classe da janela): clique abre o workspace especial; senão `activate()`. Clique direito = menu do app (BarPopup "traymenu"), meio = `secondaryActivate`, roda = `scroll`.

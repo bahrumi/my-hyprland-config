@@ -1,5 +1,5 @@
 #version 440
-// Liquid Glass nos cartoes da area de trabalho: o wallpaper desfocado (a mesma textura do estilo fosco) com a refracao da borda do
+// Liquid Glass em QML (ui/LiquidLens.qml), para os cartoes e paineis da area de trabalho: o wallpaper desfocado (a mesma textura do estilo fosco) com a refracao da borda do
 // preset "pomme" do hyprglass (hyprnux/hyprglass, BSD-3; o mesmo caminho de apps/files/shaders/liquid.frag), a tinta do cartao e a
 // linha de luz na cor da paleta. Atras dos widgets so ha o wallpaper: o vidro feito aqui e o mesmo do compositor, sem custo nele e
 // sem pegar no texto solto (relogio, data), que ficaria com vidro dentro das letras na camada do compositor

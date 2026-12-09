@@ -187,7 +187,7 @@ Item {
             readonly property bool bare: cardStyle === "none"
             readonly property bool frosted: cardStyle === "frost" && view.frostOk && !!view.frostTex
             readonly property bool glassy: cardStyle === "frost" && !frosted   // fosco sem wallpaper cai no vidro
-            // Liquid Glass: o fosco vira a lente (shaders/deskliquid.frag) com a refracao da borda e a luz na cor da paleta
+            // Liquid Glass: o fosco vira a lente comum do shell (ui/LiquidLens.qml)
             readonly property bool liquid: frosted && Settings.materialEff === "liquid"
             readonly property bool light: lum > 0.62 && !view.darkBg   // wallpaper claro embaixo: texto escuro
             readonly property color ink: light ? "#16151b" : "#f6f3fa"
@@ -234,9 +234,8 @@ Item {
             readonly property var cells: content.item && content.item.cells ? content.item.cells : null
             // a tinta do cartao sobre o wallpaper desfocado: um pouco leitosa, puxando para a luz do vidro da paleta (Theme.glow)
             readonly property color glassTint: Theme.glow(Qt.rgba(card.cardBase.r, card.cardBase.g, card.cardBase.b, Math.max(0.28, card.cardA * 0.8)), 0.07)
-            readonly property color liquidRim: Qt.rgba(Theme.glassLight.r, Theme.glassLight.g, Theme.glassLight.b, Math.min(1, Settings.liquidRim / 100 * 2))
-            // a refracao da borda na escala do cartao (Configuracoes > Material > Distorcao); 100 px num cartao de 400 px
-            function refrFor(w: real, h: real): real { return Settings.liquidDistort / 100 * 100 * Math.max(0.15, Math.min(1, Math.min(w, h) / 400)) }
+            // o pedaco da textura do fundo atras do cartao (0..1)
+            readonly property vector4d region: Qt.vector4d(x / Math.max(1, view.width), y / Math.max(1, view.height), width / Math.max(1, view.width), height / Math.max(1, view.height))
             readonly property color faceColor: card.glassy ? Qt.rgba(card.cardBase.r, card.cardBase.g, card.cardBase.b, Math.max(0.32, card.cardA * 0.55)) : "transparent"
             readonly property color faceBorder: card.glassy ? Qt.rgba(1, 1, 1, 0.14) : card.frosted ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(Theme.border.r, Theme.border.g, Theme.border.b, 0.6)
             Rectangle {
@@ -258,38 +257,43 @@ Item {
                         readonly property rect r: card.cells[index] ?? Qt.rect(0, 0, 0, 0)
                         x: r.x; y: r.y; width: r.width; height: r.height
                         radius: Math.min(card.cardR, Math.min(width, height) / 2)
+                        readonly property vector4d region: Qt.vector4d((card.x + x) / Math.max(1, view.width), (card.y + y) / Math.max(1, view.height), width / Math.max(1, view.width), height / Math.max(1, view.height))
                         color: card.faceColor
                         border.width: 0
                         ShaderEffect {
                             anchors.fill: parent
-                            visible: card.frosted
-                            property var source: card.frosted ? (card.liquid ? view.frostSharp : view.frostTex) : null
-                            property vector4d region: Qt.vector4d((card.x + parent.x) / Math.max(1, view.width), (card.y + parent.y) / Math.max(1, view.height), parent.width / Math.max(1, view.width), parent.height / Math.max(1, view.height))
+                            visible: card.frosted && !card.liquid
+                            property var source: card.frosted && !card.liquid ? view.frostTex : null
+                            property vector4d region: parent.region
                             property color tint: card.glassTint
                             property vector2d size: Qt.vector2d(width, height)
                             property real radius: parent.radius
-                            property color rim: card.liquidRim
-                            property real refr: card.refrFor(width, height)
-                            property vector2d texel: view.frostTexel
-                            property real soft: Settings.liquidBlur / 100 * 1.6
-                            fragmentShader: Qt.resolvedUrl(card.liquid ? "../shaders/deskliquid.frag.qsb" : "../shaders/frost.frag.qsb")
+                            fragmentShader: Qt.resolvedUrl("../shaders/frost.frag.qsb")
+                        }
+                        LiquidLens {
+                            anchors.fill: parent
+                            visible: card.liquid
+                            source: card.liquid ? view.frostSharp : null
+                            region: parent.region; tint: card.glassTint; radius: parent.radius; texel: view.frostTexel
                         }
                         GlassRim { anchors.fill: parent; radius: parent.radius; visible: !card.liquid }
                     }
                 }
                 ShaderEffect {
                     anchors.fill: parent
-                    visible: card.frosted && !card.cells
-                    property var source: card.frosted ? (card.liquid ? view.frostSharp : view.frostTex) : null
-                    property vector4d region: Qt.vector4d(card.x / Math.max(1, view.width), card.y / Math.max(1, view.height), card.width / Math.max(1, view.width), card.height / Math.max(1, view.height))
+                    visible: card.frosted && !card.cells && !card.liquid
+                    property var source: card.frosted && !card.liquid ? view.frostTex : null
+                    property vector4d region: card.region
                     property color tint: card.glassTint
                     property vector2d size: Qt.vector2d(width, height)
                     property real radius: bg.radius
-                    property color rim: card.liquidRim
-                    property real refr: card.refrFor(width, height)
-                            property vector2d texel: view.frostTexel
-                            property real soft: Settings.liquidBlur / 100 * 1.6
-                    fragmentShader: Qt.resolvedUrl(card.liquid ? "../shaders/deskliquid.frag.qsb" : "../shaders/frost.frag.qsb")
+                    fragmentShader: Qt.resolvedUrl("../shaders/frost.frag.qsb")
+                }
+                LiquidLens {
+                    anchors.fill: parent
+                    visible: card.liquid && !card.cells
+                    source: card.liquid && !card.cells ? view.frostSharp : null
+                    region: card.region; tint: card.glassTint; radius: bg.radius; texel: view.frostTexel
                 }
                 // fio de luz do vidro fosco (o mesmo das janelas): degrade do alto a esquerda, cintilos e brilho de cima. No Liquid Glass a
                 // lente desenha a propria linha de luz

@@ -14,7 +14,9 @@ Item {
     readonly property string wtype: w ? w.type : ""
     readonly property var info: wtype !== "" ? DeskState.info(wtype) : null
     readonly property Item target: { if (!view) return null; for (let i = 0; i < view.count; i++) { const it = view.itemAt(i); if (it && it.wid === DeskState.selected) return it } return null }
-    readonly property bool rightHalf: !target || target.x + target.width / 2 < winW / 2
+    // do lado oposto ao widget, para ver o que se edita: pela posicao salva dele (fx: 0 = esquerda, 1 = direita). A busca do cartao na
+    // tela (target) as vezes nao achava e o painel abria por cima dele
+    readonly property bool rightHalf: w ? (w.fx ?? 0) <= 0.5 : (!target || target.x + target.width / 2 < winW / 2)
     readonly property var allOpts: wtype !== "" ? DeskState.optionsOf(wtype) : []
     readonly property var layoutLook: allOpts.filter(d => DeskState.tabOf(d) === "layout" && d.key === "look")
     readonly property var layoutRest: allOpts.filter(d => DeskState.tabOf(d) === "layout" && d.key !== "look")
@@ -38,11 +40,28 @@ Item {
     transform: Translate { x: (insp.rightHalf ? 1 : -1) * 14 * (1 - insp.k) }
     onWtypeChanged: moreOpen = false
 
+    // Liquid Glass: a mesma lente dos cartoes (ui/LiquidLens.qml) sobre o wallpaper, sem a borda (a lente ja desenha a linha de luz)
+    readonly property bool liquid: Settings.materialEff === "liquid" && !!view && !!view.frostSharp
+    LiquidLens {
+        anchors.fill: parent
+        visible: insp.liquid
+        source: insp.liquid ? view.frostSharp : null
+        // o painel e a area dos widgets podem ter pais diferentes: a posicao vai para as coordenadas dela (refaz quando o painel anda)
+        region: {
+            if (!insp.liquid) return Qt.vector4d(0, 0, 1, 1)
+            const p = insp.mapToItem(view, 0, 0), m = insp.x + insp.y + insp.width + insp.height
+            return Qt.vector4d(p.x / Math.max(1, view.width), p.y / Math.max(1, view.height), insp.width / Math.max(1, view.width), insp.height / Math.max(1, view.height))
+        }
+        // mais denso que um cartao: e um painel de leitura
+        tint: Theme.glow(Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.72), 0.07)
+        radius: 20
+        texel: view ? view.frostTexel : Qt.vector2d(0.0016, 0.0028)
+    }
     Rectangle {
         anchors.fill: parent
         radius: 20
-        color: Theme.gl(Theme.bg, 1)
-        border.width: 1; border.color: Theme.border
+        color: insp.liquid ? "transparent" : Theme.gl(Theme.bg, 1)
+        border.width: insp.liquid ? 0 : 1; border.color: Theme.border
         // o painel nao deixa o clique cair no fundo (que fecharia a edicao)
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
     }
