@@ -183,6 +183,9 @@ Item {
         id: grid
         spacing: root.gap
         columns: root.vertical ? 1 : 99
+        // tudo no eixo do meio: os itens tem larguras diferentes (as bolinhas e os apps em segundo plano) e ficavam encostados num lado
+        horizontalItemAlignment: Grid.AlignHCenter
+        verticalItemAlignment: Grid.AlignVCenter
 
     Repeater {
         model: root.ids
@@ -381,7 +384,7 @@ Item {
                 id: bg
                 required property var modelData
                 readonly property bool open: root.special === modelData.ws
-                width: root.size; height: root.size
+                width: root.size * 0.86; height: width
                 Rectangle {
                     anchors.fill: parent; radius: width / 2
                     color: bg.open ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.3)
@@ -392,7 +395,7 @@ Item {
                     readonly property var entry: bg.modelData.cls !== "" ? (Icons.entriesN, DesktopEntries.heuristicLookup(bg.modelData.cls)) : null
                     anchors.centerIn: parent
                     source: bg.modelData.cls === "" ? "" : Icons.path(entry && entry.icon ? entry.icon : bg.modelData.cls, "")
-                    width: root.size * 0.72; height: width
+                    width: root.size * 0.6; height: width
                     sourceSize: Qt.size(48, 48); smooth: true
                     opacity: bg.open || bgm.containsMouse ? 1 : 0.72
                     layer.enabled: !!root.opts.mono
