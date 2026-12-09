@@ -117,6 +117,17 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-12-08, Claude — apps em segundo plano, dock com arrastar e segurar, navegadores maiores, Arquivos
+
+- **Atenção:** o shell em uso tem `settings.watchFiles: false`: editar QML não recarrega nada; só o reinício (e o Arquivos só reabrindo o processo).
+- **Workspaces:** a pílula com o nome do workspace especial (cortada pela faixa da barra em pé e às vezes presa: o `lastIpcObject` do monitor não atualiza sozinho) virou **apps em segundo plano**: um ícone por workspace especial com janela (menos `special:min`), do tamanho de um workspace; clique = `hl.dsp.workspace.toggle_special`; o aberto marcado; dica com o nome. O aberto vem do evento `activespecial` (`Hyprland.onRawEvent`). Opção `bgApps` (padrão ligada).
+- **Dock:** `DropArea` em cada app aberto: segurar um arquivo arrastado 650 ms traz o app para a frente (`raise`: volta do special:min, foco, por cima); soltar na dock não faz nada.
+- **Navegadores:** na regra de abertura das janelas tradicionais, navegadores (lista `mineBrowsers` no `HyprConf.floatLua`) abrem com 82 % × 86 %, centralizados; as janelas pequenas deles (< 45 %) ficam como vieram.
+- **Widgets Liquid Glass:** a lente lê o wallpaper nítido (`frostSharp` = `fsrc`) com desfoque leve de 9 pontos no shader (força = Desfoque × 1,6 texels): no fosco máximo a refração sumia.
+- **Arquivos:** faixa da lixeira com `z: 2` (a lista, que no Liquid Glass começa no alto, roubava o clique do "Esvaziar"/"Restaurar"); barra de rolagem sempre à vista quando há mais do que cabe (apagada parada, acende ao rolar, engrossa no hover, começa abaixo da barra); área de arquivos mais densa (`liquidA` 0,78/0,82) e faixa de rolagem quase opaca.
+- **Listra do seletor (aberto):** registro temporário no plugin mostrou o campo do contorno refeito a cada envio da moldura (75/75), então não é ele. Suspeita: a própria refração da borda (100 px) escorregando enquanto o painel sobe. Pedido ao usuário: testar com Distorção 0.
+- Conferido: smoke ok depois do reinício; ícone do Discord na barra em pé visto inteiro.
+
 ### 2026-12-08, Claude — vidro de janela opaca só na faixa, botões do Arquivos, paleta "auto", atualizações num lugar
 
 - **Janela opaca com barra (pedido do usuário: verificar gasto):** a amostra cobria a janela inteira (cópia + desfoque + o Hyprland redesenhando todo o fundo dela no live blur) e qualquer mudança atrás do corpo pedia amostra nova. Agora `CMineGlass::sampleBox` = faixa da barra + alcance da refração (`stripReach`, `refractionStrength*50+4` px); o `boundingBox`/`needsLiveBlur` usam essa caixa; o `onCommit` só marca a janela opaca pela faixa; `mapToBox` converte o mapa para o UV da caixa inteira a cada quadro; `renderFrozen` com amostra só da faixa recorta nela (`m_sampleStrip`). Conferido: faixa da barra do Brave idêntica pixel a pixel antes/depois.
