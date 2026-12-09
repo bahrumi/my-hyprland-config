@@ -327,6 +327,17 @@ namespace GlassCore {
         return &prog;
     }
 
+    // o que a barra (e outras decoracoes) reserva em volta da janela, sem a borda do Hyprland: ela tambem reserva espaco (1 px nos quatro
+    // lados) e, contada como barra, fazia a "zona da barra" nos quatro lados; o limite com o corpo (que refrata mais) virava uma linha
+    // quadrada a ~5 px da borda, sem seguir o canto arredondado
+    SBoxExtents barExtents(const PHLWINDOW& w) {
+        auto         e = g_pDecorationPositioner->getWindowDecorationReserved(w);
+        const double B = w ? w->presentation().borderSize() : 0.0;
+        e.topLeft      = {std::max(0.0, e.topLeft.x - B), std::max(0.0, e.topLeft.y - B)};
+        e.bottomRight  = {std::max(0.0, e.bottomRight.x - B), std::max(0.0, e.bottomRight.y - B)};
+        return e;
+    }
+
     // a faixa da barra dentro da caixa do vidro, quando so um lado reserva espaco (in: topo, direita, base, esquerda)
     std::optional<CBox> barStrip(const CBox& box, const std::array<float, 4>& in) {
         int  n = 0;
@@ -744,7 +755,7 @@ namespace GlassCore {
                     continue;
             const auto M = W->m_monitor.lock();
             CBox       padded = W->getWindowMainSurfaceBox();
-            const auto EXT    = g_pDecorationPositioner->getWindowDecorationReserved(W);
+            const auto EXT    = barExtents(W);
             padded = CBox{padded.x - EXT.topLeft.x, padded.y - EXT.topLeft.y, padded.w + EXT.topLeft.x + EXT.bottomRight.x, padded.h + EXT.topLeft.y + EXT.bottomRight.y};
             const float SCALE = M && M->m_scale > 0 ? M->m_scale : 1.F;
             if (W->presentation().opaque()) {
@@ -959,7 +970,7 @@ bool Glass::wanted(PHLWINDOW w) {
     // nada atras de uma janela opaca aparece (skip_opaque_windows do hyprglass); com barra, o vidro fica so na faixa dela (renderPass
     // recorta). Sem isso, a barra trocava o vidro pelo desfoque assim que a janela terminava de aparecer (opaca so com alfa 1)
     if (w->presentation().opaque()) {
-        const auto EXT = g_pDecorationPositioner->getWindowDecorationReserved(w);
+        const auto EXT = barExtents(w);
         if (EXT.topLeft.x <= 0 && EXT.topLeft.y <= 0 && EXT.bottomRight.x <= 0 && EXT.bottomRight.y <= 0)
             return false;
     }
@@ -1136,7 +1147,7 @@ std::string CMineGlass::getDisplayName() {
 
 // o que as decoracoes (a barra) reservam em volta da janela, em px do monitor: topo, direita, base, esquerda
 static std::array<float, 4> barInsetOf(const PHLWINDOW& w, float scale) {
-    const auto EXT = g_pDecorationPositioner->getWindowDecorationReserved(w);
+    const auto EXT = barExtents(w);
     return {sc<float>(EXT.topLeft.y * scale), sc<float>(EXT.bottomRight.x * scale), sc<float>(EXT.bottomRight.y * scale), sc<float>(EXT.topLeft.x * scale)};
 }
 
@@ -1147,7 +1158,7 @@ std::optional<CBox> CMineGlass::glassBox(PHLMONITOR monitor) const {
     const auto WS     = W->m_workspace;
     const auto OFFSET = WS && !(W->m_state & Desktop::View::WINDOW_STATE_PINNED) ? WS->m_renderOffset->value() : Vector2D();
     // a barra (e o que mais reservar espaco) fica fora da caixa da janela; o vidro passa por baixo dela
-    const auto EXT = g_pDecorationPositioner->getWindowDecorationReserved(W);
+    const auto EXT = barExtents(W);
     CBox       box = W->getWindowMainSurfaceBox();
     box            = CBox{box.x - EXT.topLeft.x, box.y - EXT.topLeft.y, box.w + EXT.topLeft.x + EXT.bottomRight.x, box.h + EXT.topLeft.y + EXT.bottomRight.y};
     box.translate(OFFSET).translate(-monitor->m_position + W->presentation().floatingOffset()).scale(monitor->m_scale).round();
@@ -1429,7 +1440,7 @@ void CMineGlass::damageEntire() {
     if (!W)
         return;
     const auto WS  = W->m_workspace;
-    const auto EXT = g_pDecorationPositioner->getWindowDecorationReserved(W);
+    const auto EXT = barExtents(W);
     CBox       box = W->getWindowMainSurfaceBox();
     box            = CBox{box.x - EXT.topLeft.x, box.y - EXT.topLeft.y, box.w + EXT.topLeft.x + EXT.bottomRight.x, box.h + EXT.topLeft.y + EXT.bottomRight.y};
     if (WS && WS->m_renderOffset->isBeingAnimated() && !(W->m_state & Desktop::View::WINDOW_STATE_PINNED))
