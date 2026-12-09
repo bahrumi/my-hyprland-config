@@ -343,6 +343,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_pGlobalState->config.glassRim         = makeShared<Config::Values::CFloatValue>("plugin:minebars:glass_rim", "Glass edge highlight strength", 0.18F);
     g_pGlobalState->config.glassTint        = makeShared<Config::Values::CStringValue>("plugin:minebars:glass_tint", "Glass tint rrggbbaa (empty = theme tone)", "");
     g_pGlobalState->config.glassRimColor    = makeShared<Config::Values::CStringValue>("plugin:minebars:glass_rim_color", "Glass rim color rrggbbaa (empty = white)", "");
+    g_pGlobalState->config.glassDebug       = makeShared<Config::Values::CIntValue>("plugin:minebars:glass_debug", "Log frame timings (1 = on)", 0);
 
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.barColor);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.textColor);
@@ -375,6 +376,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.glassRim);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.glassTint);
     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.glassRimColor);
+    HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.glassDebug);
 
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "add_button", ::newLuaButton);
     HyprlandAPI::addLuaFunction(PHANDLE, "minebars", "set_title", ::setLuaTitle);

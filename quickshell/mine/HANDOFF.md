@@ -117,6 +117,13 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-12-08, Claude — medição de fluidez dos painéis, ícones que faltavam, coluna dos workspaces
+
+- **Fluidez (pedido do usuário: o vidro está com baixo fps?):** compositor a 60 fps cravados nos três painéis, quadro inteiro ≤ 13 ms com `glFinish` (vidro incluído). Por quadro do Hyprland, a moldura entrega quadro novo em 40/41 (Início), 37/37 (seletor), 38/38 (lateral): a subida é 60 fps na tela. O `diag bench` do Qt marca ~30 fps no Início porque o relógio de animação segue outra janela quase vazia (QSG_RENDER_TIMING: uma janela a ~35 ms, render 0 ms) — não é o que aparece. Duas hipóteses testadas e descartadas (camada no conteúdo durante a animação; `Behavior on fprog` desligado no modo preso), mudanças desfeitas. Sobra a refração da borda escorregando sobre o fundo parado; pendente o teste do usuário com Distorção 0.
+- **Medição no plugin (fica):** `plugin:minebars:glass_debug = 1` ao vivo anota por quadro em `~/.local/state/quickshell-mine/glass-frames.log`: monitor, intervalo, quadro inteiro, até a GPU acabar (com `glFinish`) e quantos quadros novos a camada `mine-frame` mandou. Desligado não custa nada.
+- **Ícones que não existiam:** `web_asset` (Janelas tradicionais), `minimize` (Lâmpada mágica), `arrow_expand` (widget de imagem) entraram no `Ico` como `appWindow` (F0614), `minimize` (F05B0), `arrow_expand` (F0616).
+- **Workspaces:** coluna/linha centralizada (`horizontalItemAlignment`/`verticalItemAlignment`): o ícone do app em segundo plano, mais largo que as bolinhas, deixava tudo torto; ícone em 0,86/0,6 do tamanho.
+
 ### 2026-12-08, Claude — apps em segundo plano, dock com arrastar e segurar, navegadores maiores, Arquivos
 
 - **Atenção:** o shell em uso tem `settings.watchFiles: false`: editar QML não recarrega nada; só o reinício (e o Arquivos só reabrindo o processo).

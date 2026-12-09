@@ -68,6 +68,7 @@ struct SGlobalState {
         SP<Config::Values::CFloatValue>      glassRim;       // a linha clara da borda
         SP<Config::Values::CStringValue>     glassTint;      // "rrggbbaa": a tinta do vidro (vazio = o tom de glass_theme)
         SP<Config::Values::CStringValue>     glassRimColor;  // "rrggbbaa": a cor da linha da borda e do brilho (vazio = branco)
+        SP<Config::Values::CIntValue>        glassDebug;     // 1 = anota o tempo de cada quadro em ~/.local/state/quickshell-mine/glass-frames.log
     } config;
 };
 

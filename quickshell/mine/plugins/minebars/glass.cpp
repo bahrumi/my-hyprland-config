@@ -38,6 +38,8 @@
 #include <hyprland/src/desktop/state/FadingOutState.hpp>
 #include <hyprland/src/desktop/rule/windowRule/WindowRuleApplicator.hpp>
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
+#include <iomanip>
+#include <fstream>
 #include <string>
 #include <cctype>
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
@@ -180,6 +182,9 @@ namespace GlassCore {
         // a tinta e a cor da borda vindas da paleta do shell (glass_tint, glass_rim_color); sem elas, o tom fixo de cada tema
         std::optional<uint32_t>               tint, rimColor;
         std::string                           seenTint = "-", seenRim = "-";
+        // medicao (glass_debug): comeco de cada quadro por monitor, o anterior e o fim do trabalho da GPU
+        std::unordered_map<MONITORID, std::chrono::steady_clock::time_point> dbgPre, dbgLastPre, dbgGpu;
+        int                                                                  dbgFrameCommits = 0;   // quadros novos da camada da moldura desde o ultimo quadro
     } S;
 
     uint64_t generationOf(const PHLMONITOR& m) {
@@ -645,6 +650,8 @@ namespace GlassCore {
         g_pHyprOpenGL->scissor(ctx, nullptr);
     }
 
+    bool dbgFrames(); // medicao (glass_debug), definida mais abaixo
+
     // ---- observador de commits (BackgroundDamageObserver.cpp) ----
     constexpr int MAX_TREE_DEPTH = 64;
 
@@ -716,6 +723,8 @@ namespace GlassCore {
         damage.translate(BOX->pos());
         const CBox DAMAGED = damage.getExtents();
 
+        if (LAYER && LAYER->m_namespace == "mine-frame" && dbgFrames())
+            ++S.dbgFrameCommits;
         GlassLayer::onCommit(res, LAYER, owner, DAMAGED);
         // mine: camadas de cima (top e overlay) sao desenhadas sobre todas as janelas: nada delas fica atras de um vidro de janela
         if (LAYER && LAYER->m_layer >= 2)
@@ -818,7 +827,32 @@ namespace GlassCore {
         foldVec(seed, OFFSET);
     }
 
+    bool dbgFrames() {
+        return g_pGlobalState->config.glassDebug && g_pGlobalState->config.glassDebug->value() > 0;
+    }
+    // uma linha por quadro: monitor, intervalo desde o quadro anterior, quadro inteiro e ate a GPU acabar (ms)
+    void dbgLog(MONITORID id) {
+        static std::ofstream f(std::string(getenv("HOME")) + "/.local/state/quickshell-mine/glass-frames.log", std::ios::app);
+        const auto NOW = std::chrono::steady_clock::now();
+        const auto ms  = [](auto a, auto b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
+        const auto PRE = S.dbgPre[id];
+        const auto LP  = S.dbgLastPre.contains(id) ? S.dbgLastPre[id] : PRE;
+        f << std::fixed << std::setprecision(2) << id << " " << ms(LP, PRE) << " " << ms(PRE, NOW) << " " << ms(PRE, S.dbgGpu[id]) << " " << S.dbgFrameCommits << "\n";
+        S.dbgFrameCommits = 0;
+        f.flush();
+        S.dbgLastPre[id] = PRE;
+    }
+
     void onStage(const Event::SRenderStageEvent& e) {
+        if (e.monitor && dbgFrames()) {
+            if (e.stage == RENDER_PRE)
+                S.dbgPre[e.monitor->m_id] = std::chrono::steady_clock::now();
+            else if (e.stage == RENDER_LAST_MOMENT) {
+                glFinish();   // so medindo: o trabalho da GPU deste quadro entra no tempo
+                S.dbgGpu[e.monitor->m_id] = std::chrono::steady_clock::now();
+            } else if (e.stage == RENDER_POST)
+                dbgLog(e.monitor->m_id);
+        }
         switch (e.stage) {
             case RENDER_BEGIN:
                 GlassLayer::stage(e);
