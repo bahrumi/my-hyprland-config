@@ -7,6 +7,7 @@
 // Clique vai para o workspace; botao direito abre a visao geral; a roda do mouse passa para o proximo/anterior.
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Services.SystemTray
 import QtQuick
 import QtQuick.Effects
 import qs.config
@@ -47,11 +48,17 @@ Item {
             root.specialSeen = true
         }
     }
-    // apps em segundo plano: os workspaces especiais com janela (Discord, Spotify, monitor do sistema...), com o app da primeira janela.
-    // O special:min fica de fora (as minimizadas estao na dock). Opcao bgApps (padrao ligada)
+    // apps em segundo plano, sem configurar app por app: tudo que esta na bandeja do sistema (Claude, Discord, rede...; cada um com o
+    // icone de bandeja que o proprio app manda) e os workspaces especiais com janela (o special:min fica de fora: as minimizadas
+    // estao na dock). O app que esta nos dois aparece uma vez so: o icone da bandeja e o clique abre o workspace dele. Casar bandeja
+    // com janela: o id do item sem o sufixo dos apps Electron ("discord_status_icon_1" -> "discord") contra a classe da janela.
+    // Opcao bgApps (padrao ligada); os escondidos da bandeja (Settings.trayHidden) e os passivos ficam de fora
+    function trayKey(t) { return String(t.id || "").toLowerCase().replace(/_status_icon_\d+$/, "").replace(/^chrome$/, "") || String(t.title || "").toLowerCase() }
     readonly property var bgApps: {
         if (opts.bgApps === false) return []
-        const out = []
+        const hidden = Settings.list(Settings.trayHidden)
+        const tray = SystemTray.items.values.filter(t => t.status !== Status.Passive && hidden.indexOf(t.id) < 0)
+        const out = [], used = []
         for (const ws of Hyprland.workspaces.values) {
             const n = ws.name ?? ""
             if (!n.startsWith("special:") || n === "special:min") continue
@@ -59,9 +66,17 @@ Item {
             if (!tl.length) continue
             const o = tl[0].lastIpcObject || {}
             const cls = o.class ?? ""
+            const c = cls.toLowerCase(), last = c.split(".").pop()
+            const t = tray.find(x => { const k = root.trayKey(x); return k !== "" && c !== "" && (c.indexOf(k) >= 0 || k.indexOf(last) >= 0) }) ?? null
+            if (t) used.push(t)
             const e = cls !== "" ? DesktopEntries.heuristicLookup(cls) : null
             const id = n.replace(/^special:/, "")
-            out.push({ ws: id, cls: cls, name: e && e.name ? e.name : (cls || id) })
+            out.push({ ws: id, cls: cls, tray: t, name: e && e.name ? e.name : (cls || id) })
+        }
+        for (const t of tray) {
+            if (used.indexOf(t) >= 0) continue
+            const k = root.trayKey(t), e = k !== "" ? DesktopEntries.heuristicLookup(k) : null
+            out.push({ ws: "", cls: "", tray: t, name: t.tooltipTitle || t.title || (e && e.name ? e.name : k) || t.id })
         }
         return out
     }
@@ -391,24 +406,54 @@ Item {
                         : bgm.containsMouse ? Qt.rgba(root.base.r, root.base.g, root.base.b, 0.14) : "transparent"
                     Behavior on color { ColorAnimation { duration: 140 } }
                 }
+                readonly property var tray: modelData.tray
+                // o icone de bandeja do tema (o Papirus tem "discord-tray", monocromatico e feito para isso): o que o app manda pode ser o
+                // logo colorido num circulo, que em silhueta vira uma bola sem desenho. Sem um no tema, vale o do app
+                readonly property string themeTray: {
+                    if (!tray || Icons.count === 0) return ""
+                    const k = root.trayKey(tray)
+                    if (k === "") return ""
+                    for (const n of [k + "-tray", k + "-indicator", k + "-panel", k + "-tray-symbolic"]) { const u = Icons.res(n); if (u !== "") return u }
+                    return ""
+                }
                 Image {
                     readonly property var entry: bg.modelData.cls !== "" ? (Icons.entriesN, DesktopEntries.heuristicLookup(bg.modelData.cls)) : null
                     anchors.centerIn: parent
-                    source: bg.modelData.cls === "" ? "" : Icons.path(entry && entry.icon ? entry.icon : bg.modelData.cls, "")
-                    width: root.size * 0.6; height: width
+                    // o icone de bandeja do app (o do Discord, nao o padrao dele); sem bandeja, o do app
+                    source: bg.themeTray !== "" ? bg.themeTray : bg.tray ? bg.tray.icon : bg.modelData.cls === "" ? "" : Icons.path(entry && entry.icon ? entry.icon : bg.modelData.cls, "")
+                    // os icones de painel do tema tem margem embutida: um pouco maiores para ficarem do tamanho dos outros
+                    width: root.size * (bg.themeTray !== "" ? 0.8 : 0.6); height: width
                     sourceSize: Qt.size(48, 48); smooth: true
+                    fillMode: Image.PreserveAspectFit
                     opacity: bg.open || bgm.containsMouse ? 1 : 0.72
-                    layer.enabled: !!root.opts.mono
-                    layer.effect: MultiEffect { colorization: 1; colorizationColor: root.base; brightness: 0.35 }
+                    // icones de bandeja em silhueta na cor da barra (como no modulo da bandeja); opcao trayMono
+                    layer.enabled: bg.tray ? (root.opts.trayMono ?? true) : !!root.opts.mono
+                    layer.effect: MultiEffect { colorization: 1; colorizationColor: root.base; brightness: 0.4 }
+                }
+                // menu do app (BarPopup "traymenu", o mesmo da bandeja)
+                function openMenu() {
+                    const p = bg.mapToItem(null, 0, 0)
+                    const req = { kind: "traymenu", menu: bg.tray.menu, side: root.side, opts: root.opts, rect: { x: p.x + root.origin.x, y: p.y + root.origin.y, w: bg.width, h: bg.height } }
+                    BarState.popPending = req
+                    BarState.pop = req
+                    BarState.popKeep()
                 }
                 MouseArea {
                     id: bgm
                     anchors.fill: parent
                     hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: Quickshell.execDetached(["hyprctl", "eval", 'hl.dispatch(hl.dsp.workspace.toggle_special("' + bg.modelData.ws + '"))'])
+                    onClicked: m => {
+                        BarState.popLeave()
+                        if (m.button === Qt.RightButton || (bg.tray && bg.tray.onlyMenu && bg.modelData.ws === "")) { if (bg.tray && bg.tray.hasMenu) bg.openMenu() }
+                        else if (m.button === Qt.MiddleButton) { if (bg.tray) bg.tray.secondaryActivate() }
+                        else if (bg.modelData.ws !== "") Quickshell.execDetached(["hyprctl", "eval", 'hl.dispatch(hl.dsp.workspace.toggle_special("' + bg.modelData.ws + '"))'])
+                        else if (bg.tray) bg.tray.activate()
+                    }
+                    onWheel: w => { if (bg.tray) bg.tray.scroll(w.angleDelta.y, false) }
                 }
-                TipHover { text: bg.modelData.name + (bg.open ? " · aberto" : " · em segundo plano"); side: root.side; origin: root.origin }
+                TipHover { text: bg.modelData.name + (bg.open ? " · aberto" : bg.modelData.ws !== "" ? " · em segundo plano" : ""); side: root.side; origin: root.origin }
             }
         }
     }

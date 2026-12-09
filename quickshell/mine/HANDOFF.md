@@ -117,6 +117,13 @@ A rodada de desempenho de 27/11 está aplicada ao shell ativo. Arquivos comparti
 
 ## Registro (mais recente primeiro)
 
+### 2026-12-08, Claude — apps em segundo plano com a bandeja do sistema
+
+- O grupo de apps em segundo plano do `WorkspacesModule` junta, sem configurar app por app, os itens da bandeja (`SystemTray.items`, menos passivos e `Settings.trayHidden`) e os workspaces especiais com janela. O mesmo app nos dois aparece uma vez (casamento: id do item sem `_status_icon_N`, ex. `discord_status_icon_1` → `discord`, contra a classe da janela): clique abre o workspace especial; senão `activate()`. Clique direito = menu do app (BarPopup "traymenu"), meio = `secondaryActivate`, roda = `scroll`.
+- Ícone: primeiro o de bandeja do tema (`<app>-tray`, `-indicator`, `-panel`, `-tray-symbolic`; o Papirus tem `discord-tray`), maior (0,8) por causa da margem dos ícones de painel; senão o que o app manda. Em silhueta na cor da barra (opção `trayMono`, padrão ligada).
+- Por que o Claude "sumia": o app de desktop fica na bandeja ao fechar a janela (item `Claude_status_icon_1`), e a barra do usuário não tem o módulo de bandeja; agora ele aparece no grupo.
+- Conferido: smoke ok; Discord (ícone do tema), Claude e rede vistos na barra em pé.
+
 ### 2026-12-08, Claude — medição de fluidez dos painéis, ícones que faltavam, coluna dos workspaces
 
 - **Fluidez (pedido do usuário: o vidro está com baixo fps?):** compositor a 60 fps cravados nos três painéis, quadro inteiro ≤ 13 ms com `glFinish` (vidro incluído). Por quadro do Hyprland, a moldura entrega quadro novo em 40/41 (Início), 37/37 (seletor), 38/38 (lateral): a subida é 60 fps na tela. O `diag bench` do Qt marca ~30 fps no Início porque o relógio de animação segue outra janela quase vazia (QSG_RENDER_TIMING: uma janela a ~35 ms, render 0 ms) — não é o que aparece. Duas hipóteses testadas e descartadas (camada no conteúdo durante a animação; `Behavior on fprog` desligado no modo preso), mudanças desfeitas. Sobra a refração da borda escorregando sobre o fundo parado; pendente o teste do usuário com Distorção 0.
