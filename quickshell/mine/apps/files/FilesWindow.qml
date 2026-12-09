@@ -398,7 +398,8 @@ FloatingWindow {
     readonly property int winR: Math.round(13 * Theme.v("roundness", 100) / 100)
     // Liquid Glass: a janela toda e um vidro so (o do compositor por tras): a area dos arquivos com o tom mais denso, para ler, e a
     // lateral mais leve; sem folha separada (a lateral sozinha de vidro em volta de uma folha escura ficava estranha, disse o usuario)
-    readonly property real liquidA: Theme.light ? 0.66 : 0.6
+    // 0,6 deixava o texto das janelas de tras aparecer atras dos nomes (o desfoque do compositor e leve)
+    readonly property real liquidA: Theme.light ? 0.82 : 0.78
     Rectangle {   // vidro fosco claro da janela inteira (o Hyprland desfoca o que esta atras); no Liquid Glass so do lado do conteudo
         x: Theme.liquid && Prefs.side ? side.width : 0
         width: parent.width - x
@@ -641,7 +642,7 @@ FloatingWindow {
     // a faixa entra aos poucos nos primeiros 40 px de rolagem (antes ligava de uma vez ao sair do topo)
     readonly property real scrollFade: br.view ? Math.max(0, Math.min(1, (br.view.contentY - (br.view.originY - br.view.topMargin)) / 40)) : 0
     // a cor da folha por baixo do conteudo (fundo opaco + o veu da folha), para a faixa nao virar um degrade escuro
-    readonly property color paper: Qt.rgba(Theme.winTop.r, Theme.winTop.g, Theme.winTop.b, Math.min(1, win.liquidA + 0.3))
+    readonly property color paper: Qt.rgba(Theme.winTop.r, Theme.winTop.g, Theme.winTop.b, Math.min(0.97, win.liquidA + 0.2))
     readonly property real bandH: bar.y + bar.height + 24
     readonly property var liquidBlurSrc: bandLoader.item ? bandLoader.item.blur : null
     Loader {
@@ -677,6 +678,7 @@ FloatingWindow {
         // faixa da lixeira / da busca recursiva
         Rectangle {
             id: banner
+            z: 2   // no Liquid Glass a lista comeca no alto e ficava por cima: "Esvaziar" e "Restaurar" nao recebiam o clique
             y: Theme.liquid ? bar.y + bar.height : 0
             visible: win.inTrash || br.mode === "search"
             width: parent.width

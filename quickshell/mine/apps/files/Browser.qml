@@ -389,10 +389,22 @@ FocusScope {
             delegate: Line { br: me }
         }
     }
+    // barra de rolagem: a vista sempre que ha mais do que cabe (so durante a rolagem, fina e no tom do preenchimento, sumia no vidro);
+    // parada fica apagada, ao rolar ou passar o mouse acende e engrossa. Comeca abaixo da barra de ferramentas que flutua por cima
     component Bar: ScrollBar {
         id: sb
         policy: ScrollBar.AsNeeded
-        contentItem: Rectangle { implicitWidth: 6; radius: 3; color: Theme.fillHi; opacity: sb.active ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 200 } } }
+        minimumSize: 0.06
+        topPadding: br.topInset + 4
+        bottomPadding: 4
+        contentItem: Rectangle {
+            implicitWidth: sb.hovered || sb.pressed ? 9 : 6
+            radius: width / 2
+            color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, sb.pressed ? 0.55 : sb.hovered ? 0.45 : 0.32)
+            opacity: sb.size < 1 ? (sb.active || sb.hovered ? 1 : 0.6) : 0
+            Behavior on opacity { NumberAnimation { duration: 200 } }
+            Behavior on implicitWidth { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+        }
         background: Item {}
     }
 
