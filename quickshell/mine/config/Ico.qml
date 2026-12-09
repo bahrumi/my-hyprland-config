@@ -24,7 +24,9 @@ Singleton {
         alignLeft: 0xF11C2, alignCenter: 0xF11C3, alignRight: 0xF11C4, rounded: 0xF0607, curve: 0xF0559, timer: 0xF051B,
         bars: 0xF06FC, cards: 0xF0638, fullscreen: 0xF0293, dice: 0xF01CE, folder: 0xF024F, magic: 0xF1844, auto: 0xF0068,
         arrow_right: 0xF0054, arrow_left: 0xF004D, arrow_bottom_right: 0xF0043, arrow_bottom_left: 0xF0042, arrow_top_left: 0xF005B, arrow_top_right: 0xF005C,
-        brush: 0xF00E3, eye: 0xF0208, history: 0xF02DA, swap_horizontal: 0xF04E1, swap_vertical: 0xF04E2, view_column: 0xF056D, view_grid: 0xF0570, web: 0xF059F,
+        brush: 0xF00E3, eye: 0xF0208, history: 0xF02DA, swap_horizontal: 0xF04E1, swap_vertical: 0xF04E2, view_column: 0xF056D, view_grid: 0xF0570,
+        // janela solta com barra de titulo, minimizar, expandir (faltavam: a pagina Janelas tradicionais ficava sem icone)
+        appWindow: 0xF0614, minimize: 0xF05B0, arrow_expand: 0xF0616, web: 0xF059F,
         mouse: 0xF037D, keyboard: 0xF030C, cellphone: 0xF011C, gamepad: 0xF0297,
         lightning: 0xF140B, sleep: 0xF0904, logout: 0xF0343, restart: 0xF0709, desktop: 0xF0AAB, router: 0xF0469, devices: 0xF0FB0,
         folderPlain: 0xF024B, folderImage: 0xF024F, folderHome: 0xF10B5, download: 0xF01DA, shield: 0xF0498, shieldLock: 0xF099D, shieldCheck: 0xF0565, vpn: 0xF0582, arrowLeft: 0xF004D, search: 0xF0349,

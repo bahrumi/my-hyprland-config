@@ -70,7 +70,7 @@ Scope {
         ] },
         { label: "Janelas", pages: [
             { id: "win", label: "Janelas", icon: "window", desc: "Hyprland: espaços, bordas, sombras, foco e layout." },
-            { id: "classic", label: "Janelas tradicionais", icon: "web_asset", desc: "Janelas soltas, barra de botões, gelatina e lâmpada mágica." },
+            { id: "classic", label: "Janelas tradicionais", icon: "appWindow", desc: "Janelas soltas, barra de botões, gelatina e lâmpada mágica." },
             { id: "keys", label: "Atalhos de teclado", icon: "keyboard", desc: "Ver, criar e mudar atalhos." }
         ] },
         { label: "Sistema", pages: [

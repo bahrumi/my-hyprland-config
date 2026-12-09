@@ -13,7 +13,7 @@ SetPage {
 
     // ---- janelas tradicionais: soltas, barra so com botoes (plugin minebars), gelatina ----
     SetSection {
-        title: "Janelas tradicionais"; icon: "web_asset"
+        title: "Janelas tradicionais"; icon: "appWindow"
         subtitle: "Soltas como no Windows ou no macOS, com encaixe nas bordas e botões de minimizar, maximizar e fechar"
         SetHypr { keys: ["mine:float_all"] }
         UiText {
