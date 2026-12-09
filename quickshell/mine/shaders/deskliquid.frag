@@ -14,8 +14,22 @@ layout(std140, binding = 0) uniform buf {
     vec2 size;     // tamanho do cartao em pixels
     float radius;  // raio dos cantos em pixels
     float refr;    // refracao maxima na borda, em pixels
+    vec2 texel;    // um texel da textura (0..1)
+    float soft;    // desfoque leve, em texels (Configuracoes > Material > Desfoque)
 };
 layout(binding = 1) uniform sampler2D source;
+
+// desfoque leve em 9 pontos: o vidro do compositor desfoca pouco, e a refracao so aparece num fundo com detalhe (a textura do fosco,
+// desfocada ao maximo, apagava a refracao)
+vec3 soft9(vec2 uv) {
+    vec2 d = texel * soft;
+    vec3 c = texture(source, uv).rgb * 0.25;
+    c += (texture(source, uv + vec2(d.x, 0.0)).rgb + texture(source, uv - vec2(d.x, 0.0)).rgb
+        + texture(source, uv + vec2(0.0, d.y)).rgb + texture(source, uv - vec2(0.0, d.y)).rgb) * 0.125;
+    c += (texture(source, uv + d).rgb + texture(source, uv - d).rgb
+        + texture(source, uv + vec2(d.x, -d.y)).rgb + texture(source, uv + vec2(-d.x, d.y)).rgb) * 0.0625;
+    return c;
+}
 
 float sdBox(vec2 p, vec2 h, float r) { r = min(r, min(h.x, h.y)); vec2 q = abs(p) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 
@@ -40,7 +54,7 @@ void main() {
     // a borda puxa o wallpaper de dentro, como uma placa grossa de vidro
     vec2 off = inward * refr * prox;
     vec2 uv = clamp(region.xy + (qt_TexCoord0 + off / size) * region.zw, vec2(0.001), vec2(0.999));
-    vec3 c = texture(source, uv).rgb;
+    vec3 c = soft9(uv);
     c = mix(c, tint.rgb, tint.a);
 
     // linha de luz fina so no lado da luz (alto a esquerda), na cor da paleta

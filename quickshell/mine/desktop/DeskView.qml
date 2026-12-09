@@ -30,12 +30,15 @@ Item {
     }
     readonly property bool frostOk: frostLoader.status === Loader.Ready && Wallpaper.still !== ""
     readonly property var frostTex: frostLoader.item ? frostLoader.item.tex : null
+    readonly property var frostSharp: frostLoader.item ? frostLoader.item.sharp : null
+    readonly property vector2d frostTexel: frostLoader.item ? Qt.vector2d(1 / Math.max(1, frostLoader.item.width), 1 / Math.max(1, frostLoader.item.height)) : Qt.vector2d(0.0016, 0.0028)
     Loader {
         id: frostLoader
         active: view.anyFrost && view.visible && Wallpaper.still !== "" && view.width > 0
         sourceComponent: Item {
             id: fh
             property alias tex: ftex
+            property alias sharp: fsrc   // sem o desfoque do fosco: o Liquid Glass desfoca de leve no shader e a refracao aparece
             width: 640; height: Math.max(1, Math.round(640 * view.height / Math.max(1, view.width)))
             // troca de wallpaper: o fosco fica no velho enquanto a transicao anda e, quando ela acaba, a imagem nova se funde por
             // cima (450 ms). Seguir a transicao quadro a quadro redesenhava a camada inteira dos widgets em cada quadro bem no
@@ -260,13 +263,15 @@ Item {
                         ShaderEffect {
                             anchors.fill: parent
                             visible: card.frosted
-                            property var source: card.frosted ? view.frostTex : null
+                            property var source: card.frosted ? (card.liquid ? view.frostSharp : view.frostTex) : null
                             property vector4d region: Qt.vector4d((card.x + parent.x) / Math.max(1, view.width), (card.y + parent.y) / Math.max(1, view.height), parent.width / Math.max(1, view.width), parent.height / Math.max(1, view.height))
                             property color tint: card.glassTint
                             property vector2d size: Qt.vector2d(width, height)
                             property real radius: parent.radius
                             property color rim: card.liquidRim
                             property real refr: card.refrFor(width, height)
+                            property vector2d texel: view.frostTexel
+                            property real soft: Settings.liquidBlur / 100 * 1.6
                             fragmentShader: Qt.resolvedUrl(card.liquid ? "../shaders/deskliquid.frag.qsb" : "../shaders/frost.frag.qsb")
                         }
                         GlassRim { anchors.fill: parent; radius: parent.radius; visible: !card.liquid }
@@ -275,13 +280,15 @@ Item {
                 ShaderEffect {
                     anchors.fill: parent
                     visible: card.frosted && !card.cells
-                    property var source: card.frosted ? view.frostTex : null
+                    property var source: card.frosted ? (card.liquid ? view.frostSharp : view.frostTex) : null
                     property vector4d region: Qt.vector4d(card.x / Math.max(1, view.width), card.y / Math.max(1, view.height), card.width / Math.max(1, view.width), card.height / Math.max(1, view.height))
                     property color tint: card.glassTint
                     property vector2d size: Qt.vector2d(width, height)
                     property real radius: bg.radius
                     property color rim: card.liquidRim
                     property real refr: card.refrFor(width, height)
+                            property vector2d texel: view.frostTexel
+                            property real soft: Settings.liquidBlur / 100 * 1.6
                     fragmentShader: Qt.resolvedUrl(card.liquid ? "../shaders/deskliquid.frag.qsb" : "../shaders/frost.frag.qsb")
                 }
                 // fio de luz do vidro fosco (o mesmo das janelas): degrade do alto a esquerda, cintilos e brilho de cima. No Liquid Glass a
